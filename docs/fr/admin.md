@@ -286,20 +286,11 @@ permettant de limiter leur visibilité aux seuls utilisateurices autorisées.
 
 - dans le cas d'un bouton (ou d'un onglet), vous pouvez le cacher aux
   utilisateurices qui n'ont pas reçu les droits d'accès vers la page vers
-  laquelle ce bouton pointe.
-- dans le cas d'une section, vous pouvez déterminer par qui elle sera "visible"
+  laquelle ce bouton pointe. Pour cela il faut cocher "Masquer si l'utilisateur n'a pas accès à la page liée" dans les paramètres avancés.
+- dans le cas d'une section, vous pouvez déterminer par qui elle sera "visible" : dans les paramètres avancés, vous pouvez hoisir "visible par ...".
 - ...
 
-Ces opérations sont aussi réalisables pour les différents champs d'un formulaire
-(nous verrons ça la semaine prochaine).
-
-### Éditer les droits d'accès aux actions
-
-(à trouver ou écrire ET à déplacer pour alléger cette section)
-
-### Éditer les droits d'accès aux handlers
-
-(à trouver ou écrire ET à déplacer pour alléger cette section)
+Ces opérations sont aussi réalisables pour les différents champs d'un formulaire.
 
 ## Gérer le look
 
