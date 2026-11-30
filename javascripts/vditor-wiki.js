@@ -20,6 +20,7 @@ import {
   fenceComponents,
   describeBlock,
   dropOrphanWidthLines,
+  isConfigurable,
   isComponentLine,
   layOut,
   LINK_EXTRA,
@@ -164,6 +165,18 @@ class ComponentEditor {
       ),
     )
     const region = target.region ?? regionBoundedAt(regions, index)
+    if (region?.name === 'grid') {
+      regions
+        .filter(
+          (column) =>
+            column.name === 'col' &&
+            column.from > region.from &&
+            column.to < region.to,
+        )
+        .forEach((column) =>
+          layer.appendChild(this.frame(column, layerBox, 1, false)),
+        )
+    }
     const frame = region
       ? frameAround(region.block, region.closeBlock, layerBox, 0, true)
       : frameAround(blocks[index], blocks[index], layerBox, 0, true)
@@ -789,7 +802,8 @@ function initVditorWiki(textareaParam) {
     if (!block) return
 
     const tag = tagOfBlock(block)
-    if (!tag.startsWith('{{')) return
+    if (!tag.startsWith('{{') || !isConfigurable(describeBlock(block).name))
+      return
 
     componentEditor.highlight(block)
     actionsBuilder.open(componentEditor, {

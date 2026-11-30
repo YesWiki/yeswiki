@@ -113,6 +113,19 @@ class ComponentSettingsTest extends YesWikiTestCase
         $this->assertStringNotContainsString('{{end', $this->settings()->code($component, $state, true), 'an existing wrapper rewrites its opening tag only');
     }
 
+    public function testANewGroupOfColumnsIsWrittenWithTheChosenSplit(): void
+    {
+        $component = $this->settings()->component('grid');
+        $this->assertNotNull($component);
+        $state = $this->settings()->fromPost($component, ['v' => ['layout' => '4-8']]);
+
+        $code = $this->settings()->code($component, $state, false);
+
+        $this->assertSame(['4', '8'], preg_match_all('/\{\{col size="(\d+)"\}\}/', $code, $sizes) ? $sizes[1] : []);
+        $this->assertStringStartsWith('{{grid}}', $code);
+        $this->assertStringNotContainsString('layout', $code, 'the split decides the columns and is not a parameter of its own');
+    }
+
     public function testTheQueryTreeReadsTheOldSyntaxAndWritesTheNewOne(): void
     {
         $tree = QueryTree::read('bf_type=1,2|bf_ville!=Lyon');

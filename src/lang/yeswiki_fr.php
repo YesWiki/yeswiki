@@ -534,6 +534,7 @@ return [
     'EDITOR_VIEW_DESKTOP' => 'Revenir à la vue ordinateur',
     'EDITOR_LAYOUT_DELETE' => 'Supprimer',
     'EDITOR_LAYOUT_DRAG' => 'Glisser pour déplacer',
+    'EDITOR_LAYOUT_SPLIT' => 'Mettre en colonnes',
     'EDITOR_LAYOUT_WIDTH' => 'Largeur',
     'EDITOR_LAYOUT_MORE_WIDTHS' => 'Autres largeurs',
     'EDITOR_LAYOUT_MOVE_UP' => 'Monter',
@@ -1170,6 +1171,9 @@ return [
     'ADMIN_CONTENT_BULK_RESULT_DELETED' => '{success} page(s) supprimée(s) avec succès.',
     'ADMIN_CONTENT_BULK_RESULT_ACLS' => 'Droits mis à jour sur {success} page(s).',
     'ADMIN_CONTENT_BULK_RESULT_THEME' => 'Thème appliqué sur {success} page(s).',
+    'ADMIN_CONTENT_BULK_TEMPLATE_OFF' => 'Retirer des modèles',
+    'ADMIN_CONTENT_BULK_TEMPLATE_REFUSED' => 'seule une page ordinaire peut servir de modèle',
+    'ADMIN_CONTENT_BULK_RESULT_TEMPLATE' => 'Modèles mis à jour sur {success} page(s).',
     'ADMIN_CONTENT_BULK_RESULT_UPDATED' => '{success} page(s) mise(s) à jour.',
     'ADMIN_CONTENT_DELETE_WARNING' => 'Cette action supprime définitivement toutes les pages sélectionnées.',
     'ADMIN_CONTENT_EDIT_ACL_TITLE' => 'Modifier les droits d\'accès',
@@ -1569,8 +1573,7 @@ Texte de votre encadré
     'AB_template_action_grid_example' => '{{col size="{size}"}}
 Texte de la colonne à changer par la suite
 {{end elem="col"}}',
-    'AB_template_action_grid_nb' => 'Nombre de colonnes',
-    'AB_template_action_grid_nb_hint' => "Vous pouvez ajuster la taille de chaque colonne via l'attribut 'size'. Le total des 'size' doit être égal à 12. Exemple : {{col size=3}} + {{col size=9}}",
+    'AB_template_action_grid_layout_hint' => 'Les largeurs se changent ensuite dans l’éditeur, depuis la barre du groupe de colonnes.',
     'AB_templates_nav_label' => 'Menus avec des pages différentes',
     'AB_templates_nav_description' => 'Générer un menu',
     'AB_templates_nav_hint' => 'Pensez à coller le code obtenu dans chacune des pages des onglets.',

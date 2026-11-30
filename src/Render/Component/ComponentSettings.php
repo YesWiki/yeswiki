@@ -745,9 +745,12 @@ class ComponentSettings
             return "\n" . str_repeat($example . "\n", $count);
         }
         if ($id === 'grid') {
-            $size = $count > 0 ? 12 / $count : 12;
+            $sizes = array_filter(explode('-', (string)($values['layout'] ?? '')), static fn (string $size): bool => ctype_digit($size) && (int)$size > 0);
+            if ($sizes === []) {
+                $sizes = array_fill(0, $count > 0 ? $count : 2, (string)($count > 0 ? intdiv(12, $count) : 6));
+            }
 
-            return "\n" . str_repeat(str_replace('{size}', (string)$size, $example) . "\n", $count);
+            return "\n" . implode('', array_map(static fn (string $size): string => str_replace('{size}', $size, $example) . "\n", $sizes));
         }
 
         return $id === 'label' ? $example : "\n" . $example . "\n";

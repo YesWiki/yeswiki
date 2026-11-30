@@ -2001,8 +2001,6 @@ Textul casetei tale
     'AB_template_action_grid_example' => '{{col size="{size}"}}
 Textul coloanei care urmează să fie modificat mai târziu
 {{end elem="col"}}',
-    'AB_template_action_grid_nb' => 'Numărul de coloane',
-    'AB_template_action_grid_nb_hint' => 'Puteți ajusta dimensiunea fiecărei coloane prin atributul \'size\'. Totalul \'size\' trebuie să fie egal cu 12. Exemplu: {{col size=3}} + {{col size=9}}',
     'AB_templates_nav_label' => 'File cu pagini diferite',
     'AB_templates_nav_description' => 'Generează un meniu',
     'AB_templates_nav_hint' => 'Nu uitați să lipiți codul obținut în fiecare dintre paginile filelor.',

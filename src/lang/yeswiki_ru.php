@@ -1614,7 +1614,6 @@ Url: {{ baseUrl }}
     'ACLS_SELECT_PAGES_FILTER_ON_SPECIALPAGES' => 'только специальные страницы',
     'ACLS_SELECT_PAGES_FILTER_ON_LISTS' => 'только списки',
     'ACLS_SELECT_PAGES_FILTER_FORM' => 'записи формы: {name} ({id})',
-    'AB_template_action_grid_nb_hint' => 'Ширину каждой колонки можно задать атрибутом \'size\'. Сумма всех \'size\' должна равняться 12. Например: {{col size=3}} + {{col size=9}}',
     'AB_templates_nav_label' => 'Вкладки с разными страницами',
     'AB_templates_nav_description' => 'Создать меню',
     'AB_templates_nav_hint' => 'Не забудьте вставить полученный код на каждую страницу вкладок.',
@@ -1756,7 +1755,6 @@ Url: {{ baseUrl }}
     'AB_template_action_grid_example' => '{{col size="{size}"}}
 Текст колонки, замените его потом
 {{end elem="col"}}',
-    'AB_template_action_grid_nb' => 'Количество колонок',
     'HASHCASH_GENERAL_PASSWORD' => 'Ответ&nbsp;:&nbsp;',
     'HASHCASH_SEND' => 'Отправить',
     'DESPAM_PAGES_SELECTION' => 'Выбор страниц',

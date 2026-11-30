@@ -185,6 +185,9 @@ class AdminPagesApiController extends YesWikiController
             case 'change-theme':
                 $this->bulkChangeTheme($request, $pageTags, $success, $errors);
                 break;
+            case 'mark-template':
+                $this->bulkMarkTemplate($request->request->get('template') === '1', $pageTags, $success, $errors);
+                break;
             default:
                 return $this->htmlResponse(
                     '<div class="alert alert-danger">Unknown bulk action.</div>',
@@ -198,6 +201,23 @@ class AdminPagesApiController extends YesWikiController
             'Content-Type' => 'text/html; charset=utf-8',
             'HX-Trigger' => 'refreshTable',
         ]);
+    }
+
+    /**
+     * @param list<string> $pageTags
+     * @param list<string> $success  the tags this ran through, appended to
+     * @param list<string> $errors   one line per tag it could not run through, appended to
+     */
+    private function bulkMarkTemplate(bool $on, array $pageTags, array &$success, array &$errors): void
+    {
+        $templates = $this->getService(PageTemplates::class);
+        foreach ($pageTags as $tag) {
+            if ($templates->mark($tag, $on)) {
+                $success[] = $tag;
+            } else {
+                $errors[] = $tag . ' : ' . _t('ADMIN_CONTENT_BULK_TEMPLATE_REFUSED');
+            }
+        }
     }
 
     /**

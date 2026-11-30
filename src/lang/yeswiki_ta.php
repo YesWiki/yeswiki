@@ -759,8 +759,6 @@ Url: {{ baseUrl }}
     'AB_template_action_grid_example' => '{{col size="{size}"}}
 பிறகு மாற்ற வேண்டிய நெடுவரிசையின் உரை
 {{end elem="col"}}',
-    'AB_template_action_grid_nb' => 'நெடுவரிசைகளின் எண்ணிக்கை',
-    'AB_template_action_grid_nb_hint' => '\'size\' பண்பு மூலம் ஒவ்வொரு நெடுவரிசையின் அளவையும் நீங்கள் சரிசெய்யலாம். \'size\' மதிப்புகளின் கூட்டுத்தொகை 12 ஆக இருக்க வேண்டும். எடுத்துக்காட்டு: {{col size=3}} + {{col size=9}}',
     'AB_templates_nav_menu_label' => 'பட்டி',
     'AB_templates_nav_menu_hint' => 'இந்த wiki-யின் பட்டிகளில் ஒன்று. தோற்றம் > பட்டிகள் என்பதில் அதை மாற்றவும்; அதைக் காட்டும் அனைத்துப் பக்கங்களும் அதைப் பின்பற்றும்.',
     'AB_templates_nav_showicons_label' => 'படவுருக்களைக் காட்டு',

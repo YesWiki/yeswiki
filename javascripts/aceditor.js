@@ -342,7 +342,7 @@ class Aceditor {
       !this.actionsBuilder.allAvailableActionsWithBackward.includes(target.name)
     )
       return null
-    if (this.actionsBuilder.getActionConfiguration(target.name).onlyAdd)
+    if (this.actionsBuilder.getActionConfiguration(target.name).addOnly)
       return null
 
     return target

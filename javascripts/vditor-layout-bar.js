@@ -22,7 +22,9 @@ import {
   regionLabel,
   rewriteBlock,
   tagOfBlock,
+  wrapperRegions,
 } from './vditor-components.js'
+import { enclosingRegions } from './vditor-active.js'
 import { legacyIconToSprite } from './yw-icon-map.js'
 
 const NEW_COLUMN_SIZE = 3
@@ -69,6 +71,19 @@ export function layoutBar(editor, block, region) {
     )
   } else {
     bar.appendChild(widthButtons(editor, block, region))
+  }
+  if (mayGoIntoColumns(editor, block, name)) {
+    bar.appendChild(
+      button(_t('EDITOR_LAYOUT_SPLIT'), legacyIconToSprite('columns'), () => {
+        let grid = null
+        change(editor, () => {
+          grid = splitIntoColumns(editor, block)
+        })
+        if (!grid) return
+        editor.pinSelection()
+        editor.setActive({ region: grid })
+      }),
+    )
   }
 
   bar.appendChild(
@@ -273,6 +288,36 @@ function emptyParagraph() {
 
 const isEmptyParagraph = (block) =>
   block.tagName === 'P' && !block.textContent.replace(/\u200b/g, '').trim()
+
+/** Whether this block may be put in a group of columns: it is not one, nor a column, nor inside one. */
+function mayGoIntoColumns(editor, block, name) {
+  if (name === 'grid' || name === 'col') return false
+  const index = [...editor.content.children].indexOf(block)
+
+  return !enclosingRegions(wrapperRegions(editor.content), index).some(
+    (region) => region.name === 'grid' || region.name === 'col',
+  )
+}
+
+/** Put the block, or the wrapper it opens, in the first of two half columns, the second one empty; returns the group's opening block. */
+function splitIntoColumns(editor, block) {
+  const { blocks, described } = describe(editor)
+  const unit = nodeAt(described, blocks.indexOf(block))?.node
+  if (!unit) return null
+  const moving = blocks.slice(unit.index, (unit.close ?? unit.index) + 1)
+  const grid = componentBlockElement('{{grid}}')
+  blocks[unit.start].before(grid, componentBlockElement('{{col size="6"}}'))
+  if (unit.start !== unit.index) blocks[unit.start].remove()
+  moving
+    .at(-1)
+    .after(
+      componentBlockElement('{{end elem="col"}}'),
+      ...newColumn(6),
+      componentBlockElement('{{end elem="grid"}}'),
+    )
+
+  return grid
+}
 
 function addColumn(editor, gridBlock) {
   const { blocks, described } = describe(editor)

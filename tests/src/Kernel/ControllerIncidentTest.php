@@ -5,6 +5,7 @@ namespace YesWiki\Test\Kernel;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
+use YesWiki\Kernel\Exception\ExitException;
 use YesWiki\Kernel\Service\DbService;
 use YesWiki\Kernel\Service\JournalSchema;
 use YesWiki\Test\Core\YesWikiTestCase;
@@ -80,5 +81,14 @@ class ControllerIncidentTest extends YesWikiTestCase
 
         $written = $this->failingController(false, new \YesWiki\Content\Exception\ReservedTagException(_t('RESERVED_TAG_CANNOT_BE_USED', ['tag' => 'api'])));
         $this->assertSame(0, strpos((string)$written['error'], _t('RESERVED_TAG_CANNOT_BE_USED', ['tag' => 'api'])), 'a failure written for the reader keeps its own sentence');
+    }
+
+    public function testARedirectOutOfAControllerKeepsItsOwnStatus(): void
+    {
+        $event = new ExceptionEvent($this->createStub(HttpKernelInterface::class), Request::create('/?dashboard/lists'), HttpKernelInterface::MAIN_REQUEST, new ExitException());
+        self::getWiki()->onDispatchException($event);
+
+        $this->assertTrue($event->isAllowingCustomResponseCode(), 'a boosted redirect answers 200 with HX-Redirect, which the kernel must not turn into a 500');
+        $this->assertNotSame(500, $event->getResponse()?->getStatusCode());
     }
 }

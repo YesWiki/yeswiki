@@ -967,8 +967,6 @@ Text del vostre requadre
     'AB_template_action_grid_example' => '{{col size="{size}"}}
 Text de la columna que cal canviar més endavant
 {{end elem="col"}}',
-    'AB_template_action_grid_nb' => 'Nombre de columnes',
-    'AB_template_action_grid_nb_hint' => 'Podeu ajustar la mida de cada columna mitjançant l\'atribut \'size\'. El total dels \'size\' ha de ser igual a 12. Exemple: {{col size=3}} + {{col size=9}}',
     'AB_templates_nav_menu_label' => 'Menú',
     'AB_templates_nav_menu_hint' => 'Un dels menús d\'aquest wiki. Modifiqueu-lo a Aparença > Menús; totes les pàgines que el mostren el segueixen.',
     'AB_templates_nav_showicons_label' => 'Mostrar les icones',

@@ -732,8 +732,6 @@ Texto de su recuadro
     'AB_template_action_grid_example' => '{{col size="{size}"}}
 Texto de la columna a cambiar más adelante
 {{end elem="col"}}',
-    'AB_template_action_grid_nb' => 'Número de columnas',
-    'AB_template_action_grid_nb_hint' => 'Puede ajustar el tamaño de cada columna mediante el atributo \'size\'. El total de los \'size\' debe ser igual a 12. Ejemplo: {{col size=3}} + {{col size=9}}',
     'AB_templates_nav_menu_label' => 'Menú',
     'AB_templates_nav_menu_hint' => 'Uno de los menús de este wiki. Modifíquelo en Apariencia > Menús; todas las páginas que lo muestran lo siguen.',
     'AB_templates_nav_showicons_label' => 'Mostrar los iconos',

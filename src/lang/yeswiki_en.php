@@ -670,6 +670,7 @@ You are on %{CURRENTPHPVERSION}.
     'EDITOR_VIEW_DESKTOP' => 'Back to the desktop view',
     'EDITOR_LAYOUT_DELETE' => 'Delete',
     'EDITOR_LAYOUT_DRAG' => 'Drag to move',
+    'EDITOR_LAYOUT_SPLIT' => 'Split into columns',
     'EDITOR_LAYOUT_WIDTH' => 'Width',
     'EDITOR_LAYOUT_MORE_WIDTHS' => 'More widths',
     'EDITOR_LAYOUT_MOVE_UP' => 'Move up',
@@ -1304,6 +1305,9 @@ You are on %{CURRENTPHPVERSION}.
     'ADMIN_CONTENT_BULK_RESULT_DELETED' => '{success} page(s) deleted successfully.',
     'ADMIN_CONTENT_BULK_RESULT_ACLS' => 'ACLs updated on {success} page(s).',
     'ADMIN_CONTENT_BULK_RESULT_THEME' => 'Theme applied to {success} page(s).',
+    'ADMIN_CONTENT_BULK_TEMPLATE_OFF' => 'Remove from templates',
+    'ADMIN_CONTENT_BULK_TEMPLATE_REFUSED' => 'only an ordinary page can be a template',
+    'ADMIN_CONTENT_BULK_RESULT_TEMPLATE' => 'Templates updated on {success} page(s).',
     'ADMIN_CONTENT_BULK_RESULT_UPDATED' => '{success} page(s) updated.',
     'ADMIN_CONTENT_DELETE_WARNING' => 'This action permanently deletes all selected pages.',
     'ADMIN_CONTENT_EDIT_ACL_TITLE' => 'Edit access rights',
@@ -1796,7 +1800,7 @@ Tab "{tabName}" content
     'AB_template_action_grid_example' => '{{col size="{size}"}}
 Text of the column to be changed later
 {{end elem="col"}}',
-    'AB_template_action_grid_nb_hint' => "You can adjust the size of each column via the 'size' attribute. The total of the 'size' must be equal to 12. Example: {{col size=3}} + {{col size=9}}",
+    'AB_template_action_grid_layout_hint' => 'Change the widths later in the editor, from the bar of the group of columns.',
     'TEMPLATE_DUPLICATE' => 'Duplicate',
     'TEMPLATE_DUPLICATE_PAGE' => 'Duplicate page',
     'TEMPLATE_DUPLICATE_LIST' => 'Duplicate list',
@@ -1854,7 +1858,6 @@ Text of the column to be changed later
     'ADMIN_MENUS_NOT_SAVED' => 'The menu was not saved.',
     'LAYOUT_NAVBAR_MENU_TITLE' => 'Main navigation',
     'LAYOUT_QUICK_MENU_TITLE' => 'Quick access',
-    'AB_template_action_grid_nb' => 'Number of columns',
 
     'ATTACH_GET_CACHE_URLIMAGE_NO_FILE' => 'Image file does not exist',
     'ATTACH_ACTION_ATTACH' => 'Action {{attach ...}}',

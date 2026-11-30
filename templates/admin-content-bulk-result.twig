@@ -25,6 +25,8 @@
         {{ _t('ADMIN_CONTENT_BULK_RESULT_DELETED')|replace({'{success}': success|length}) }}
     {% elseif action == 'change-acls' %}
         {{ _t('ADMIN_CONTENT_BULK_RESULT_ACLS')|replace({'{success}': success|length}) }}
+    {% elseif action == 'mark-template' %}
+        {{ _t('ADMIN_CONTENT_BULK_RESULT_TEMPLATE')|replace({'{success}': success|length}) }}
     {% elseif action == 'change-theme' %}
         {{ _t('ADMIN_CONTENT_BULK_RESULT_THEME')|replace({'{success}': success|length}) }}
     {% else %}

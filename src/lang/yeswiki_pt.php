@@ -932,8 +932,6 @@ Texto do seu painel
     'AB_template_action_grid_example' => '{{col size="{size}"}}
 Texto da coluna a alterar posteriormente
 {{end elem="col"}}',
-    'AB_template_action_grid_nb' => 'Número de colunas',
-    'AB_template_action_grid_nb_hint' => 'Pode ajustar o tamanho de cada coluna através do atributo \'size\'. O total dos \'size\' deve ser igual a 12. Exemplo: {{col size=3}} + {{col size=9}}',
     'AB_templates_nav_menu_label' => 'Menu',
     'AB_templates_nav_menu_hint' => 'Um dos menus deste wiki. Altere-o em Aparência > Menus; todas as páginas que o apresentam seguem.',
     'AB_templates_nav_showicons_label' => 'Apresentar os ícones',

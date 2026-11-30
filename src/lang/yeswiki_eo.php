@@ -1601,8 +1601,6 @@ Teksto de via kadro
     'AB_template_action_grid_example' => '{{col size="{size}"}}
 Teksto de la kolumno, ŝanĝota poste
 {{end elem="col"}}',
-    'AB_template_action_grid_nb' => 'Nombro da kolumnoj',
-    'AB_template_action_grid_nb_hint' => 'Vi povas ĝustigi la grandon de ĉiu kolumno per la atributo \'size\'. La sumo de la \'size\' devas egali 12. Ekzemple : {{col size=3}} + {{col size=9}}',
     'AB_templates_nav_label' => 'Langetoj kun malsamaj paĝoj',
     'AB_templates_nav_description' => 'Generi menuon',
     'AB_templates_nav_hint' => 'Memoru alglui la ricevitan kodon en ĉiun el la paĝoj de la langetoj.',

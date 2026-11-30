@@ -436,7 +436,6 @@ class EditHandler extends YesWikiHandler implements RegisteredHandler
                     'fieldsBeforeContent' => $this->renderContentFields($pageFields['before'], $editedBody),
                     'fieldsAfterContent' => $this->renderContentFields($pageFields['after'], $editedBody),
                     'fromTemplate' => $fromTemplate,
-                    'templateMark' => $this->templateMarkState($isNewPage),
                     'layoutPanel' => $this->layoutPanel($isNewPage, false),
                 ]);
                 $this->getService(InclusionStack::class)->replace($temp);
@@ -541,7 +540,6 @@ class EditHandler extends YesWikiHandler implements RegisteredHandler
                         'fieldsBeforeContent' => $this->renderContentFields($pageFields['before'], $editedBody),
                         'fieldsAfterContent' => $this->renderContentFields($pageFields['after'], $editedBody),
                         'fromTemplate' => $fromTemplate,
-                        'templateMark' => $this->templateMarkState($isNewPage),
                         'layoutPanel' => $this->layoutPanel($isNewPage, isset($error)),
                     ]);
                 }
@@ -618,6 +616,7 @@ class EditHandler extends YesWikiHandler implements RegisteredHandler
             'ogImage' => $value(PageLayout::OG_IMAGE),
             'ogTitleMax' => PageLayout::OG_TITLE_MAX_LENGTH,
             'ogDescriptionMax' => PageLayout::OG_DESCRIPTION_MAX_LENGTH,
+            'templateMark' => $this->templateMarkState($isNewPage),
         ]);
     }
 

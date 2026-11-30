@@ -15,6 +15,7 @@ const markAsTemplate = async (page: Page) => {
   await setPageContent(page, TEMPLATE, '# Compte rendu\n\nPrésents :')
   await page.goto(`/?${TEMPLATE}/edit`)
   await editorReady(page)
+  await page.locator('[data-yw-page-layout] > summary').click()
   await page.getByLabel('Proposer cette page comme modèle').check()
   await saveEditor(page)
 }

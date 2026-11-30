@@ -643,6 +643,7 @@ class YesWikiRuntime
         $th = $event->getThrowable();
         $exit = $this->exitExceptionIn($th);
         if ($exit !== null) {
+            $event->allowCustomResponseCode();
             $event->setResponse($this->exitToResponse($exit));
         } elseif ($th instanceof HttpException) {
             if ($th->getStatusCode() >= Response::HTTP_INTERNAL_SERVER_ERROR) {

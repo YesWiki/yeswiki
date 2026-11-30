@@ -1709,8 +1709,6 @@ Testo del tuo riquadro
     'AB_template_action_grid_example' => '{{col size="{size}"}}
 Testo della colonna da cambiare in seguito
 {{end elem="col"}}',
-    'AB_template_action_grid_nb' => 'Numero di colonne',
-    'AB_template_action_grid_nb_hint' => 'Puoi regolare la dimensione di ogni colonna tramite l\'attributo \'size\'. Il totale dei \'size\' deve essere uguale a 12. Esempio: {{col size=3}} + {{col size=9}}',
     'AB_templates_nav_label' => 'Schede con pagine diverse',
     'AB_templates_nav_description' => 'Genera un menu',
     'AB_templates_nav_hint' => 'Ricordati di incollare il codice ottenuto in ciascuna delle pagine delle schede.',

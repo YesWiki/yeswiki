@@ -28,16 +28,18 @@ class GridAction extends YesWikiAction implements RegisteredAction, ProvidesComp
                 ->wraps(_t('AB_template_action_grid_example'))
                 ->addOnly()
                 ->settings(
-                    Setting::choice('nb', [
-                        2,
-                        3,
-                        4,
-                        6,
-                        12,
+                    Setting::choice('layout', [
+                        '6-6' => _t('BAZ_FORM_EDIT_COLUMNS_LAYOUT_6_6'),
+                        '4-8' => _t('BAZ_FORM_EDIT_COLUMNS_LAYOUT_4_8'),
+                        '8-4' => _t('BAZ_FORM_EDIT_COLUMNS_LAYOUT_8_4'),
+                        '3-9' => _t('BAZ_FORM_EDIT_COLUMNS_LAYOUT_3_9'),
+                        '9-3' => _t('BAZ_FORM_EDIT_COLUMNS_LAYOUT_9_3'),
+                        '4-4-4' => _t('BAZ_FORM_EDIT_COLUMNS_LAYOUT_4_4_4'),
+                        '3-3-3-3' => _t('BAZ_FORM_EDIT_COLUMNS_LAYOUT_3_3_3_3'),
                     ])
-                        ->label(_t('AB_template_action_grid_nb'))
-                        ->hint(_t('AB_template_action_grid_nb_hint'))
-                        ->suggests(2)
+                        ->label(_t('BAZ_FORM_EDIT_COLUMNS_LAYOUT_LABEL'))
+                        ->hint(_t('AB_template_action_grid_layout_hint'))
+                        ->suggests('6-6')
                         ->notWritten(),
                 ),
         ];

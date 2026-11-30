@@ -1021,8 +1021,6 @@ Tekst van uw kader
     'AB_template_action_grid_example' => '{{col size="{size}"}}
 Tekst van de kolom, later te wijzigen
 {{end elem="col"}}',
-    'AB_template_action_grid_nb' => 'Aantal kolommen',
-    'AB_template_action_grid_nb_hint' => 'U kunt de grootte van elke kolom aanpassen met het attribuut \'size\'. Het totaal van de \'size\' moet gelijk zijn aan 12. Voorbeeld: {{col size=3}} + {{col size=9}}',
     'AB_templates_nav_description' => 'Een menu genereren',
     'AB_templates_nav_menu_label' => 'Menu',
     'AB_templates_nav_menu_hint' => 'Een van de menu\'s van deze wiki. Wijzig het in Uiterlijk > Menu\'s; alle pagina\'s die het tonen volgen mee.',

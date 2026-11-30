@@ -272,7 +272,7 @@ const labelFor = (name) =>
 export const isConfigurable = (name) => {
   const configuration = actionConfiguration(name)
 
-  return Boolean(configuration && !configuration.onlyAdd)
+  return Boolean(configuration && !configuration.addOnly)
 }
 
 /** What a `{{end elem="..."}}` closes. */
@@ -337,6 +337,8 @@ export function renderComponent(previewElement, pendingTag = null) {
   const widget = document.createElement('div')
   widget.className = `yw-component yw-component--${role}`
   widget.setAttribute('data-yw-component', name)
+  if (role === 'close')
+    widget.setAttribute('data-yw-closes', closedElement(tag))
   widget.setAttribute('contenteditable', 'false')
 
   if (role !== 'leaf') {

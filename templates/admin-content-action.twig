@@ -150,6 +150,16 @@
                 </svg>
                 {{ _t("ADMIN_CONTENT_BULK_THEME") }}
             </button>
+            <button type="button"
+                    class="yw-btn yw-btn--sm"
+                    data-yw-modal-target="#modal-template"
+                    id="btn-bulk-template"
+                    onclick="adminContent.populateModal('template')">
+                <svg class="yw-icon" aria-hidden="true">
+                    <use href="src/assets/icons.svg#file-text" />
+                </svg>
+                {{ _t("ADMIN_CONTENT_TYPE_TEMPLATE") }}
+            </button>
         {% endif %}
         <button type="button"
                 class="yw-btn yw-btn--danger yw-btn--sm"
@@ -382,6 +392,59 @@
             </div>
         </div>
     </div>
+
+    <div class="yw-modal" id="modal-template" tabindex="-1" role="dialog">
+        <div class="yw-modal__dialog" role="document">
+            <div class="yw-modal__content">
+                <div class="yw-modal__header">
+                    <button type="button" class="yw-close" data-yw-dismiss="modal">&times;</button>
+                    <h4 class="yw-modal__title">
+                        <svg class="yw-icon" aria-hidden="true">
+                            <use href="src/assets/icons.svg#file-text" />
+                        </svg>
+                        {{ _t("ADMIN_CONTENT_TYPE_TEMPLATE") }}
+                    </h4>
+                </div>
+                <form hx-post="{{ bulkApiUrl }}"
+                      hx-target="#admin-bulk-result"
+                      hx-swap="innerHTML"
+                      id="form-template">
+                    <div class="yw-modal__body">
+                        <p>
+                            {{ _t("ADMIN_CONTENT_SELECTED_LABEL") }} <strong id="template-count-label">0</strong> page(s)
+                        </p>
+                        <div id="template-pages-inputs"></div>
+                        <input type="hidden" name="bulk_action" value="mark-template">
+                        <input type="hidden"
+                               name="csrf-token"
+                               value="{{ csrfToken({"id": "main", "refresh": false}) |e('html_attr') }}">
+                        <div class="yw-form-group">
+                            <label class="yw-checkbox-inline">
+                                <input type="radio" name="template" value="1" checked>
+                                {{ _t("PAGE_TEMPLATE_MARK") }}
+                            </label>
+                        </div>
+                        <div class="yw-form-group">
+                            <label class="yw-checkbox-inline">
+                                <input type="radio" name="template" value="0">
+                                {{ _t("ADMIN_CONTENT_BULK_TEMPLATE_OFF") }}
+                            </label>
+                        </div>
+                        <p class="yw-form-help">{{ _t("PAGE_TEMPLATE_MARK_HELP") }}</p>
+                    </div>
+                    <div class="yw-modal__footer">
+                        <button type="button" class="yw-btn" data-yw-dismiss="modal">{{ _t("YW_CANCEL") }}</button>
+                        <button type="submit" class="yw-btn yw-btn--primary">
+                            <svg class="yw-icon" aria-hidden="true">
+                                <use href="src/assets/icons.svg#device-floppy" />
+                            </svg>
+                            {{ _t("ACLS_UPDATE") }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
 </div>
 
 <script>
@@ -481,6 +544,10 @@
             } else if (type === 'theme') {
                 document.getElementById('theme-count-label').textContent = pages.length;
                 document.getElementById('theme-pages-inputs').innerHTML   = inputs;
+
+            } else if (type === 'template') {
+                document.getElementById('template-count-label').textContent = pages.length;
+                document.getElementById('template-pages-inputs').innerHTML   = inputs;
             }
         },
 
@@ -683,7 +750,7 @@
     // -----------------------------------------------------------------------
     // After bulk form submission: close the modal that triggered it
     // -----------------------------------------------------------------------
-    ['form-delete','form-acls','form-theme'].forEach(function (id) {
+    ['form-delete','form-acls','form-theme','form-template'].forEach(function (id) {
         var form = document.getElementById(id);
         if (!form) return;
         form.addEventListener('htmx:afterRequest', function (e) {

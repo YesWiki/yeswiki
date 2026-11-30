@@ -418,6 +418,27 @@ form:not(#ACEditor) .ace-container .ace_scroller {
   display: none;
 }
 
+.vditor-wysiwyg__block:has(
+    > .vditor-wysiwyg__preview > .yw-component--open
+  ):not(
+    :has(
+      + .vditor-wysiwyg__block > .vditor-wysiwyg__preview > .yw-component--close
+    )
+  )
+  > .vditor-wysiwyg__preview:has(
+    > .yw-component:is([data-yw-component='grid'], [data-yw-component='col'])
+  ),
+.vditor-wysiwyg__block:not(
+    .vditor-wysiwyg__block:has(> .vditor-wysiwyg__preview > .yw-component--open)
+      + *
+  )
+  > .vditor-wysiwyg__preview:has(
+    > .yw-component--close:is([data-yw-closes='grid'], [data-yw-closes='col'])
+  ) {
+  min-height: 0;
+  margin: 0;
+}
+
 .yw-component__body {
   position: relative;
 }

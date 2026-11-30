@@ -2001,8 +2001,6 @@ Zure koadroaren testua
     'AB_template_action_grid_example' => '{{col size="{size}"}}
 Zutabearen testua, gero aldatzeko
 {{end elem="col"}}',
-    'AB_template_action_grid_nb' => 'Zutabe kopurua',
-    'AB_template_action_grid_nb_hint' => 'Zutabe bakoitzaren tamaina \'size\' atributuaren bidez doi dezakezu. \'size\' guztien batura 12 izan behar da. Adibidez: {{col size=3}} + {{col size=9}}',
     'AB_templates_nav_description' => 'Sortu menua',
     'AB_templates_nav_hint' => 'Itsatsi lortutako kodea fitxetako orrialde bakoitzean.',
     'AB_templates_nav_class_label' => 'Afixatzea',
