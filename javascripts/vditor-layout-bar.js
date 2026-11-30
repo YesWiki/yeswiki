@@ -25,6 +25,7 @@ import {
   wrapperRegions,
 } from './vditor-components.js'
 import { enclosingRegions } from './vditor-active.js'
+import { hasAppearance, withAppearance } from './block-appearance.js'
 import { legacyIconToSprite } from './yw-icon-map.js'
 
 const NEW_COLUMN_SIZE = 3
@@ -72,6 +73,14 @@ export function layoutBar(editor, block, region) {
   } else {
     bar.appendChild(widthButtons(editor, block, region))
   }
+  const appearance = button(
+    _t('EDITOR_APPEARANCE'),
+    legacyIconToSprite('brush'),
+    () => editor.openAppearance(block, appearanceTools(editor, block, name)),
+    editor.appearanceOpenOn === block ||
+      hasAppearance(widthLineOf(block)?.line ?? ''),
+  )
+  bar.appendChild(appearance)
   if (mayGoIntoColumns(editor, block, name)) {
     bar.appendChild(
       button(_t('EDITOR_LAYOUT_SPLIT'), legacyIconToSprite('columns'), () => {
@@ -217,8 +226,12 @@ function widthLineOf(block) {
 }
 
 function setWidth(block, width) {
+  setLine(block, withWidth(widthLineOf(block)?.line ?? null, width))
+}
+
+/** Write this `{...}` line above the block, or take its line away when it is null. */
+function setLine(block, line) {
   const existing = widthLineOf(block)
-  const line = withWidth(existing?.line ?? null, width)
   if (existing && !line) {
     existing.element.remove()
   } else if (existing) {
@@ -226,6 +239,47 @@ function setWidth(block, width) {
   } else if (line) {
     block.before(componentBlockElement(line, `${FENCE_LANGUAGE}-below`))
   }
+}
+
+/** What the brush rail needs to read and change how this block looks, and to put it in a section. */
+function appearanceTools(editor, block, name) {
+  return {
+    line: () => widthLineOf(block)?.line ?? null,
+    apply: (appearance) =>
+      change(editor, () =>
+        setLine(
+          block,
+          withAppearance(widthLineOf(block)?.line ?? null, appearance),
+        ),
+      ),
+    toSection:
+      name === 'section'
+        ? null
+        : () => {
+            let section = null
+            change(editor, () => {
+              section = wrapInSection(editor, block)
+            })
+            if (!section) return
+            editor.pinSelection()
+            editor.setActive({ region: section })
+            editor.openSettings(section)
+          },
+  }
+}
+
+/** Put the block, or the wrapper it opens, in a section that keeps its `{...}` line; returns the section's opening block. */
+function wrapInSection(editor, block) {
+  const { blocks, described } = describe(editor)
+  const unit = nodeAt(described, blocks.indexOf(block))?.node
+  if (!unit) return null
+  const section = componentBlockElement('{{section}}')
+  blocks[unit.index].before(section)
+  blocks[unit.close ?? unit.index].after(
+    componentBlockElement('{{end elem="section"}}'),
+  )
+
+  return section
 }
 
 function describe(editor) {
@@ -307,7 +361,11 @@ function splitIntoColumns(editor, block) {
   const moving = blocks.slice(unit.index, (unit.close ?? unit.index) + 1)
   const grid = componentBlockElement('{{grid}}')
   blocks[unit.start].before(grid, componentBlockElement('{{col size="6"}}'))
-  if (unit.start !== unit.index) blocks[unit.start].remove()
+  if (unit.start !== unit.index) {
+    const kept = withWidth(tagOfBlock(blocks[unit.start]), 12)
+    if (kept) rewriteBlock(blocks[unit.start], kept)
+    else blocks[unit.start].remove()
+  }
   moving
     .at(-1)
     .after(

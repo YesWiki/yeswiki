@@ -1,0 +1,73 @@
+{# The brush rail beside an editor: how the active block looks, written as classes on the line above it by appearance-panel.js. #}
+<aside class="yw-designer__sidebar yw-appearance-panel" id="yw-appearance-panel" hidden data-yw-unsaved-ignore>
+  <div class="yw-rail__header">
+    <h2 class="yw-rail__title">{{ _t('EDITOR_APPEARANCE') }}</h2>
+    <button type="button" class="yw-close" data-yw-appearance-close aria-label="{{ _t('ACTION_BUILDER_CLOSE') }}">&times;</button>
+  </div>
+  <form class="yw-appearance-panel__form" data-yw-appearance-form>
+    {% set steps = { '': '—', '0': '0', '1': 'XS', '2': 'S', '3': 'M', '4': 'L', '5': 'XL' } %}
+    {% set sides = { t: _t('EDITOR_APPEARANCE_TOP'), b: _t('EDITOR_APPEARANCE_BOTTOM'), l: _t('EDITOR_APPEARANCE_LEFT'), r: _t('EDITOR_APPEARANCE_RIGHT') } %}
+    {% for kind, title in { m: _t('EDITOR_APPEARANCE_MARGIN'), p: _t('EDITOR_APPEARANCE_PADDING') } %}
+      <fieldset class="yw-appearance-panel__group">
+        <legend>{{ title }}</legend>
+        <div class="yw-appearance-panel__sides">
+          {% for side, label in sides %}
+            <label>
+              <span>{{ label }}</span>
+              <select class="yw-input" name="{{ kind ~ side }}">
+                {% for value, step in steps %}
+                  <option value="{{ value }}">{{ step }}</option>
+                {% endfor %}
+              </select>
+            </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+    {% endfor %}
+
+    <fieldset class="yw-appearance-panel__group">
+      <legend>{{ _t('EDITOR_APPEARANCE_BACKGROUND') }}</legend>
+      <div class="yw-appearance-panel__swatches">
+        <label class="yw-appearance-panel__swatch yw-appearance-panel__swatch--none" title="{{ _t('EDITOR_APPEARANCE_NONE') }}">
+          <input type="radio" name="background" value="" checked>
+          <span aria-hidden="true"></span>
+          <span class="sr-only">{{ _t('EDITOR_APPEARANCE_NONE') }}</span>
+        </label>
+        {% for color in ['primary', 'secondary', 'success', 'info', 'warning', 'danger'] %}
+          <label class="yw-appearance-panel__swatch" title="{{ _t('EDITOR_APPEARANCE_COLOR_' ~ color|upper) }}" style="--swatch: var(--yw-{{ color }})">
+            <input type="radio" name="background" value="{{ color }}">
+            <span aria-hidden="true"></span>
+            <span class="sr-only">{{ _t('EDITOR_APPEARANCE_COLOR_' ~ color|upper) }}</span>
+          </label>
+        {% endfor %}
+      </div>
+      <label class="yw-appearance-panel__amount">
+        <span>{{ _t('EDITOR_APPEARANCE_INTENSITY') }} <output data-yw-appearance-amount>100</output> %</span>
+        <input type="range" name="amount" min="10" max="100" step="10" value="100">
+      </label>
+    </fieldset>
+
+    <fieldset class="yw-appearance-panel__group">
+      <legend>{{ _t('EDITOR_APPEARANCE_TEXT') }}</legend>
+      <div class="yw-appearance-panel__choices">
+        {% for value, label in { '': _t('EDITOR_APPEARANCE_TEXT_AUTO'), light: _t('EDITOR_APPEARANCE_TEXT_LIGHT'), dark: _t('EDITOR_APPEARANCE_TEXT_DARK'), primary: _t('EDITOR_APPEARANCE_COLOR_PRIMARY'), secondary: _t('EDITOR_APPEARANCE_COLOR_SECONDARY') } %}
+          <label><input type="radio" name="text" value="{{ value }}"{{ value == '' ? ' checked' }}><span>{{ label }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    <fieldset class="yw-appearance-panel__group">
+      <legend>{{ _t('EDITOR_APPEARANCE_ALIGN') }}</legend>
+      <div class="yw-appearance-panel__choices">
+        {% for value, label in { '': _t('EDITOR_APPEARANCE_DEFAULT'), left: _t('EDITOR_APPEARANCE_LEFT'), center: _t('EDITOR_APPEARANCE_CENTER'), right: _t('EDITOR_APPEARANCE_RIGHT'), justify: _t('EDITOR_APPEARANCE_JUSTIFY') } %}
+          <label><input type="radio" name="align" value="{{ value }}"{{ value == '' ? ' checked' }}><span>{{ label }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    <div class="yw-appearance-panel__actions">
+      <button type="button" class="yw-btn yw-btn--quiet yw-btn--sm" data-yw-appearance-reset>{{ _t('EDITOR_APPEARANCE_RESET') }}</button>
+      <button type="button" class="yw-btn yw-btn--sm" data-yw-appearance-section>{{ _t('EDITOR_APPEARANCE_TO_SECTION') }}</button>
+    </div>
+  </form>
+</aside>

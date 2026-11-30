@@ -14,6 +14,7 @@ import {
   wysiwygMarkupItems,
 } from './editor-markup-syntax.js'
 import LinkPanel from './link-panel.js'
+import AppearancePanel from './appearance-panel.js'
 import { emojiMenuItem } from './emoji-popover.js'
 import {
   FENCE_LANGUAGES,
@@ -28,6 +29,7 @@ import {
   componentBlockElement,
   markComments,
   markLinkExtras,
+  showAppearance,
   teachUnderline,
   openingBlockFor,
   paintWrappers,
@@ -182,7 +184,10 @@ class ComponentEditor {
       ? frameAround(region.block, region.closeBlock, layerBox, 0, true)
       : frameAround(blocks[index], blocks[index], layerBox, 0, true)
     const bar = layoutBar(this, region?.block ?? blocks[index], region)
-    if (this.content.querySelector('.yw-component--editing')) {
+    if (
+      this.appearanceOpenOn ||
+      this.content.querySelector('.yw-component--editing')
+    ) {
       bar.classList.add('yw-layout-bar--left')
     }
     frame.appendChild(bar)
@@ -416,6 +421,7 @@ function initVditorWiki(textareaParam) {
   }
   const actionsBuilder = new ActionsBuilder()
   const linkPanel = new LinkPanel()
+  const appearancePanel = new AppearancePanel()
   let componentEditor = null
 
   const editor = new Vditor(container, {
@@ -452,13 +458,14 @@ function initVditorWiki(textareaParam) {
         surround: surroundSelection,
         callout: applyCallout,
       }),
-      '|',
       {
         name: 'link',
         tip: _t('ACEDITOR_LINK'),
         tipPosition: 'n',
         icon: legacyIconToSprite('link'),
       },
+      emojiMenuItem((emoji) => editor.insertValue(emoji)),
+      '|',
       ...(hasFilePicker()
         ? [
             filePickerMenuItem({
@@ -473,7 +480,6 @@ function initVditorWiki(textareaParam) {
             }),
           ]
         : []),
-      emojiMenuItem((emoji) => editor.insertValue(emoji)),
       {
         name: 'yw-component',
         tip: _t('ADD_COMPONENT'),
@@ -537,6 +543,7 @@ function initVditorWiki(textareaParam) {
       container.classList.add('yw-vditor-wiki')
       componentEditor.onChange = sync
       componentEditor.openSettings = toggleSettings
+      componentEditor.openAppearance = toggleAppearance
       componentEditor.toggleSource = toggleSource
       if (phone?.ywGuestForm) {
         phone.ywLeave = () => {
@@ -649,6 +656,7 @@ function initVditorWiki(textareaParam) {
       const content = componentEditor.content
       markComments(content)
       markLinkExtras(content)
+      showAppearance(content)
       if (layOut(content, { mobile: narrow.matches })) {
         for (const block of content.children) blockSizes?.observe(block)
       }
@@ -824,6 +832,26 @@ function initVditorWiki(textareaParam) {
       return
     }
     openBuilderForBlock(block)
+  }
+
+  /** Open the brush rail on a block, or close it when it is already open on that one. */
+  function toggleAppearance(block, tools) {
+    if (componentEditor.appearanceOpenOn === block) {
+      closeRails()
+      return
+    }
+    componentEditor.clearHighlight()
+    appearancePanel.open({
+      line: tools.line(),
+      onChange: tools.apply,
+      onSection: tools.toSection,
+      onClose: () => {
+        componentEditor.appearanceOpenOn = null
+        componentEditor.paintActive()
+      },
+    })
+    componentEditor.appearanceOpenOn = block
+    componentEditor.paintActive()
   }
 
   /** Show the wiki code behind a widget, and hide it again. */

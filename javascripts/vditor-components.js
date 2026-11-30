@@ -1,7 +1,9 @@
 /** PROTOTYPE -- YesWiki components (`{{action ...}}`) as WYSIWYG widgets inside Vditor. */
 import { legacyIconToSprite } from './yw-icon-map.js'
 import { pairRegions } from './vditor-active.js'
+import { appearanceClasses, appearanceOfLine } from './block-appearance.js'
 import {
+  closingIndexes,
   columnSize,
   layoutBlocks,
   needsGrid,
@@ -481,6 +483,30 @@ function place(block, placement) {
   block.style.gridRow = placement
     ? `${placement.y + 1} / span ${placement.h}`
     : ''
+}
+
+/** Give each block in the editor the look its `{...}` line asks for, as it will have on the page. */
+export function showAppearance(content) {
+  const blocks = [...content.children]
+  const described = blocks.map(describeBlock)
+  const opens = closingIndexes(described)
+  blocks.forEach((block, index) => {
+    const line =
+      described[index - 1]?.role === 'attr'
+        ? tagOfBlock(blocks[index - 1])
+        : null
+    const wanted =
+      line !== null && described[index].role === 'leaf' && !opens.has(index)
+        ? appearanceClasses(appearanceOfLine(line))
+        : []
+    const shown = (block.dataset.ywAppearance || '').split(' ').filter(Boolean)
+    if (wanted.join(' ') !== shown.join(' ')) {
+      block.classList.remove(...shown)
+      block.classList.add(...wanted)
+      if (wanted.length) block.dataset.ywAppearance = wanted.join(' ')
+      else delete block.dataset.ywAppearance
+    }
+  })
 }
 
 /** Grey out the `{# ... */

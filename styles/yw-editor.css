@@ -2172,3 +2172,145 @@ body.yw-dragging {
   margin-left: 0;
   border-radius: var(--yw-radius-sm) 0 0 var(--yw-radius-sm);
 }
+
+.yw-appearance-panel__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--yw-space-md-y);
+  padding: var(--yw-space-md-y) var(--yw-space-md-x);
+}
+
+.yw-appearance-panel__group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.yw-appearance-panel__group legend {
+  margin-bottom: var(--yw-space-sm-y);
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+.yw-appearance-panel__sides {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--yw-space-sm-x);
+}
+
+.yw-appearance-panel__sides label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--yw-text-muted);
+}
+
+.yw-appearance-panel__sides select {
+  padding-inline: 4px;
+}
+
+.yw-appearance-panel__swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--yw-space-sm-x);
+}
+
+.yw-appearance-panel__swatch {
+  position: relative;
+  margin: 0;
+  cursor: pointer;
+}
+
+.yw-appearance-panel__swatch input {
+  position: absolute;
+  opacity: 0;
+}
+
+.yw-appearance-panel__swatch span[aria-hidden] {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--yw-radius-full);
+  background: var(--swatch);
+  border: 2px solid var(--yw-border);
+}
+
+.yw-appearance-panel__swatch--none span[aria-hidden] {
+  background: linear-gradient(
+    135deg,
+    transparent 45%,
+    var(--yw-danger) 45% 55%,
+    transparent 55%
+  );
+}
+
+.yw-appearance-panel__swatch input:checked + span {
+  outline: 2px solid var(--yw-text);
+  outline-offset: 2px;
+}
+
+.yw-appearance-panel__swatch input:focus-visible + span {
+  outline: 2px solid var(--yw-primary);
+  outline-offset: 2px;
+}
+
+.yw-appearance-panel__amount {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: var(--yw-space-sm-y) 0 0;
+  font-size: 0.8125rem;
+}
+
+.yw-appearance-panel__amount input {
+  accent-color: var(--yw-primary);
+}
+
+.yw-appearance-panel__amount:has(input:disabled) {
+  opacity: 0.5;
+}
+
+.yw-appearance-panel__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.yw-appearance-panel__choices label {
+  margin: 0;
+  cursor: pointer;
+}
+
+.yw-appearance-panel__choices input {
+  position: absolute;
+  opacity: 0;
+}
+
+.yw-appearance-panel__choices span {
+  display: inline-block;
+  padding: 2px 8px;
+  border: var(--yw-border-width) solid var(--yw-border);
+  border-radius: var(--yw-radius-sm);
+  font-size: 0.8125rem;
+}
+
+.yw-appearance-panel__choices input:checked + span {
+  background: var(--yw-primary);
+  border-color: var(--yw-primary);
+  color: var(--yw-text-inverse);
+}
+
+.yw-appearance-panel__choices input:focus-visible + span {
+  outline: 2px solid var(--yw-primary);
+  outline-offset: 1px;
+}
+
+.yw-appearance-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--yw-space-sm-x);
+}

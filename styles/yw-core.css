@@ -4209,6 +4209,346 @@ progress.yw-progressbar::-moz-progress-bar {
   color: var(--yw-success-text);
 }
 
+/* Block appearance: the classes the editor's brush writes on the {...} line above a block. */
+:root {
+  --yw-step-0: 0;
+  --yw-step-1: 0.25rem;
+  --yw-step-2: 0.5rem;
+  --yw-step-3: 1rem;
+  --yw-step-4: 1.5rem;
+  --yw-step-5: 3rem;
+}
+
+.yw-mt-0 {
+  margin-top: var(--yw-step-0) !important;
+}
+
+.yw-mt-1 {
+  margin-top: var(--yw-step-1) !important;
+}
+
+.yw-mt-2 {
+  margin-top: var(--yw-step-2) !important;
+}
+
+.yw-mt-3 {
+  margin-top: var(--yw-step-3) !important;
+}
+
+.yw-mt-4 {
+  margin-top: var(--yw-step-4) !important;
+}
+
+.yw-mt-5 {
+  margin-top: var(--yw-step-5) !important;
+}
+
+.yw-mb-0 {
+  margin-bottom: var(--yw-step-0) !important;
+}
+
+.yw-mb-1 {
+  margin-bottom: var(--yw-step-1) !important;
+}
+
+.yw-mb-2 {
+  margin-bottom: var(--yw-step-2) !important;
+}
+
+.yw-mb-3 {
+  margin-bottom: var(--yw-step-3) !important;
+}
+
+.yw-mb-4 {
+  margin-bottom: var(--yw-step-4) !important;
+}
+
+.yw-mb-5 {
+  margin-bottom: var(--yw-step-5) !important;
+}
+
+.yw-ml-0 {
+  margin-left: var(--yw-step-0) !important;
+}
+
+.yw-ml-1 {
+  margin-left: var(--yw-step-1) !important;
+}
+
+.yw-ml-2 {
+  margin-left: var(--yw-step-2) !important;
+}
+
+.yw-ml-3 {
+  margin-left: var(--yw-step-3) !important;
+}
+
+.yw-ml-4 {
+  margin-left: var(--yw-step-4) !important;
+}
+
+.yw-ml-5 {
+  margin-left: var(--yw-step-5) !important;
+}
+
+.yw-mr-0 {
+  margin-right: var(--yw-step-0) !important;
+}
+
+.yw-mr-1 {
+  margin-right: var(--yw-step-1) !important;
+}
+
+.yw-mr-2 {
+  margin-right: var(--yw-step-2) !important;
+}
+
+.yw-mr-3 {
+  margin-right: var(--yw-step-3) !important;
+}
+
+.yw-mr-4 {
+  margin-right: var(--yw-step-4) !important;
+}
+
+.yw-mr-5 {
+  margin-right: var(--yw-step-5) !important;
+}
+
+.yw-pt-0 {
+  padding-top: var(--yw-step-0) !important;
+}
+
+.yw-pt-1 {
+  padding-top: var(--yw-step-1) !important;
+}
+
+.yw-pt-2 {
+  padding-top: var(--yw-step-2) !important;
+}
+
+.yw-pt-3 {
+  padding-top: var(--yw-step-3) !important;
+}
+
+.yw-pt-4 {
+  padding-top: var(--yw-step-4) !important;
+}
+
+.yw-pt-5 {
+  padding-top: var(--yw-step-5) !important;
+}
+
+.yw-pb-0 {
+  padding-bottom: var(--yw-step-0) !important;
+}
+
+.yw-pb-1 {
+  padding-bottom: var(--yw-step-1) !important;
+}
+
+.yw-pb-2 {
+  padding-bottom: var(--yw-step-2) !important;
+}
+
+.yw-pb-3 {
+  padding-bottom: var(--yw-step-3) !important;
+}
+
+.yw-pb-4 {
+  padding-bottom: var(--yw-step-4) !important;
+}
+
+.yw-pb-5 {
+  padding-bottom: var(--yw-step-5) !important;
+}
+
+.yw-pl-0 {
+  padding-left: var(--yw-step-0) !important;
+}
+
+.yw-pl-1 {
+  padding-left: var(--yw-step-1) !important;
+}
+
+.yw-pl-2 {
+  padding-left: var(--yw-step-2) !important;
+}
+
+.yw-pl-3 {
+  padding-left: var(--yw-step-3) !important;
+}
+
+.yw-pl-4 {
+  padding-left: var(--yw-step-4) !important;
+}
+
+.yw-pl-5 {
+  padding-left: var(--yw-step-5) !important;
+}
+
+.yw-pr-0 {
+  padding-right: var(--yw-step-0) !important;
+}
+
+.yw-pr-1 {
+  padding-right: var(--yw-step-1) !important;
+}
+
+.yw-pr-2 {
+  padding-right: var(--yw-step-2) !important;
+}
+
+.yw-pr-3 {
+  padding-right: var(--yw-step-3) !important;
+}
+
+.yw-pr-4 {
+  padding-right: var(--yw-step-4) !important;
+}
+
+.yw-pr-5 {
+  padding-right: var(--yw-step-5) !important;
+}
+
+:where(
+  .yw-bg-primary,
+  .yw-bg-secondary,
+  .yw-bg-success,
+  .yw-bg-info,
+  .yw-bg-warning,
+  .yw-bg-danger
+) {
+  padding: var(--yw-space-md-y) var(--yw-space-md-x);
+  border-radius: var(--yw-radius-md);
+}
+
+:is(
+  .yw-bg-primary,
+  .yw-bg-secondary,
+  .yw-bg-success,
+  .yw-bg-info,
+  .yw-bg-warning,
+  .yw-bg-danger
+) {
+  --yw-bg-mixed: color-mix(
+    in oklab,
+    var(--yw-bg) var(--yw-bg-amount, 100%),
+    var(--yw-surface)
+  );
+  background-color: color-mix(
+    in oklab,
+    var(--yw-bg) var(--yw-bg-amount, 100%),
+    transparent
+  );
+  color: oklch(from var(--yw-bg-mixed) clamp(0.2, (0.66 - l) * 999, 0.98) 0 0);
+}
+
+:is(
+    .yw-bg-primary,
+    .yw-bg-secondary,
+    .yw-bg-success,
+    .yw-bg-info,
+    .yw-bg-warning,
+    .yw-bg-danger
+  )
+  :is(a:not(.yw-btn), h1, h2, h3, h4, h5, h6) {
+  color: inherit;
+}
+
+.yw-bg-primary {
+  --yw-bg: var(--yw-primary);
+}
+
+.yw-bg-secondary {
+  --yw-bg: var(--yw-secondary);
+}
+
+.yw-bg-success {
+  --yw-bg: var(--yw-success);
+}
+
+.yw-bg-info {
+  --yw-bg: var(--yw-info);
+}
+
+.yw-bg-warning {
+  --yw-bg: var(--yw-warning);
+}
+
+.yw-bg-danger {
+  --yw-bg: var(--yw-danger);
+}
+
+.yw-bg-10 {
+  --yw-bg-amount: 10%;
+}
+
+.yw-bg-20 {
+  --yw-bg-amount: 20%;
+}
+
+.yw-bg-30 {
+  --yw-bg-amount: 30%;
+}
+
+.yw-bg-40 {
+  --yw-bg-amount: 40%;
+}
+
+.yw-bg-50 {
+  --yw-bg-amount: 50%;
+}
+
+.yw-bg-60 {
+  --yw-bg-amount: 60%;
+}
+
+.yw-bg-70 {
+  --yw-bg-amount: 70%;
+}
+
+.yw-bg-80 {
+  --yw-bg-amount: 80%;
+}
+
+.yw-bg-90 {
+  --yw-bg-amount: 90%;
+}
+
+.yw-text-light {
+  color: var(--yw-ink-on-dark) !important;
+}
+
+.yw-text-dark {
+  color: var(--yw-ink-on-light) !important;
+}
+
+.yw-text-primary {
+  color: var(--yw-primary) !important;
+}
+
+.yw-text-secondary {
+  color: var(--yw-secondary) !important;
+}
+
+.yw-text-left {
+  text-align: left;
+}
+
+.yw-text-right {
+  text-align: right;
+}
+
+.yw-text-justify {
+  text-align: justify;
+}
+
+:is(.yw-text-left, .yw-text-center, .yw-text-right, .yw-text-justify)
+  :is(h1, h2, h3, h4, h5, h6) {
+  text-align: inherit;
+}
+
 .yw-hide {
   display: none;
 }
