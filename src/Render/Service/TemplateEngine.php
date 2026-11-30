@@ -7,6 +7,7 @@ use Psr\Container\ContainerInterface;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\Security\Csrf\CsrfTokenManager;
 use YesWiki\Content\Service\EntryDisplay;
+use YesWiki\Content\Service\FileManager;
 use YesWiki\Content\Service\FormManager;
 use YesWiki\Content\Service\ListManager;
 use YesWiki\Files\Exception\StorageException;
@@ -256,9 +257,17 @@ class TemplateEngine
                 return $shapes[$url];
             }
             $base = $this->urlFormatter->getBaseUrl() . '/';
-            $path = str_starts_with($url, $base) ? substr($url, strlen($base)) : (preg_match('#^(https?:)?//#i', $url) === 1 ? '' : $url);
-            $path = (string)strtok($path, '?');
-            $size = $path !== '' && $this->storage->exists($path) ? $this->storage->imageSize($path) : false;
+            $local = str_starts_with($url, $base) || preg_match('#^(https?:)?//#i', $url) !== 1;
+            if (preg_match('#api/files/([^/?&]+)/download#', $url, $file) === 1) {
+                $path = $local ? (string)$this->container->get(FileManager::class)->getPhysicalPath(rawurldecode($file[1])) : '';
+            } else {
+                $path = $local ? (string)strtok(str_starts_with($url, $base) ? substr($url, strlen($base)) : $url, '?') : '';
+            }
+            try {
+                $size = $path !== '' && $this->storage->exists($path) ? $this->storage->imageSize($path) : false;
+            } catch (StorageException) {
+                $size = false;
+            }
             $ratio = is_array($size) && $size[1] > 0 ? $size[0] / $size[1] : 1.5;
 
             return $shapes[$url] = $ratio >= 1.15 ? 'landscape' : ($ratio <= 0.87 ? 'portrait' : 'square');
