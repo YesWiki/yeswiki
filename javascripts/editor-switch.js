@@ -17,7 +17,8 @@ export function switchEditorTo(name, textarea) {
   stash[textarea.name] = textarea.value
   sessionStorage.setItem(STASH, JSON.stringify(stash))
   document.cookie = `${COOKIE}=${name}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`
-  window.location.reload()
+  document.dispatchEvent(new CustomEvent('yw:changes-carried'))
+  window.location.replace(window.location.href.split('#')[0])
 }
 
 /** Put back what the other editor was holding, if this field is coming back from a switch. */
@@ -26,7 +27,9 @@ export function restoreStashedValue(textareaParam) {
   const stash = readStash()
   if (!Object.prototype.hasOwnProperty.call(stash, textarea.name)) return
 
+  const changed = textarea.value !== stash[textarea.name]
   textarea.value = stash[textarea.name]
+  if (changed) textarea.dispatchEvent(new Event('input', { bubbles: true }))
   delete stash[textarea.name]
   if (Object.keys(stash).length === 0) {
     sessionStorage.removeItem(STASH)

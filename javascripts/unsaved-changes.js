@@ -20,6 +20,9 @@ const markSaved = (event) => {
   if (guardedFormOf(event.target)) dirty = null
 }
 document.addEventListener('submit', markSaved, true)
+document.addEventListener('yw:changes-carried', () => {
+  dirty = null
+})
 
 window.addEventListener('beforeunload', (event) => {
   if (!dirty) return

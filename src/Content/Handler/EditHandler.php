@@ -75,42 +75,6 @@ class EditHandler extends YesWikiHandler implements RegisteredHandler
                 echo $this->getService(TemplateEngine::class)->renderPage((string)$message);
                 $this->getService(Redirector::class)->terminate();
             }
-
-            if ($this->getService(RuntimeConfig::class)['use_alerte']) {
-                $js = "var showPopup = false;
-
-                document.addEventListener('input', function(e) {
-                    if (e.target && e.target.id === 'body') {
-                        showPopup = true;
-                    }
-                });
-
-                document.addEventListener('submit', function(e) {
-                    if (e.target && (e.target.id === 'ACEditor' || e.target.classList.contains('bazar-form'))) {
-                        showPopup = false;
-                    }
-                }, true);
-
-                window.addEventListener('beforeunload', function(e) {
-                    if (showPopup) {
-                        e.preventDefault();
-                        e.returnValue = '';
-                    }
-                });
-
-                document.addEventListener('htmx:confirm', function(e) {
-                    if (!showPopup || e.detail.question) return;
-                    if (e.detail.elt && e.detail.elt.closest && e.detail.elt.closest('[data-yw-unsaved-ignore]')) return;
-                    e.preventDefault();
-                    window.ywConfirm(_t('EDIT_LEAVE_WITHOUT_SAVING'), { destructive: true }).then(function(confirmed) {
-                        if (!confirmed) return;
-                        showPopup = false;
-                        e.detail.issueRequest(true);
-                    });
-                });";
-
-                $this->getService(AssetRegistry::class)->addJs($js);
-            }
         }
 
         if (isset($_GET['body']) && !isset($_POST['body'])) {

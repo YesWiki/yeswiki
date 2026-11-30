@@ -691,10 +691,12 @@ export function paintWrappers(content) {
     const box = region.block.getBoundingClientRect()
     region.slot.style.top = `${box.top - layerBox.top}px`
     region.slot.style.height = `${spannedHeight(region)}px`
-    const gridded = content.classList.contains('yw-editor-grid')
-    region.slot.style.left = gridded ? `${box.left - layerBox.left}px` : ''
-    region.slot.style.width = gridded ? `${box.width}px` : ''
-    region.slot.style.right = gridded ? 'auto' : ''
+    const placed =
+      content.classList.contains('yw-editor-grid') &&
+      !region.slot.querySelector('.full-width')
+    region.slot.style.left = placed ? `${box.left - layerBox.left}px` : ''
+    region.slot.style.width = placed ? `${box.width}px` : ''
+    region.slot.style.right = placed ? 'auto' : ''
   })
 }
 

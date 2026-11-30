@@ -608,6 +608,8 @@ function initVditorWiki(textareaParam) {
       })
       repaint()
       new ResizeObserver(repaint).observe(componentEditor.content)
+      blocksSwapped = new MutationObserver(paintNow)
+      blocksSwapped.observe(componentEditor.content, { childList: true })
       blockSizes = new ResizeObserver(repaint)
       registerEditor(textarea.name, {
         getValue: fromEditor,
@@ -648,21 +650,29 @@ function initVditorWiki(textareaParam) {
   /** At most once a frame: this is called from an observer and from every keystroke. */
   let repaintQueued = false
   let blockSizes = null
+  let blocksSwapped = null
   function repaint() {
     if (repaintQueued || !componentEditor) return
     repaintQueued = true
     requestAnimationFrame(() => {
-      repaintQueued = false
-      const content = componentEditor.content
-      markComments(content)
-      markLinkExtras(content)
-      showAppearance(content)
-      if (layOut(content, { mobile: narrow.matches })) {
-        for (const block of content.children) blockSizes?.observe(block)
-      }
-      paintWrappers(content)
-      componentEditor.paintActive()
+      if (repaintQueued) paintNow()
     })
+  }
+
+  /** Lay the page out at once: Vditor swaps a block for a new one on each keystroke, and a block with no place in the grid shows for a frame otherwise. */
+  function paintNow() {
+    repaintQueued = false
+    blocksSwapped?.disconnect()
+    const content = componentEditor.content
+    markComments(content)
+    markLinkExtras(content)
+    showAppearance(content)
+    if (layOut(content, { mobile: narrow.matches })) {
+      for (const block of content.children) blockSizes?.observe(block)
+    }
+    paintWrappers(content)
+    componentEditor.paintActive()
+    blocksSwapped?.observe(content, { childList: true })
   }
 
   /** Edit the whole page inside a phone-sized frame, or, from that frame, go back to the desktop page with what was written there. */

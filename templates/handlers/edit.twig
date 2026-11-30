@@ -12,11 +12,13 @@
 <div class="yw-designer">
 <div class="yw-designer__canvas">
 
-{{ include_javascript('javascripts/unsaved-changes.js', false, true) }}
+{% if config['use_alerte'] %}
+  {{ include_javascript('javascripts/unsaved-changes.js', false, true) }}
+{% endif %}
 
 <form id="ACEditor" class="yw-page-form" name="ACEditor" enctype="multipart/form-data" hx-boost="false"
       action="{{ url({ handler: handler, params: { editlang: editLanguage } }) }}" method="POST"
-      data-yw-unsaved-guard>
+      {% if config['use_alerte'] %}data-yw-unsaved-guard{% endif %}>
 
   {% if passwordForEditing %}
     <input type="hidden" name="password_for_editing" value="{{ request.post['password_for_editing'] }}" />
