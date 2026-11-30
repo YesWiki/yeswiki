@@ -8,6 +8,7 @@ cd "$(dirname "$0")/.." || exit 1
 
 copy_js() { sed '/^[[:space:]]*\/\/#[[:space:]]*sourceMappingURL=/d' "$1" > "$2"; }
 copy_css() { sed '/^[[:space:]]*\/\*#[[:space:]]*sourceMappingURL=/d' "$1" > "$2"; }
+copy_css_in_layer() { { echo "@layer $3 {"; sed '/^[[:space:]]*\/\*#[[:space:]]*sourceMappingURL=/d' "$1"; echo '}'; } > "$2"; }
 
 node src/build-icon-sprite.mjs
 mkdir -p javascripts/vendor/sortablejs && copy_js node_modules/sortablejs/Sortable.min.js javascripts/vendor/sortablejs/sortable.js
@@ -29,7 +30,7 @@ mkdir -p styles/vendor/leaflet-draw/images && cp -f -r node_modules/leaflet-draw
 mkdir -p javascripts/vendor/vditor/dist/js/lute &&
 	copy_js node_modules/vditor/dist/index.min.js javascripts/vendor/vditor/index.min.js &&
 	copy_js node_modules/vditor/dist/js/lute/lute.min.js javascripts/vendor/vditor/dist/js/lute/lute.min.js
-mkdir -p styles/vendor/vditor && copy_css node_modules/vditor/dist/index.css styles/vendor/vditor/index.css
+mkdir -p styles/vendor/vditor && copy_css_in_layer node_modules/vditor/dist/index.css styles/vendor/vditor/index.css vditor
 mkdir -p javascripts/vendor/vditor/dist/js/icons &&
 	copy_js node_modules/vditor/dist/js/icons/ant.js javascripts/vendor/vditor/dist/js/icons/ant.js
 mkdir -p javascripts/vendor/vditor/dist/js/i18n &&

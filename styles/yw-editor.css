@@ -1,3 +1,23 @@
+@layer vditor, yw-editor-content;
+
+@layer yw-editor-content {
+  .yw-vditor-wiki .vditor-reset {
+    font-family: inherit;
+    font-size: inherit;
+    line-height: inherit;
+    color: inherit;
+  }
+
+  .yw-vditor-wiki
+    .vditor-reset
+    :is(h1, h2, h3, h4, h5, h6, p, ul, ol, li, blockquote, hr, table) {
+    font-weight: revert;
+    line-height: revert;
+    margin: revert;
+    padding: revert;
+  }
+}
+
 .aceditor-container {
   position: relative;
   background: var(--yw-surface-raised);
@@ -2313,4 +2333,17 @@ body.yw-dragging {
   flex-wrap: wrap;
   justify-content: space-between;
   gap: var(--yw-space-sm-x);
+}
+
+.yw-appearance-panel__contrast {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--yw-space-sm-x);
+  margin: var(--yw-space-sm-y) 0 0;
+  font-size: 0.8125rem;
+}
+
+.yw-appearance-panel__contrast-note {
+  color: var(--yw-text-muted);
 }

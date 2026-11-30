@@ -1,4 +1,4 @@
-import { contrastRatio, rgbOf } from './colour-contrast.js'
+import { contrastRatio, rgbOf, showContrastBadge } from './colour-contrast.js'
 
 const palettes = []
 
@@ -220,14 +220,6 @@ ywInitEach('#yw-preset-rail', (rail) => {
 
   const badges = [...rail.querySelectorAll('[data-yw-preset-contrast]')]
 
-  /** The WCAG 2.1 grade a contrast ratio earns. */
-  function gradeOf(ratio) {
-    if (ratio >= 7) return 'AAA'
-    if (ratio >= 4.5) return 'AA'
-    if (ratio >= 3) return 'AA-large'
-    return 'fail'
-  }
-
   /** The value a name currently holds in the rail, whichever kind of control carries it. */
   function fieldValue(name) {
     return rail.querySelector(`[data-yw-preset-field="${name}"]`)?.value ?? ''
@@ -288,18 +280,13 @@ ywInitEach('#yw-preset-rail', (rail) => {
 
   function showContrast() {
     for (const badge of badges) {
-      const ratio = contrastRatio(
-        fieldValue(badge.dataset.ywPresetContrast),
-        groundFor(badge),
+      showContrastBadge(
+        badge,
+        contrastRatio(
+          fieldValue(badge.dataset.ywPresetContrast),
+          groundFor(badge),
+        ),
       )
-      if (ratio === null) {
-        badge.textContent = ''
-        badge.removeAttribute('data-grade')
-        continue
-      }
-      const grade = gradeOf(ratio)
-      badge.textContent = `${ratio.toFixed(1)} ${grade === 'fail' ? '✕' : grade}`
-      badge.dataset.grade = grade
     }
   }
 

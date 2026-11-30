@@ -1016,38 +1016,6 @@ span.yw-preset-card__star {
   color: var(--yw-text-muted);
 }
 
-.yw-preset-rail__contrast {
-  flex: 0 0 auto;
-  padding: 0 0.35em;
-  border-radius: var(--yw-radius-sm);
-  font-family: var(--yw-font-mono);
-  font-size: 0.7rem;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  background: #4a4a4a;
-  color: #ffffff;
-}
-
-.yw-preset-rail__contrast[data-grade='AAA'] {
-  background: #1a7f4f;
-  color: #ffffff;
-}
-
-.yw-preset-rail__contrast[data-grade='AA'] {
-  background: #3f7d20;
-  color: #ffffff;
-}
-
-.yw-preset-rail__contrast[data-grade='AA-large'] {
-  background: #8a6100;
-  color: #ffffff;
-}
-
-.yw-preset-rail__contrast[data-grade='fail'] {
-  background: #a32217;
-  color: #ffffff;
-}
-
 .yw-preset-rail__color {
   display: flex;
   gap: var(--yw-space-sm-y) var(--yw-space-sm-x);

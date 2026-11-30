@@ -721,6 +721,7 @@ function reserveDeclaredHeight(region) {
   const paint = region.slot?.firstElementChild
   if (!paint) return
 
+  reservePadding(region, paint)
   const spanned = spannedHeight(region)
   region.slot.style.height = `${spanned}px`
   const wanted = paint.offsetHeight
@@ -733,12 +734,33 @@ function reserveDeclaredHeight(region) {
   }
 }
 
+/** Room for the band's own padding above and under its blocks, where the two chips alone would leave less. */
+function reservePadding(region, paint) {
+  const style = getComputedStyle(paint)
+  region.padding = {
+    above: Math.max(
+      0,
+      parseFloat(style.paddingTop) -
+        region.block.getBoundingClientRect().height,
+    ),
+    under: Math.max(
+      0,
+      parseFloat(style.paddingBottom) -
+        region.closeBlock.getBoundingClientRect().height,
+    ),
+  }
+  spacerOf(region.block).style.paddingBottom = `${region.padding.above}px`
+  spacerOf(region.closeBlock).style.paddingTop = `${region.padding.under}px`
+}
+
 /** Split as the band splits it: half above the blocks when the band centres what it holds, all under them when it does not. */
 function reserve(region, paint, missing) {
   const above =
     getComputedStyle(paint).alignItems === 'center' ? missing / 2 : 0
-  spacerOf(region.block).style.paddingBottom = `${above}px`
-  spacerOf(region.closeBlock).style.paddingTop = `${missing - above}px`
+  const { above: padAbove = 0, under: padUnder = 0 } = region.padding ?? {}
+  spacerOf(region.block).style.paddingBottom = `${padAbove + above}px`
+  spacerOf(region.closeBlock).style.paddingTop =
+    `${padUnder + missing - above}px`
 }
 
 /** Put a wrapper's paint in its slot, unless it is already there or already on its way. */

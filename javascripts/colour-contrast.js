@@ -68,3 +68,23 @@ export function inkOn(fill) {
     ? onLight
     : onDark
 }
+
+/** The WCAG 2.1 grade a contrast ratio earns: AAA, AA, AA-large (headings only) or fail. */
+export function contrastGrade(ratio) {
+  if (ratio >= 7) return 'AAA'
+  if (ratio >= 4.5) return 'AA'
+  if (ratio >= 3) return 'AA-large'
+  return 'fail'
+}
+
+/** Write a ratio and its grade on a badge, or empty it when there is no ratio. */
+export function showContrastBadge(badge, ratio) {
+  if (ratio === null || ratio === undefined) {
+    badge.textContent = ''
+    badge.removeAttribute('data-grade')
+    return
+  }
+  const grade = contrastGrade(ratio)
+  badge.textContent = `${ratio.toFixed(1)} ${grade === 'fail' ? '✕' : grade}`
+  badge.dataset.grade = grade
+}

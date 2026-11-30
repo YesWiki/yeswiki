@@ -203,7 +203,7 @@
                     {% if token.contrast is defined %}
                       {% for scheme in schemes %}
                         <span class="yw-preset-rail__badge-slot" data-scheme="{{ scheme }}">
-                          <span class="yw-preset-rail__contrast"
+                          <span class="yw-contrast-badge"
                                 data-yw-preset-contrast="{{ scheme }}.{{ name }}"
 
                                 data-against="{{ token.contrast == 'auto-ink' or '.' in token.contrast ? token.contrast : scheme ~ '.' ~ token.contrast }}"

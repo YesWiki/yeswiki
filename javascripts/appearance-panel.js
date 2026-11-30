@@ -1,6 +1,15 @@
 /** The brush rail: shows how the active block looks and reports each change, the editor writes it on the block's `{...}` line. */
 import { claimRailSlot, registerRail } from './editor-rails.js'
-import { SPACING_SIDES, appearanceOfLine } from './block-appearance.js'
+import {
+  SPACING_SIDES,
+  appearanceClasses,
+  appearanceOfLine,
+} from './block-appearance.js'
+import {
+  contrastGrade,
+  contrastRatio,
+  showContrastBadge,
+} from './colour-contrast.js'
 
 export default class AppearancePanel {
   isOpen = false
@@ -20,6 +29,18 @@ export default class AppearancePanel {
     this.panel
       .querySelector('[data-yw-appearance-close]')
       .addEventListener('click', () => this.close())
+    this.form.addEventListener('pointerdown', (event) => {
+      const radio = event.target
+        .closest('label')
+        ?.querySelector('[data-yw-appearance-toggle]')
+      this.toggling = radio?.checked ? radio : null
+    })
+    this.form.addEventListener('click', (event) => {
+      if (event.target !== this.toggling) return
+      this.toggling.checked = false
+      this.toggling = null
+      this.report()
+    })
     this.form.addEventListener('input', () => this.showAmount())
     this.form.addEventListener('change', () => this.report())
     this.form.addEventListener('submit', (event) => event.preventDefault())
@@ -92,6 +113,36 @@ export default class AppearancePanel {
     fields.amount.disabled = !fields.background.value
     this.panel.querySelector('[data-yw-appearance-amount]').textContent =
       fields.amount.value
+    this.showContrast()
+  }
+
+  /** Measure the text against its background on a hidden copy of the block, styled by the same classes. */
+  showContrast() {
+    const probe = this.panel.querySelector('[data-yw-appearance-probe]')
+    probe.className = appearanceClasses(this.read()).join(' ')
+    const style = getComputedStyle(probe)
+    const ground =
+      style.getPropertyValue('--yw-bg-mixed').trim() || 'var(--yw-surface)'
+    const ratio = contrastRatio(style.color, this.resolved(ground))
+    showContrastBadge(
+      this.panel.querySelector('[data-yw-appearance-contrast]'),
+      ratio,
+    )
+    this.panel.querySelector('[data-yw-appearance-contrast-note]').textContent =
+      ratio === null
+        ? ''
+        : _t(`EDITOR_APPEARANCE_CONTRAST_${contrastGrade(ratio)}`)
+  }
+
+  /** A colour written with the theme's variables, as this page computes it. */
+  resolved(colour) {
+    const probe = this.panel.querySelector('[data-yw-appearance-probe]')
+    probe.style.setProperty('--yw-appearance-ground', colour)
+    probe.style.outlineColor = 'var(--yw-appearance-ground)'
+    const computed = getComputedStyle(probe).outlineColor
+    probe.style.removeProperty('outline-color')
+
+    return computed
   }
 
   report() {
