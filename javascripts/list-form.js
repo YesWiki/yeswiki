@@ -147,31 +147,37 @@ ywInitEach('[data-list-form]', (form) => {
     }
   })
 
-  form.addEventListener('submit', (event) => {
-    const nodes = childrenOf(form.querySelector('[data-list-root]')).map(
-      nodeData,
-    )
-    const ids = []
-    const collect = (list) =>
-      list.forEach((node) => {
-        ids.push(node.id)
-        collect(node.children)
-      })
-    collect(nodes)
-    const duplicates = [
-      ...new Set(ids.filter((id, index) => id && ids.indexOf(id) !== index)),
-    ]
-    if (ids.some((id) => !id)) {
-      event.preventDefault()
-      toastMessage(form.dataset.missingIds, 4000, 'alert alert-danger')
-    } else if (duplicates.length > 0) {
-      event.preventDefault()
-      toastMessage(
-        `${form.dataset.duplicateIds}${duplicates.join(', ')}`,
-        8000,
-        'alert alert-danger',
+  form.addEventListener(
+    'submit',
+    (event) => {
+      const nodes = childrenOf(form.querySelector('[data-list-root]')).map(
+        nodeData,
       )
-    }
-    form.querySelector('[data-list-json]').value = JSON.stringify(nodes)
-  })
+      const ids = []
+      const collect = (list) =>
+        list.forEach((node) => {
+          ids.push(node.id)
+          collect(node.children)
+        })
+      collect(nodes)
+      const duplicates = [
+        ...new Set(ids.filter((id, index) => id && ids.indexOf(id) !== index)),
+      ]
+      if (ids.some((id) => !id)) {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        toastMessage(form.dataset.missingIds, 4000, 'alert alert-danger')
+      } else if (duplicates.length > 0) {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        toastMessage(
+          `${form.dataset.duplicateIds}${duplicates.join(', ')}`,
+          8000,
+          'alert alert-danger',
+        )
+      }
+      form.querySelector('[data-list-json]').value = JSON.stringify(nodes)
+    },
+    true,
+  )
 })
