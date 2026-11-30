@@ -28,6 +28,7 @@ import {
   componentBlockElement,
   markComments,
   markLinkExtras,
+  teachUnderline,
   openingBlockFor,
   paintWrappers,
   regionLabel,
@@ -531,6 +532,7 @@ function initVditorWiki(textareaParam) {
       render: (element) => renderComponent(element),
     })),
     after() {
+      teachUnderline(editor.vditor.lute)
       componentEditor = new ComponentEditor(editor)
       container.classList.add('yw-vditor-wiki')
       componentEditor.onChange = sync

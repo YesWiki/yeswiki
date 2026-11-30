@@ -506,6 +506,59 @@ export function markComments(content) {
 export const LINK_EXTRA = /^\{([^}]*)\}/
 
 /** A link's `{.newtab}`, drawn as a mark on the link rather than as the braces it is written with. */
+const HTML_CHIP = (tag) =>
+  `<code data-type="html-inline">\u200b&lt;${tag}&gt;</code>`
+
+/** Vditor's Lute splits a paragraph around a real `<u>` and shows saved ones as raw HTML chips: give it chips, and get real underlines back. */
+export function teachUnderline(lute) {
+  const toChips = (html) =>
+    html.replaceAll('<u>', HTML_CHIP('u')).replaceAll('</u>', HTML_CHIP('/u'))
+  const wrap = (name, before, after) => {
+    const original = lute[name]?.bind(lute)
+    if (!original) return
+    lute[name] = (input, ...rest) => after(original(before(input), ...rest))
+  }
+  const same = (value) => value
+  wrap('Md2VditorDOM', same, underlineChips)
+  wrap('HTML2VditorDOM', same, underlineChips)
+  wrap('SpinVditorDOM', toChips, underlineChips)
+  wrap('VditorDOM2Md', toChips, same)
+  wrap('VditorDOM2HTML', toChips, same)
+}
+
+/** This HTML with each pair of `<u>` and `</u>` chips turned into an underlined element. */
+export function underlineChips(html) {
+  if (!html.includes('&lt;u&gt;')) return html
+  const holder = document.createElement('template')
+  holder.innerHTML = html
+  const isTag = (node, tag) =>
+    node?.nodeType === Node.ELEMENT_NODE &&
+    node.matches('code[data-type="html-inline"]') &&
+    node.textContent
+      .replace(/\u200b/g, '')
+      .trim()
+      .toLowerCase() === tag
+
+  for (const opening of [
+    ...holder.content.querySelectorAll('code[data-type="html-inline"]'),
+  ]) {
+    if (!opening.parentNode || !isTag(opening, '<u>')) continue
+    const inside = []
+    let node = opening.nextSibling
+    while (node && !isTag(node, '</u>')) {
+      inside.push(node)
+      node = node.nextSibling
+    }
+    if (!node) continue
+    const underline = document.createElement('u')
+    underline.append(...inside)
+    opening.replaceWith(underline)
+    node.remove()
+  }
+
+  return holder.innerHTML
+}
+
 export function markLinkExtras(content) {
   const caret = getSelection()?.anchorNode
 
