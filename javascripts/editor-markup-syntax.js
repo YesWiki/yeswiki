@@ -286,6 +286,21 @@ export function groupWysiwygFormatMenu(panel) {
       menuGroup(FORMAT_MENU[index]?.label() || '', items),
     ),
   )
+  panel.querySelectorAll('button').forEach(wrapShortcut)
+}
+
+/** Put the `<Ctrl+…>` Vditor writes after an entry in its own span, so a phone can hide it. */
+function wrapShortcut(button) {
+  ;[...button.childNodes]
+    .filter(
+      (node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim(),
+    )
+    .forEach((node) => {
+      const shortcut = document.createElement('span')
+      shortcut.className = 'yw-format-menu__shortcut'
+      shortcut.textContent = node.textContent.trim()
+      node.replaceWith(shortcut)
+    })
 }
 
 function menuGroup(label, items) {

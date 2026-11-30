@@ -665,6 +665,18 @@ You are on %{CURRENTPHPVERSION}.
 
     'ALERT' => 'Callout',
     'ALERT_DANGER' => 'Danger',
+    'EDITOR_LAYOUT_COLUMN' => 'Column',
+    'EDITOR_VIEW_MOBILE' => 'View as on a phone',
+    'EDITOR_VIEW_DESKTOP' => 'Back to the desktop view',
+    'EDITOR_LAYOUT_DELETE' => 'Delete',
+    'EDITOR_LAYOUT_DRAG' => 'Drag to move',
+    'EDITOR_LAYOUT_WIDTH' => 'Width',
+    'EDITOR_LAYOUT_MORE_WIDTHS' => 'More widths',
+    'EDITOR_LAYOUT_MOVE_UP' => 'Move up',
+    'EDITOR_LAYOUT_MOVE_DOWN' => 'Move down',
+    'EDITOR_LAYOUT_ADD_COLUMN' => 'Add a column',
+    'EDITOR_LAYOUT_CUSTOM' => 'Custom',
+    'EDITOR_LAYOUT_MORE_LAYOUTS' => 'More splits',
     'ALERT_INFO' => 'Information',
     'ALERT_SUCCESS' => 'Success',
     'ALERT_WARNING' => 'Warning',
@@ -1480,7 +1492,6 @@ You are on %{CURRENTPHPVERSION}.
     'ACEDITOR_LINK_OPEN_IN_MODAL' => 'Link opens in modal box',
     'ACEDITOR_LINK_CANCEL' => 'Cancel',
     'ACEDITOR_LINK_INSERT' => 'Insert',
-    'ACEDITOR_HELP' => 'Cheat sheet',
     'ACEDITOR_PLAIN_TEXT' => "Plain text, with the browser's spell-checker",
     'ACEDITOR_ACTIONS' => 'Components',
     'ACEDITOR_COMMENT' => 'Hidden comment',
@@ -3364,9 +3375,6 @@ which gives 1 if bf_type == premiere_cle, and 0 otherwise).',
     'DASHBOARD_ADMIN_HEALTH' => 'Health',
     'DASHBOARD_ADMIN_JOBS' => 'Background jobs',
 
-    // Ticket 51 / ADR-0025: the Journal screen. An `action` is stored as a dotted code and the
-    // phrase is built here, at read time, so a wiki that changes language does not end up with a
-    // bilingual audit trail.
     'ADMIN_LOGS_INTRO' => 'One stream, two memories: every act is kept for %{audit} days, and what went wrong for %{diagnostic}. Nothing is hidden -- the older half is simply no longer there.',
     'ADMIN_LOGS_AT' => 'When',
     'ADMIN_LOGS_CHANNEL' => 'Channel',
@@ -3401,7 +3409,6 @@ which gives 1 if bf_type == premiere_cle, and 0 otherwise).',
 
     'JOURNAL_ACTION_CONTENT_DELETE' => 'deleted',
 
-    // Ticket 52 / ADR-0026: Health. Never recorded -- every one of these is re-derived when asked.
     'ADMIN_HEALTH_INTRO' => 'Everything below is worked out fresh each time this screen is opened. Fix something and it disappears -- there is nothing to acknowledge.',
     'ADMIN_HEALTH_ALL_WELL' => 'Nothing to report. Every check this wiki knows how to run passed.',
     'ADMIN_HEALTH_BROKEN' => 'Broken',

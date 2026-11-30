@@ -1875,7 +1875,6 @@ Url: {{ baseUrl }}
     'ACEDITOR_LINK_OPEN_IN_MODAL' => 'Ссылка открывается в модальном окне',
     'ACEDITOR_LINK_CANCEL' => 'Отмена',
     'ACEDITOR_LINK_INSERT' => 'Вставить',
-    'ACEDITOR_HELP' => 'Памятка',
     'ACEDITOR_ACTIONS' => 'Компоненты',
     'ACEDITOR_COMMENT' => 'Скрытый комментарий',
     'LOGIN_LOST_PASSWORD' => 'Забыли пароль?',

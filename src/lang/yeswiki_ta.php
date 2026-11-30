@@ -723,7 +723,6 @@ Url: {{ baseUrl }}
     'ACEDITOR_LINK_OPEN_IN_MODAL' => 'இணைப்பு ஒரு மேலடுக்குச் சாளரத்தில் திறக்கும்',
     'ACEDITOR_LINK_CANCEL' => 'ரத்து செய்',
     'ACEDITOR_LINK_INSERT' => 'செருகு',
-    'ACEDITOR_HELP' => 'நினைவுக் குறிப்பு',
     'ACEDITOR_ACTIONS' => 'கூறுகள்',
     'ACEDITOR_COMMENT' => 'மறைந்த கருத்து',
     'TEMPLATE_EDIT_THIS_ENTRY' => 'பதிவைத் திருத்து',

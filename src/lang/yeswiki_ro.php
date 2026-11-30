@@ -690,7 +690,6 @@ Ai versiunea %{CURRENTPHPVERSION}.
     'ACEDITOR_LINK_OPEN_IN_MODAL' => 'Linkul se deschide într-o fereastră modală',
     'ACEDITOR_LINK_CANCEL' => 'Anulează',
     'ACEDITOR_LINK_INSERT' => 'Inserează',
-    'ACEDITOR_HELP' => 'Memento',
     'ACEDITOR_ACTIONS' => 'Componente',
     'ACEDITOR_COMMENT' => 'Comentariu ascuns',
     'TEMPLATE_EDIT_THIS_ENTRY' => 'Editează fișa',

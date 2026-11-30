@@ -931,7 +931,6 @@ Teniu la versió %{CURRENTPHPVERSION}.
     'ACEDITOR_LINK_OPEN_IN_MODAL' => 'L\'enllaç s\'obre en una finestra modal',
     'ACEDITOR_LINK_CANCEL' => 'Cancel·lar',
     'ACEDITOR_LINK_INSERT' => 'Inserir',
-    'ACEDITOR_HELP' => 'Ajuda ràpida',
     'ACEDITOR_ACTIONS' => 'Components',
     'ACEDITOR_COMMENT' => 'Comentari amagat',
     'TEMPLATE_EDIT_THIS_ENTRY' => 'Editar la fitxa',

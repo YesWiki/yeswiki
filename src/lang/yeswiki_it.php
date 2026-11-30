@@ -1804,7 +1804,6 @@ Testo della colonna da cambiare in seguito
     'ACEDITOR_LINK_OPEN_IN_MODAL' => 'Il collegamento si apre in una finestra modale',
     'ACEDITOR_LINK_CANCEL' => 'Annulla',
     'ACEDITOR_LINK_INSERT' => 'Inserisci',
-    'ACEDITOR_HELP' => 'Promemoria',
     'ACEDITOR_ACTIONS' => 'Componenti',
     'ACEDITOR_COMMENT' => 'Commento nascosto',
     'HASHCASH_GENERAL_PASSWORD' => 'Risposta&nbsp;:&nbsp;',

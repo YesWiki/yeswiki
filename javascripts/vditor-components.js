@@ -1,5 +1,12 @@
 /** PROTOTYPE -- YesWiki components (`{{action ...}}`) as WYSIWYG widgets inside Vditor. */
 import { legacyIconToSprite } from './yw-icon-map.js'
+import { pairRegions } from './vditor-active.js'
+import {
+  columnSize,
+  layoutBlocks,
+  needsGrid,
+  widthOfAttributeLine,
+} from './vditor-layout.js'
 
 /** The fence a component travels in. */
 export const FENCE_LANGUAGE = 'yeswiki-component'
@@ -30,6 +37,9 @@ const FENCE_DELIMITER = /^ {0,3}(`{3,}|~{3,})/
 const ALERT = ':::'
 const ALERT_OPEN = /^:::[ \t]*(success|info|warning|danger)[ \t]*$/i
 const ALERT_CLOSE = /^:::[ \t]*$/
+
+/** A `{.class #id}` line, which gives the block under it its attributes. */
+const ATTRIBUTE_LINE = /^\{[.#][^{}]*\}[ \t]*$/
 
 const alertType = (line) => (ALERT_OPEN.exec(line)?.[1] || '').toLowerCase()
 
@@ -68,6 +78,7 @@ function actionConfiguration(name) {
 /** `{{grid}}` and `{{end elem="grid"}}` are half a component each, not two components -- and `:::info` and `:::` are the same thing written differently. */
 function tagRole(tag) {
   const line = tag.trim()
+  if (ATTRIBUTE_LINE.test(line)) return { name: 'attr', role: 'attr' }
   if (ALERT_OPEN.test(line)) return { name: ALERT, role: 'open' }
   if (ALERT_CLOSE.test(line))
     return { name: ALERT, role: 'close', closes: ALERT }
@@ -96,6 +107,7 @@ function closingFor(tag) {
 /** A line that is a component on its own, and so travels through Vditor in a fence. */
 export const isComponentLine = (line) =>
   (STANDALONE_TAG.test(line) && line !== '{{}}') ||
+  ATTRIBUTE_LINE.test(line) ||
   ALERT_OPEN.test(line) ||
   ALERT_CLOSE.test(line)
 
@@ -150,6 +162,35 @@ export function fenceComponents(markdown) {
   return out.join('\n')
 }
 
+/** Drop each width line with no block under it, outside code fences, so the server never sizes a closing tag. */
+export function dropOrphanWidthLines(markdown) {
+  const lines = String(markdown).split('\n')
+  let openFence = null
+
+  return lines
+    .filter((line, index) => {
+      const delimiter = FENCE_DELIMITER.exec(line)
+      if (openFence) {
+        if (delimiter && delimiter[1][0] === openFence[0]) openFence = null
+        return true
+      }
+      if (delimiter) {
+        openFence = delimiter[1]
+        return true
+      }
+      if (!ATTRIBUTE_LINE.test(line)) return true
+      const next = lines[index + 1]
+
+      return (
+        next !== undefined &&
+        next.trim() !== '' &&
+        !ATTRIBUTE_LINE.test(next) &&
+        !(isComponentLine(next) && tagRole(next).role === 'close')
+      )
+    })
+    .join('\n')
+}
+
 /** The reverse, and deliberately narrower than the wrapping: only a fence of ours whose whole body is one tag is unwrapped. */
 export function unfenceComponents(markdown) {
   const lines = String(markdown).split('\n')
@@ -183,7 +224,7 @@ export function unfenceComponents(markdown) {
 }
 
 /** The block Lute would have built for that fence, built by hand -- so that a component inserted from the palette can be dropped straight into the document instead of going through setValue(), which would rebuild every widget on the page (and reload every preview iframe in it) for the sake of adding one. */
-export function componentBlockElement(tag) {
+export function componentBlockElement(tag, language = FENCE_LANGUAGE) {
   const block = document.createElement('div')
   block.className = 'vditor-wysiwyg__block'
   block.setAttribute('data-type', 'code-block')
@@ -195,7 +236,7 @@ export function componentBlockElement(tag) {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-  const code = `<code class="language-${FENCE_LANGUAGE}">${escaped}\n</code>`
+  const code = `<code class="language-${language}">${escaped}\n</code>`
   block.innerHTML =
     `<pre class="vditor-wysiwyg__pre" style="display: none">${code}</pre>` +
     `<pre class="vditor-wysiwyg__preview" data-render="2">${code}</pre>`
@@ -223,10 +264,12 @@ export function rewriteBlock(block, tag) {
 
 const icon = (name) => legacyIconToSprite(name) || ''
 
-const labelFor = (name) => actionConfiguration(name)?.label || name
+const labelFor = (name) =>
+  actionConfiguration(name)?.label ||
+  (name === 'col' ? _t('EDITOR_LAYOUT_COLUMN') : name)
 
 /** Whether the settings rail has anything to say about this component. */
-const isConfigurable = (name) => {
+export const isConfigurable = (name) => {
   const configuration = actionConfiguration(name)
 
   return Boolean(configuration && !configuration.onlyAdd)
@@ -271,22 +314,19 @@ function componentRole(previewElement, tag) {
   return { name, role: isOpened ? 'open' : 'leaf' }
 }
 
-/**
- * Fill a preview panel with a component. Registered as Vditor's `customRenders` entry for
- * the component fences, which is called on load and on every edit of the block -- never on
- * every keystroke elsewhere, since Vditor marks a rendered panel data-render="1" and skips
- * it afterwards.
- *
- * @param tag what to show, which is what the block says unless someone is being shown a
- *   change they have not made yet: the settings rail drives this panel as it is filled in,
- *   and only its button writes into the document.
- */
+/** Fill a preview panel with a component, showing `pendingTag` instead of the block's own tag while the settings rail is being filled in. */
 export function renderComponent(previewElement, pendingTag = null) {
   const source = previewElement
     .closest('.vditor-wysiwyg__block')
     ?.querySelector('.vditor-wysiwyg__pre code')?.textContent
   const tag = (pendingTag ?? source ?? previewElement.textContent ?? '').trim()
   const { name, role } = componentRole(previewElement, tag)
+  if (role === 'attr') {
+    previewElement.innerHTML =
+      '<div class="yw-component yw-component--attr" contenteditable="false"></div>'
+
+    return
+  }
   const label =
     name === ALERT
       ? alertLabel(
@@ -299,25 +339,10 @@ export function renderComponent(previewElement, pendingTag = null) {
   widget.setAttribute('data-yw-component', name)
   widget.setAttribute('contenteditable', 'false')
 
-  const roleIcon = {
-    leaf: 'stack-2',
-    open: 'chevron-down',
-    close: 'chevron-up',
-  }[role]
-
-  const settingsButton = isConfigurable(
-    role === 'close' ? closedElement(tag) : name,
-  )
-    ? `<button type="button" class="yw-component__btn" data-yw-component-btn="settings" title="${_t('COMPONENT_SETTINGS')}">${icon('settings')}</button>`
-    : ''
-
-  widget.innerHTML =
-    `<div class="yw-component__bar">` +
-    `<span class="yw-component__name">${icon(roleIcon)}${label}</span>` +
-    `<span class="yw-component__buttons">` +
-    settingsButton +
-    `<button type="button" class="yw-component__btn" data-yw-component-btn="source" title="${_t('COMPONENT_SOURCE')}">${icon('code')}</button>` +
-    `</span></div>`
+  if (role !== 'leaf') {
+    const roleIcon = role === 'open' ? 'chevron-down' : 'chevron-up'
+    widget.innerHTML = `<div class="yw-component__bar"><span class="yw-component__name">${icon(roleIcon)}${label}</span></div>`
+  }
 
   if (role === 'leaf') {
     const body = document.createElement('div')
@@ -385,40 +410,75 @@ function blockTag(block) {
   return code.textContent.trim()
 }
 
-/** The wrapper regions of the document, outermost first, paired by walking the blocks with a stack -- which is what makes a `{{col}}` inside a `{{grid}}` close the col and not the grid, and an unclosed tag paint nothing rather than paint to the end of the page. */
-function wrapperRegions(content) {
-  const open = []
-  const regions = []
-
-  for (const block of content.children) {
-    const tag = pendingTag(block) ?? blockTag(block)
-    if (!tag) continue
-    const { name, role, closes } = tagRole(tag)
-    if (role !== 'close') {
-      open.push({ name, block, tag })
-      continue
-    }
-    const index = open.findLastIndex((candidate) => candidate.name === closes)
-    if (index === -1) continue
-    regions.push({ ...open[index], closeBlock: block })
-    open.splice(index, 1)
-  }
-
-  regions.reverse()
-
+/** The wrapper regions of the document, outermost first, each with its opening and closing block. */
+export function wrapperRegions(content) {
   const blocks = [...content.children]
+  const regions = pairRegions(
+    blocks.map((block) => pendingTag(block) ?? blockTag(block)),
+    tagRole,
+  )
   regions.forEach((region) => {
-    region.from = blocks.indexOf(region.block)
-    region.to = blocks.indexOf(region.closeBlock)
-  })
-  regions.forEach((region) => {
-    region.nested = regions.some(
-      (other) =>
-        other !== region && other.from < region.from && other.to > region.to,
-    )
+    region.block = blocks[region.from]
+    region.closeBlock = blocks[region.to]
   })
 
   return regions
+}
+
+/** What a wrapper is called in the editor, from its opening tag. */
+export function regionLabel(region) {
+  if (region.name === ALERT) return alertLabel(alertType(region.tag))
+
+  return labelFor(region.name)
+}
+
+/** What the layout needs to know of a block: its role, and the width or column size its tag gives. */
+export function describeBlock(block) {
+  const tag = pendingTag(block) ?? blockTag(block)
+  if (!tag) return { role: 'leaf' }
+  const { name, role, closes } = tagRole(tag)
+  if (role === 'attr') return { role, width: widthOfAttributeLine(tag) }
+
+  return { role, name, closes, size: name === 'col' ? columnSize(tag) : null }
+}
+
+/** Place every block of the editor on the grid, or put them back in plain flow when nothing asks for the grid. */
+export function layOut(content, options = {}) {
+  const blocks = [...content.children]
+  const described = blocks.map(describeBlock)
+  const gridded = needsGrid(described)
+  content.classList.toggle('yw-editor-grid', gridded)
+  if (!gridded) {
+    blocks.forEach((block) => place(block, null))
+
+    return false
+  }
+
+  const columns = layoutBlocks(described, () => 1, options)
+  blocks.forEach((block, index) => place(block, columns[index]))
+  const boxes = blocks.map((block) => block.getBoundingClientRect().height)
+  const margins = blocks.map((block) => {
+    const style = getComputedStyle(block)
+
+    return parseFloat(style.marginTop) + parseFloat(style.marginBottom)
+  })
+  const placed = layoutBlocks(
+    described,
+    (index) => boxes[index] + margins[index],
+    options,
+  )
+  blocks.forEach((block, index) => place(block, placed[index]))
+
+  return true
+}
+
+function place(block, placement) {
+  block.style.gridColumn = placement
+    ? `${placement.x + 1} / span ${placement.span}`
+    : ''
+  block.style.gridRow = placement
+    ? `${placement.y + 1} / span ${placement.h}`
+    : ''
 }
 
 /** Grey out the `{# ... */
@@ -547,8 +607,13 @@ export function paintWrappers(content) {
   const layerBox = layer.getBoundingClientRect()
   regions.forEach((region) => {
     if (!region.slot) return
-    region.slot.style.top = `${region.block.getBoundingClientRect().top - layerBox.top}px`
+    const box = region.block.getBoundingClientRect()
+    region.slot.style.top = `${box.top - layerBox.top}px`
     region.slot.style.height = `${spannedHeight(region)}px`
+    const gridded = content.classList.contains('yw-editor-grid')
+    region.slot.style.left = gridded ? `${box.left - layerBox.left}px` : ''
+    region.slot.style.width = gridded ? `${box.width}px` : ''
+    region.slot.style.right = gridded ? 'auto' : ''
   })
 }
 
@@ -619,11 +684,7 @@ function paintInto(slot, tag, nested = false, content = null) {
   })
 }
 
-/**
- * Whether this element has an appearance worth painting: a colour, an image, a border, a
- * shadow. Pseudo-elements count -- a section keeps its background image on its `::before`,
- * so reading the element alone calls an image-only section blank and paints nothing.
- */
+/** Whether this element, or one of its pseudo-elements, paints a colour, an image, a border or a shadow. */
 function paintsSomething(element) {
   return [null, '::before', '::after'].some((pseudo) => {
     const style = getComputedStyle(element, pseudo)

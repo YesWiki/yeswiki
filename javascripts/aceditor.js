@@ -1,6 +1,5 @@
 /* global pageTags, showPopup:writable */
 import setupAceditorKeyBindings from './aceditor-key-bindings.js'
-import openModal from './aceditor-toolbar-remote-modal.js'
 import LinkPanel from './link-panel.js'
 import FilePickerPanel from './file-picker-panel.js'
 import { closeRails } from './editor-rails.js'
@@ -235,11 +234,8 @@ class Aceditor {
 
   initToolbar() {
     this.toolbar.querySelectorAll('.aceditor-btn').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        if (btn.dataset.remote) {
-          e.preventDefault()
-          openModal(btn.getAttribute('title'), btn.getAttribute('href'))
-        } else if (btn.classList.contains('aceditor-btn-link')) {
+      btn.addEventListener('click', () => {
+        if (btn.classList.contains('aceditor-btn-link')) {
           this.openLinkPanel({
             action: 'newlink',
             text: this.editor.getSelectedText(),

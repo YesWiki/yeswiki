@@ -951,7 +951,8 @@ un avertissement (voir [la page webmaster](webmaster.md#un-wiki-davant-avec-son-
   UTC).
 - **Méthodes autorisées à être affichées dans les iframes
   (iframe,editiframe,bazariframe,render,all = autoriser tout) -
-  allowed_methods_in_iframe**
+  allowed_methods_in_iframe** : les autres méthodes ne s'affichent dans un
+  iframe que sur le wiki lui-même, comme la vue téléphone de l'éditeur.
 - **Nombre maximum de versions d'une page affichées par le handler
   `/revisions`. - revisionscount** :
 - **Image d'avatar par défaut pour les commentaires (URL vers une image) -

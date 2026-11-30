@@ -133,9 +133,8 @@ class YesWikiInit
         )) {
             header("Content-Security-Policy: frame-ancestors 'self' *;");
         } else {
-            header('X-frame-Options: deny');
-
-            header("Content-Security-Policy: frame-ancestors 'none';");
+            header('X-Frame-Options: SAMEORIGIN');
+            header("Content-Security-Policy: frame-ancestors 'self';");
         }
     }
 

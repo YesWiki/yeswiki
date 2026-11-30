@@ -2,6 +2,7 @@ import registry, { paletteEntries } from './registry.js'
 import { parseFields, resolveWikiType, serializeFields } from './converter.js'
 import { refreshDesignerData } from './fields/commons/attributes.js'
 import { COLUMN_LAYOUTS, COLUMN_MARKERS } from './fields/columns.js'
+import { GRID_WIDTHS, QUICK_WIDTHS } from '../layout-widths.js'
 import { editorFor } from '../editor-handles.js'
 import { fillFieldMenu, twigAccess, twigInsertions } from '../field-picker.js'
 
@@ -83,17 +84,6 @@ function newHandle() {
 function selectedField() {
   return fields.find((field) => field.id === selectedId) || null
 }
-
-const GRID_WIDTHS = {
-  12: { short: '1/1', label: () => _t('FORM_BUILDER_WIDTH_12') },
-  6: { short: '1/2', label: () => _t('FORM_BUILDER_WIDTH_6') },
-  4: { short: '1/3', label: () => _t('FORM_BUILDER_WIDTH_4') },
-  8: { short: '2/3', label: () => _t('FORM_BUILDER_WIDTH_8') },
-  3: { short: '1/4', label: () => _t('FORM_BUILDER_WIDTH_3') },
-  9: { short: '3/4', label: () => _t('FORM_BUILDER_WIDTH_9') },
-}
-
-const QUICK_WIDTHS = ['12', '6', '4', '8']
 
 function baseAttributes() {
   return {

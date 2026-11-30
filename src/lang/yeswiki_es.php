@@ -696,7 +696,6 @@ Tiene la versión %{CURRENTPHPVERSION}.
     'ACEDITOR_LINK_OPEN_IN_MODAL' => 'El enlace se abre en una ventana modal',
     'ACEDITOR_LINK_CANCEL' => 'Cancelar',
     'ACEDITOR_LINK_INSERT' => 'Insertar',
-    'ACEDITOR_HELP' => 'Recordatorio',
     'ACEDITOR_ACTIONS' => 'Componentes',
     'ACEDITOR_COMMENT' => 'Comentario oculto',
     'TEMPLATE_EDIT_THIS_ENTRY' => 'Editar la ficha',

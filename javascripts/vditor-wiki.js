@@ -9,7 +9,6 @@ import { restoreStashedValue, switchEditorTo } from './editor-switch.js'
 import { closeRails } from './editor-rails.js'
 import { registerEditor } from './editor-handles.js'
 import ActionsBuilder from './actions-builder.js'
-import openModal from './aceditor-toolbar-remote-modal.js'
 import {
   groupWysiwygFormatMenu,
   wysiwygMarkupItems,
@@ -19,7 +18,10 @@ import { emojiMenuItem } from './emoji-popover.js'
 import {
   FENCE_LANGUAGES,
   fenceComponents,
+  describeBlock,
+  dropOrphanWidthLines,
   isComponentLine,
+  layOut,
   LINK_EXTRA,
   calloutRegionAt,
   componentBlockElement,
@@ -27,17 +29,29 @@ import {
   markLinkExtras,
   openingBlockFor,
   paintWrappers,
+  regionLabel,
   renderComponent,
   rewriteBlock,
   setPendingWrapper,
   tagOfBlock,
   unfenceComponents,
+  wrapperRegions,
 } from './vditor-components.js'
+import {
+  enclosingRegions,
+  insertionPoint,
+  regionBoundedAt,
+} from './vditor-active.js'
+import { layoutBar } from './vditor-layout-bar.js'
+import { structuralIndexes } from './vditor-layout.js'
 import { followScheme, vditorThemeOptions } from './editor-scheme.js'
 import { maskTwig, unmaskTwig } from './twig-in-vditor.js'
 import { uploadIntoEditor, uploadTargetOf } from './editor-paste-upload.js'
+import { copyFormFields, openPhoneView, phoneHost } from './phone-view.js'
 
 const VDITOR_CDN = 'javascripts/vendor/vditor'
+
+const narrow = window.matchMedia('(max-width: 767px)')
 
 /** The `{{...}}` braces off, which is the form the actions builder reads and writes. */
 const withoutBraces = (tag) =>
@@ -61,18 +75,157 @@ class ComponentEditor {
     return this.vditor.vditor.wysiwyg.element
   }
 
+  /** Make a block, or the wrapper opened by a block, the one the next insertion is placed against. */
+  setActive(target) {
+    const block = target?.block ? this.topBlockOf(target.block) : null
+    const next = target?.region
+      ? { region: target.region }
+      : block
+        ? { block }
+        : null
+    if (
+      next?.block === this.active?.block &&
+      next?.region === this.active?.region
+    )
+      return
+    this.active = next
+    this.paintActive()
+  }
+
+  /** Keep the active element chosen without the caret until the caret actually moves. */
+  pinSelection() {
+    const selection = getSelection()
+    this.pinned = selection.rangeCount
+      ? { node: selection.anchorNode, offset: selection.anchorOffset }
+      : null
+  }
+
+  /** Whether the caret has moved since the active element was chosen without it. */
+  caretMoved(selection) {
+    if (!this.pinned) return true
+    if (
+      selection.anchorNode === this.pinned.node &&
+      selection.anchorOffset === this.pinned.offset
+    ) {
+      return false
+    }
+    this.pinned = null
+
+    return true
+  }
+
+  topBlockOf(node) {
+    let block = node
+    while (block && block.parentElement !== this.content) {
+      block = block.parentElement
+    }
+
+    return block
+  }
+
+  /** The active element as the document's regions and block indexes see it, or null once it is gone. */
+  activeTarget(regions, blocks) {
+    const region = this.active?.region
+      ? regions.find((candidate) => candidate.block === this.active.region)
+      : null
+    if (region) return { region }
+    const index = this.active?.block ? blocks.indexOf(this.active.block) : -1
+
+    return index === -1 ? null : { index }
+  }
+
+  /** Where the palette puts what it is asked for: below the active block, or inside the active wrapper. */
+  insertionPoint() {
+    const blocks = [...this.content.children]
+    const regions = wrapperRegions(this.content)
+    const point = insertionPoint(regions, this.activeTarget(regions, blocks))
+    if (!point) return null
+
+    return 'before' in point
+      ? { before: blocks[point.before] }
+      : { after: blocks[point.after] }
+  }
+
+  /** Frame the active element, and draw a dashed frame with a selectable label round each wrapper holding it. */
+  paintActive() {
+    const layer = activeLayer(this.content)
+    layer.innerHTML = ''
+    const blocks = [...this.content.children]
+    const regions = wrapperRegions(this.content)
+    const target = this.activeTarget(regions, blocks)
+    if (!target) return
+
+    const layerBox = layer.getBoundingClientRect()
+    const index = target.region ? target.region.from : target.index
+    const holders = enclosingRegions(regions, index)
+    holders.forEach((region, depth) =>
+      layer.appendChild(
+        this.frame(region, layerBox, holders.length - depth, false),
+      ),
+    )
+    const region = target.region ?? regionBoundedAt(regions, index)
+    const frame = region
+      ? frameAround(region.block, region.closeBlock, layerBox, 0, true)
+      : frameAround(blocks[index], blocks[index], layerBox, 0, true)
+    const bar = layoutBar(this, region?.block ?? blocks[index], region)
+    if (this.content.querySelector('.yw-component--editing')) {
+      bar.classList.add('yw-layout-bar--left')
+    }
+    frame.appendChild(bar)
+    layer.appendChild(frame)
+    const toolbar = this.vditor.vditor.toolbar?.element?.getBoundingClientRect()
+    if (toolbar && bar.getBoundingClientRect().top < toolbar.bottom) {
+      bar.classList.add('yw-layout-bar--below')
+    }
+  }
+
+  /** Draw the widgets of component blocks added straight into the document. */
+  renderNewWidgets() {
+    this.content
+      .querySelectorAll(".vditor-wysiwyg__preview[data-render='2']")
+      .forEach((preview) => {
+        renderComponent(preview)
+        preview.setAttribute('data-render', '1')
+      })
+  }
+
+  frame(region, layerBox, depth, active) {
+    const frame = frameAround(
+      region.block,
+      region.closeBlock,
+      layerBox,
+      depth,
+      active,
+    )
+    const label = document.createElement('button')
+    label.type = 'button'
+    label.className = 'yw-active-frame__label'
+    label.textContent = regionLabel(region)
+    label.addEventListener('mousedown', (event) => event.preventDefault())
+    label.addEventListener('click', () => {
+      this.pinSelection()
+      this.setActive({ region: region.block })
+    })
+    frame.appendChild(label)
+
+    return frame
+  }
+
   /** Which widget the rail is on, said in the document rather than only in the panel. */
   highlight(block) {
     this.clearHighlight()
     block
       ?.querySelector('.yw-component')
       ?.classList.add('yw-component--editing')
+    this.paintActive()
   }
 
   clearHighlight() {
-    this.content
-      .querySelectorAll('.yw-component--editing')
-      .forEach((element) => element.classList.remove('yw-component--editing'))
+    const editing = this.content.querySelectorAll('.yw-component--editing')
+    editing.forEach((element) =>
+      element.classList.remove('yw-component--editing'),
+    )
+    if (editing.length) this.paintActive()
   }
 
   /** Rewrite the component the rail was opened on, in place. */
@@ -129,11 +282,14 @@ class ComponentEditor {
     clearTimeout(this.pendingPreview)
   }
 
-  /** Write a component the document does not have yet, after whatever block the rail was opened from. */
-  insertAt(after, wikiCode) {
-    const anchor = after || this.lastBlock()
-    const place = (...nodes) =>
-      anchor ? anchor.after(...nodes) : this.content.append(...nodes)
+  /** Write a component the document does not have yet, at the point given, or at the end of the document. */
+  insertAt(point, wikiCode) {
+    const anchor = point?.before || point?.after || point || this.lastBlock()
+    const place = (...nodes) => {
+      if (point?.before) anchor.before(...nodes)
+      else if (anchor) anchor.after(...nodes)
+      else this.content.append(...nodes)
+    }
     let inserted
 
     if (wikiCode.trim().includes('\n')) {
@@ -148,13 +304,9 @@ class ComponentEditor {
       place(inserted)
     }
 
-    this.content
-      .querySelectorAll(".vditor-wysiwyg__preview[data-render='2']")
-      .forEach((preview) => {
-        renderComponent(preview)
-        preview.setAttribute('data-render', '1')
-      })
+    this.renderNewWidgets()
     this.highlight(inserted)
+    this.setActive({ block: inserted })
     this.sync()
     this.recordUndo()
     inserted.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
@@ -194,11 +346,46 @@ class ComponentEditor {
   }
 }
 
+/** The layer the active frames are drawn on, beside the content so that nothing of them is written into the page. */
+function activeLayer(content) {
+  const host = content.parentElement
+  let layer = host.querySelector(':scope > .yw-active-layer')
+  if (!layer) {
+    layer = document.createElement('div')
+    layer.className = 'yw-active-layer'
+    host.appendChild(layer)
+  }
+
+  return layer
+}
+
+function frameAround(first, last, layerBox, depth, active) {
+  const top = first.getBoundingClientRect()
+  const bottom = last.getBoundingClientRect()
+  const frame = document.createElement('div')
+  frame.className = `yw-active-frame${active ? ' yw-active-frame--active' : ''}`
+  frame.style.setProperty('--yw-frame-depth', depth)
+  frame.style.top = `${top.top - layerBox.top}px`
+  frame.style.left = `${Math.min(top.left, bottom.left) - layerBox.left}px`
+  frame.style.width = `${Math.max(top.right, bottom.right) - Math.min(top.left, bottom.left)}px`
+  frame.style.height = `${bottom.bottom - top.top}px`
+
+  return frame
+}
+
 function initVditorWiki(textareaParam) {
   const textarea = textareaParam
   textarea.setAttribute('data-vditor-ready', '')
   textarea.style.display = 'none'
   restoreStashedValue(textarea)
+  const phone = phoneHost()
+  if (phone?.ywField?.name === textarea.name) {
+    textarea.value = phone.ywField.value
+    if (phone.ywHostForm && textarea.form) {
+      copyFormFields(phone.ywHostForm, textarea.form)
+      phone.ywGuestForm = textarea.form
+    }
+  }
 
   const container = document.createElement('div')
   textarea.insertAdjacentElement('afterend', container)
@@ -210,7 +397,7 @@ function initVditorWiki(textareaParam) {
   const toEditor = (text) =>
     fenceComponents(isTwigTemplate ? maskTwig(text) : text)
   const fromEditor = () => {
-    const text = unfenceComponents(editor.getValue())
+    const text = dropOrphanWidthLines(unfenceComponents(editor.getValue()))
     return isTwigTemplate ? unmaskTwig(text) : text
   }
   const actionsBuilder = new ActionsBuilder()
@@ -234,6 +421,10 @@ function initVditorWiki(textareaParam) {
               tipPosition: 'se',
               icon: `${legacyIconToSprite('device-floppy')}<span>${saveButton.textContent.trim()}</span>`,
               click() {
+                if (phone) {
+                  phone.ywClose({ save: true })
+                  return
+                }
                 flush()
                 saveButton.form.requestSubmit(saveButton)
               },
@@ -262,7 +453,7 @@ function initVditorWiki(textareaParam) {
               target: () => uploadTargetOf(container),
               onComplete: (wikiCode) =>
                 componentEditor.insertAt(
-                  componentEditor.blockAtCursor(),
+                  componentEditor.insertionPoint(),
                   wikiCode,
                 ),
             }),
@@ -280,12 +471,12 @@ function initVditorWiki(textareaParam) {
       },
       '|',
       {
-        name: 'yw-help',
-        tip: _t('ACEDITOR_HELP'),
-        tipPosition: 'n',
-        icon: legacyIconToSprite('help-circle'),
+        name: 'yw-view',
+        tip: phone ? _t('EDITOR_VIEW_DESKTOP') : _t('EDITOR_VIEW_MOBILE'),
+        tipPosition: 'sw',
+        icon: legacyIconToSprite(phone ? 'device-desktop' : 'device-mobile'),
         click() {
-          openModal(_t('ACEDITOR_HELP'), wiki.url('BacASable'))
+          togglePhoneView()
         },
       },
       ...(isTwigTemplate
@@ -311,7 +502,10 @@ function initVditorWiki(textareaParam) {
           host: container,
           format: 'wiki',
           insert: (wikiCode) =>
-            componentEditor.insertAt(componentEditor.blockAtCursor(), wikiCode),
+            componentEditor.insertAt(
+              componentEditor.insertionPoint(),
+              wikiCode,
+            ),
         })
         return null
       },
@@ -325,7 +519,26 @@ function initVditorWiki(textareaParam) {
     })),
     after() {
       componentEditor = new ComponentEditor(editor)
+      container.classList.add('yw-vditor-wiki')
       componentEditor.onChange = sync
+      componentEditor.openSettings = toggleSettings
+      componentEditor.toggleSource = toggleSource
+      if (phone?.ywGuestForm) {
+        phone.ywLeave = () => {
+          flush()
+          return textarea.value
+        }
+        textarea.form?.addEventListener(
+          'submit',
+          (event) => {
+            event.preventDefault()
+            event.stopImmediatePropagation()
+            phone.ywClose({ save: true })
+          },
+          true,
+        )
+      }
+      narrow.addEventListener('change', repaint)
       editor.setValue(toEditor(textarea.value))
       container
         .querySelectorAll('.vditor-toolbar > .vditor-toolbar__item > button')
@@ -339,6 +552,33 @@ function initVditorWiki(textareaParam) {
       formatMenu?.classList.add('yw-format-menu')
       groupWysiwygFormatMenu(formatMenu)
       componentEditor.content.addEventListener('click', onContentClick, true)
+      ;['pointerdown', 'keydown'].forEach((type) =>
+        componentEditor.content.addEventListener(
+          type,
+          () => {
+            componentEditor.pinned = null
+          },
+          true,
+        ),
+      )
+      document.addEventListener('selectionchange', () => {
+        const selection = getSelection()
+        const node = selection.rangeCount
+          ? selection.getRangeAt(0).startContainer
+          : null
+        const content = componentEditor.content
+        if (!node || node === content || !content.contains(node)) return
+        keepSelectionInItsColumn(selection)
+        if (componentEditor.caretMoved(selection)) {
+          componentEditor.setActive({ block: node })
+        }
+      })
+      componentEditor.content.addEventListener('keydown', onGridArrow, true)
+      componentEditor.content.addEventListener(
+        'keydown',
+        () => keepSelectionInItsColumn(getSelection()),
+        true,
+      )
       componentEditor.content.addEventListener('keydown', onArrowKeyDown, true)
       componentEditor.content.addEventListener('keyup', onArrowKeyUp, true)
       componentEditor.content.addEventListener('keyup', (event) => {
@@ -346,6 +586,7 @@ function initVditorWiki(textareaParam) {
       })
       repaint()
       new ResizeObserver(repaint).observe(componentEditor.content)
+      blockSizes = new ResizeObserver(repaint)
       registerEditor(textarea.name, {
         getValue: fromEditor,
         setValue(text) {
@@ -384,14 +625,39 @@ function initVditorWiki(textareaParam) {
 
   /** At most once a frame: this is called from an observer and from every keystroke. */
   let repaintQueued = false
+  let blockSizes = null
   function repaint() {
     if (repaintQueued || !componentEditor) return
     repaintQueued = true
     requestAnimationFrame(() => {
       repaintQueued = false
-      markComments(componentEditor.content)
-      markLinkExtras(componentEditor.content)
-      paintWrappers(componentEditor.content)
+      const content = componentEditor.content
+      markComments(content)
+      markLinkExtras(content)
+      if (layOut(content, { mobile: narrow.matches })) {
+        for (const block of content.children) blockSizes?.observe(block)
+      }
+      paintWrappers(content)
+      componentEditor.paintActive()
+    })
+  }
+
+  /** Edit the whole page inside a phone-sized frame, or, from that frame, go back to the desktop page with what was written there. */
+  function togglePhoneView() {
+    if (phone) {
+      phone.ywClose()
+      return
+    }
+    flush()
+    openPhoneView(textarea, (value, save) => {
+      if (value !== null && value !== textarea.value) {
+        editor.setValue(toEditor(value))
+        sync()
+      }
+      if (!save) return
+      flush()
+      if (saveButton) saveButton.form.requestSubmit(saveButton)
+      else textarea.form?.requestSubmit()
     })
   }
 
@@ -446,12 +712,7 @@ function initVditorWiki(textareaParam) {
 
     block.before(blockElementFor(open))
     block.after(blockElementFor(close))
-    componentEditor.content
-      .querySelectorAll(".vditor-wysiwyg__preview[data-render='2']")
-      .forEach((preview) => {
-        renderComponent(preview)
-        preview.setAttribute('data-render', '1')
-      })
+    componentEditor.renderNewWidgets()
     sync()
     componentEditor.recordUndo()
   }
@@ -514,9 +775,9 @@ function initVditorWiki(textareaParam) {
 
   /** The palette, for a component the page does not have yet. */
   function openBuilderForNewComponent() {
-    const anchor = componentEditor.blockAtCursor()
+    const point = componentEditor.insertionPoint()
     componentEditor.clearHighlight()
-    actionsBuilder.open(componentEditor, { insertAt: anchor })
+    actionsBuilder.open(componentEditor, { insertAt: point })
   }
 
   /** The settings panel, for the component that was clicked. */
@@ -537,6 +798,16 @@ function initVditorWiki(textareaParam) {
       insertAt: block,
       key: `${textarea.id}:${tag}`,
     })
+  }
+
+  /** Open the settings panel of a component, or close it when it is already open on that one. */
+  function toggleSettings(block) {
+    if (block.querySelector('.yw-component--editing')) {
+      closeRails()
+      componentEditor.clearHighlight()
+      return
+    }
+    openBuilderForBlock(block)
   }
 
   /** Show the wiki code behind a widget, and hide it again. */
@@ -563,6 +834,112 @@ function initVditorWiki(textareaParam) {
     const selection = getSelection()
     selection.removeAllRanges()
     selection.addRange(range)
+  }
+
+  /** On the grid, the block above or below is the one on screen, not the one before or after in the document. */
+  function onGridArrow(event) {
+    const content = componentEditor.content
+    if (!content.classList.contains('yw-editor-grid')) return
+    if (event.shiftKey || !['ArrowUp', 'ArrowDown'].includes(event.key)) return
+    const selection = getSelection()
+    if (!selection.rangeCount) return
+    const range = selection.getRangeAt(0).cloneRange()
+    range.collapse(true)
+    const block = componentEditor.topBlockOf(range.startContainer)
+    if (!block) return
+
+    const box = block.getBoundingClientRect()
+    const caret = range.getClientRects()[0] || box
+    const line = parseFloat(getComputedStyle(block).lineHeight) || 20
+    const up = event.key === 'ArrowUp'
+    const atEdge = up
+      ? caret.top - box.top <= line * 0.8
+      : box.bottom - caret.bottom <= line * 0.8
+    if (!atEdge) return
+
+    const target = blockOnScreen(content, block, box, caret.left, up)
+    if (!target) return
+    event.preventDefault()
+    arrowFrom = null
+    if (isComponentBlock(target.element)) {
+      showSource(target.element, !up)
+
+      return
+    }
+    const x = Math.min(
+      Math.max(caret.left, target.box.left + 1),
+      target.box.right - 1,
+    )
+    const y = up ? target.box.bottom - line / 2 : target.box.top + line / 2
+    const landing = document.caretRangeFromPoint?.(x, y)
+    if (!landing || !target.element.contains(landing.startContainer)) return
+    selection.removeAllRanges()
+    selection.addRange(landing)
+  }
+
+  function blockOnScreen(content, from, box, x, up) {
+    const blocks = [...content.children]
+    const structural = structuralIndexes(blocks.map(describeBlock))
+    const candidates = blocks
+      .filter((element, index) => !structural.has(index))
+      .filter((element) => element !== from && element.offsetParent)
+      .map((element) => ({ element, box: element.getBoundingClientRect() }))
+      .filter((candidate) =>
+        up
+          ? candidate.box.bottom <= box.top + 1
+          : candidate.box.top >= box.bottom - 1,
+      )
+    const below = candidates.filter(
+      (candidate) =>
+        candidate.box.left - 1 <= x && x <= candidate.box.right + 1,
+    )
+    const pool = below.length ? below : candidates
+    pool.sort(
+      (a, b) =>
+        (up ? b.box.bottom - a.box.bottom : a.box.top - b.box.top) ||
+        Math.abs(a.box.left - x) - Math.abs(b.box.left - x),
+    )
+
+    return pool[0] ?? null
+  }
+
+  /** A selection stays in the column, section or callout it started in, and takes a wrapper it reaches into whole. */
+  function keepSelectionInItsColumn(selection) {
+    if (
+      selection.isCollapsed ||
+      !selection.anchorNode ||
+      !selection.focusNode
+    ) {
+      return
+    }
+    const content = componentEditor.content
+    if (selection.focusNode === content) return
+    const blocks = [...content.children]
+    const from = blocks.indexOf(
+      componentEditor.topBlockOf(selection.anchorNode),
+    )
+    const to = blocks.indexOf(componentEditor.topBlockOf(selection.focusNode))
+    if (from === -1 || to === -1 || from === to) return
+
+    const regions = wrapperRegions(content)
+    const lane = enclosingRegions(regions, from).at(-1) ?? null
+    const forward = to > from
+    let edge = null
+    if (lane && (to <= lane.from || to >= lane.to)) {
+      edge = forward ? lane.to : lane.from + 1
+    } else {
+      const reached = enclosingRegions(regions, to).find(
+        (region) => !(region.from < from && region.to > from),
+      )
+      if (reached) edge = forward ? reached.to + 1 : reached.from
+    }
+    if (edge === null) return
+    selection.setBaseAndExtent(
+      selection.anchorNode,
+      selection.anchorOffset,
+      content,
+      edge,
+    )
   }
 
   const isComponentBlock = (block) =>
@@ -671,6 +1048,9 @@ function initVditorWiki(textareaParam) {
     const widget = event.target.closest?.('.yw-component')
     select(widget)
     if (!widget) {
+      if (event.target !== componentEditor.content) {
+        componentEditor.setActive({ block: event.target })
+      }
       if (
         !event.target.closest?.('.vditor-wysiwyg__pre') &&
         !filePickerIsOpen()
@@ -683,14 +1063,8 @@ function initVditorWiki(textareaParam) {
     }
 
     const block = widget.closest('.vditor-wysiwyg__block')
-    const button = event.target.closest('[data-yw-component-btn]')?.dataset
-      .ywComponentBtn
-
-    if (button === 'source') {
-      toggleSource(block)
-    } else {
-      openBuilderForBlock(block)
-    }
+    componentEditor.setActive({ block })
+    openBuilderForBlock(block)
 
     event.preventDefault()
     event.stopPropagation()

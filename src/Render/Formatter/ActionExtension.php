@@ -47,7 +47,7 @@ class ActionExtension implements ExtensionInterface
     {
         $environment->addBlockStartParser(new ActionBlockStartParser($this->renderAction));
         $environment->addInlineParser(new ActionInlineParser($this->renderAction));
-        $environment->addRenderer(ActionBlock::class, new RawHtmlNodeRenderer());
+        $environment->addRenderer(ActionBlock::class, new ActionBlockRenderer());
         $environment->addRenderer(ActionInline::class, new RawHtmlNodeRenderer());
         $environment->addRenderer(Link::class, new WikiLinkRenderer($this->renderLink), 10);
     }
@@ -87,6 +87,92 @@ final class RawHtmlNodeRenderer implements NodeRendererInterface
         }
 
         return $node->getLiteral();
+    }
+}
+
+/** Renders a component, giving it the class and id of a `{...}` line written above it. */
+final class ActionBlockRenderer implements NodeRendererInterface
+{
+    private const HALF_OPEN = '/<(div|section|details|article|aside)\b/i';
+
+    public function render(Node $node, ChildNodeRendererInterface $childRenderer): string
+    {
+        if (!$node instanceof ActionBlock) {
+            throw new \InvalidArgumentException('Incompatible node type: ' . \get_class($node));
+        }
+
+        $html = $node->getLiteral();
+        $attributes = self::allowedAttributes((array)$node->data->get('attributes', []));
+        if ($attributes === []) {
+            return $html;
+        }
+
+        $balance = self::openingBalance($html);
+        if ($balance < 0) {
+            return $html;
+        }
+        if ($balance > 0) {
+            return self::onFirstElement($html, $attributes);
+        }
+
+        return '<div' . self::written($attributes) . '>' . $html . '</div>';
+    }
+
+    /**
+     * @param array<mixed> $attributes
+     *
+     * @return array<string, string>
+     */
+    private static function allowedAttributes(array $attributes): array
+    {
+        $allowed = [];
+        foreach (['class', 'id'] as $name) {
+            $value = $attributes[$name] ?? null;
+            if (\is_array($value)) {
+                $value = \implode(' ', $value);
+            }
+            if (\is_string($value) && \trim($value) !== '') {
+                $allowed[$name] = \trim($value);
+            }
+        }
+
+        return $allowed;
+    }
+
+    private static function openingBalance(string $html): int
+    {
+        return (int)\preg_match_all(self::HALF_OPEN, $html) - (int)\preg_match_all('/<\/(div|section|details|article|aside)\s*>/i', $html);
+    }
+
+    /** @param array<string, string> $attributes */
+    private static function onFirstElement(string $html, array $attributes): string
+    {
+        return (string)\preg_replace_callback('/<([a-z][a-z0-9]*)\b([^>]*)>/i', function (array $tag) use ($attributes) {
+            $rest = $tag[2];
+            if (isset($attributes['class'])) {
+                if (\preg_match('/\sclass\s*=\s*"([^"]*)"/i', $rest)) {
+                    $rest = (string)\preg_replace('/(\sclass\s*=\s*")([^"]*)"/i', '$1$2 ' . \htmlspecialchars($attributes['class'], ENT_QUOTES) . '"', $rest, 1);
+                } else {
+                    $rest = ' class="' . \htmlspecialchars($attributes['class'], ENT_QUOTES) . '"' . $rest;
+                }
+            }
+            if (isset($attributes['id']) && !\preg_match('/\sid\s*=/i', $rest)) {
+                $rest = ' id="' . \htmlspecialchars($attributes['id'], ENT_QUOTES) . '"' . $rest;
+            }
+
+            return '<' . $tag[1] . $rest . '>';
+        }, $html, 1);
+    }
+
+    /** @param array<string, string> $attributes */
+    private static function written(array $attributes): string
+    {
+        $written = '';
+        foreach ($attributes as $name => $value) {
+            $written .= ' ' . $name . '="' . \htmlspecialchars($value, ENT_QUOTES) . '"';
+        }
+
+        return $written;
     }
 }
 

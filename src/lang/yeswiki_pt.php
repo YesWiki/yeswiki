@@ -896,7 +896,6 @@ Na menor dúvida, abra este formulário numa página dedicada clicando nesta lig
     'ACEDITOR_LINK_OPEN_IN_MODAL' => 'A ligação abre numa janela modal',
     'ACEDITOR_LINK_CANCEL' => 'Cancelar',
     'ACEDITOR_LINK_INSERT' => 'Inserir',
-    'ACEDITOR_HELP' => 'Memorando',
     'ACEDITOR_ACTIONS' => 'Componentes',
     'ACEDITOR_COMMENT' => 'Comentário oculto',
     'TEMPLATE_EDIT_THIS_ENTRY' => 'Editar a ficha',

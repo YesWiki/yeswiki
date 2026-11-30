@@ -782,7 +782,6 @@ Zalantzarik izanez gero, ireki inprimaki hau orrialde propio batean esteka honet
     'ACEDITOR_LINK_OPEN_IN_MODAL' => 'Esteka leiho modal batean irekitzen da',
     'ACEDITOR_LINK_CANCEL' => 'Utzi',
     'ACEDITOR_LINK_INSERT' => 'Txertatu',
-    'ACEDITOR_HELP' => 'Laguntza-oroigarria',
     'ACEDITOR_ACTIONS' => 'Osagaiak',
     'ACEDITOR_COMMENT' => 'Ezkutuko iruzkina',
     'NO_DATABASE_DRIVER_AVAILABLE' => 'Ez dago PDO datu-base kontrolatzailerik erabilgarri. Instalatu pdo_mysql, pdo_sqlite edo pdo_pgsql.',
