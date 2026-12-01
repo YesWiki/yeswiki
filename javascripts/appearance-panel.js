@@ -94,7 +94,15 @@ export default class AppearancePanel {
     })
     fields.amount.value = appearance.amount || '100'
     ;['background', 'text', 'align', 'corners'].forEach((name) => {
-      fields[name].value = appearance[name] ?? ''
+      const value = appearance[name] ?? ''
+      const group = fields[name]
+      if (group instanceof RadioNodeList) {
+        group.forEach((radio) => {
+          radio.checked = radio.value === value
+        })
+      } else {
+        group.value = value
+      }
     })
     this.showAmount()
   }

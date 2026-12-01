@@ -106,6 +106,22 @@ textarea.aceditor-textarea {
   color: var(--yw-danger);
 }
 
+.ace-body .ace_appearance-line {
+  color: var(--yw-text-muted);
+  opacity: 0.7;
+}
+
+.ace-body .ace_appearance-line::after {
+  content: var(--yw-appearance-label, '');
+  margin-left: 1ch;
+  padding: 0 0.4em 0 1.5em;
+  border-radius: var(--yw-radius-sm);
+  background: var(--yw-surface-sunken) no-repeat 0.35em center / 1em
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 21v-4a4 4 0 1 1 4 4h-4'/%3E%3Cpath d='M21 3a16 16 0 0 0 -12.8 10.2'/%3E%3Cpath d='M21 3a16 16 0 0 1 -10.2 12.8'/%3E%3Cpath d='M10.6 9a9 9 0 0 1 4.4 4.4'/%3E%3C/svg%3E");
+  font-family: var(--yw-font-body);
+  font-size: 0.85em;
+}
+
 .ace-body .ace_action-name {
   color: var(--yw-danger) !important;
 }

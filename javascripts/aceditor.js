@@ -11,6 +11,8 @@ import {
 } from './editor-switch.js'
 import AceWrapper from './ace-wrapper.js'
 import ActionsBuilder from './actions-builder.js'
+import AppearancePanel from './appearance-panel.js'
+import { withAppearance } from './block-appearance.js'
 import { fillSourceEditorToolbar } from './editor-markup-syntax.js'
 import { openEmojiPicker } from './emoji-popover.js'
 import {
@@ -22,6 +24,7 @@ import {
 } from './editor-paste-upload.js'
 
 const PLAIN_TEXT_STORAGE_KEY = 'yeswiki-aceditor-plain-text'
+const APPEARANCE_LINE = /^\s*\{[^{}]*\}\s*$/
 
 /** Whether this browser last left the editor in plain-text mode. */
 function readPlainTextPreference() {
@@ -102,7 +105,70 @@ class Aceditor {
     })
     this.initPlainTextToggle()
     this.initPasteUpload()
+    this.initAppearanceLines()
     this.showFocus(takeStashedFocus(this.textarea))
+  }
+
+  /** A `{...}` line is the look of the block under it; it wears a brush label, drawn by the stylesheet and never written. */
+  initAppearanceLines() {
+    this.appearancePanel = new AppearancePanel()
+    this.aceBody.style.setProperty(
+      '--yw-appearance-label',
+      JSON.stringify(_t('EDITOR_APPEARANCE')),
+    )
+  }
+
+  /** The row of the `{...}` line just above this anchored block, or null when it has none. */
+  appearanceRowAbove(block) {
+    const above = block.row - 1
+    return above >= 0 &&
+      APPEARANCE_LINE.test(this.editor.ace.session.getLine(above))
+      ? above
+      : null
+  }
+
+  /** With the caret on a `{...}` line, open the brush rail on it; it rewrites that line, or adds one back above the block once emptied. */
+  openAppearanceAt(row) {
+    const { session } = this.editor.ace
+    const panel = this.appearancePanel
+    if (!panel?.panel || !APPEARANCE_LINE.test(session.getLine(row))) {
+      return false
+    }
+    if (
+      panel.isOpen &&
+      this.appearanceBlock &&
+      this.appearanceRowAbove(this.appearanceBlock) === row
+    ) {
+      return true
+    }
+    const block = session.doc.createAnchor(row + 1, 0)
+    panel.open({
+      line: session.getLine(row).trim(),
+      onChange: (appearance) => {
+        const at = this.appearanceRowAbove(block)
+        const line = withAppearance(
+          at === null ? null : session.getLine(at).trim(),
+          appearance,
+        )
+        if (at !== null && line) {
+          session.replace(
+            new window.ace.Range(at, 0, at, session.getLine(at).length),
+            line,
+          )
+        } else if (at !== null) {
+          session.doc.removeFullLines(at, at)
+        } else if (line) {
+          session.insert({ row: block.row, column: 0 }, `${line}\n`)
+        }
+      },
+      onClose: () => {
+        block.detach()
+        if (this.appearanceBlock === block) this.appearanceBlock = null
+      },
+    })
+    this.appearanceBlock = block
+
+    return true
   }
 
   /** Select the stretch of text the wysiwyg editor sent us to, and bring it on screen. */
@@ -403,6 +469,11 @@ class Aceditor {
         key: this.railKey(action.range),
         insertAt: this.insertionPointFrom(cursor),
       })
+      return
+    }
+
+    if (this.openAppearanceAt(this.editor.ace.getCursorPosition().row)) {
+      this.editor.clearHighlight()
       return
     }
 

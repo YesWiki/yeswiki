@@ -33,6 +33,10 @@ ace.define(
       this.$rules = {
         start: [
           {
+            token: 'appearance-line',
+            regex: '^\\{[^{}]*\\}\\s*$',
+          },
+          {
             token: 'markup.open.yw-action',
             regex: '\\{\\{',
             next: 'yw-action',
