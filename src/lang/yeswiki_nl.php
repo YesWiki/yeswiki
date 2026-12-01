@@ -1488,7 +1488,6 @@ Bij de minste twijfel, open dit formulier in een eigen pagina door op deze link 
     'AB_attach_attach_title' => 'Algemene instellingen',
     'AB_attach_attach_description' => 'Een bestand bijvoegen',
     'AB_attach_file_label' => 'Geüpload bestand',
-    'AB_attach_file_hint' => 'Om het bestand van een andere pagina te tonen, typ "PaginaNaam/BestandsNaam.ext"',
     'AB_attach_displaypdf_label' => 'Het PDF-bestand tonen',
     'AB_attach_video_label' => 'Ingesloten video',
     'AB_attach_video_description' => 'Insluiten van een youtube-, vimeo- of peertube-video.',

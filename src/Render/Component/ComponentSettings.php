@@ -448,9 +448,11 @@ class ComponentSettings
             $view['picked'] = array_values(array_filter(explode(',', (string)$shown)));
         } elseif ($type === 'menu-list') {
             $view['options'] = array_map('strval', $this->menus->readable());
-        } elseif ($type === 'image') {
+        } elseif ($type === 'image' || $type === 'file') {
             $entry = $shown === '' ? null : $this->files->getOne((string)$shown);
-            $view['imageUrl'] = empty($entry) ? '' : $this->urls->href('', 'api/files/' . rawurlencode((string)$shown) . '/download', [], false);
+            $isImage = $type === 'image' || str_starts_with((string)($entry['mime_type'] ?? ''), 'image/');
+            $view['imageUrl'] = empty($entry) || !$isImage ? '' : $this->urls->href('', 'api/files/' . rawurlencode((string)$shown) . '/download', [], false);
+            $view['fileName'] = (string)($entry['original_filename'] ?? $shown);
         } elseif ($type === 'form-list') {
             $view['options'] = array_map('strval', $this->forms->getAllLabels());
             ksort($view['options'], SORT_NATURAL);

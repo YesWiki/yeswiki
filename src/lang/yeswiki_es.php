@@ -1228,7 +1228,6 @@ Ante la menor duda, abra este formulario en una página dedicada haciendo clic e
     'AB_attach_attach_title' => 'Ajustes generales',
     'AB_attach_attach_description' => 'Adjuntar un archivo',
     'AB_attach_file_label' => 'Archivo cargado',
-    'AB_attach_file_hint' => 'Para mostrar el archivo de otra página, escriba "NombreDePágina/NombreDeArchivo.ext"',
     'AB_attach_displaypdf_label' => 'Ver archivo PDF',
     'AB_attach_video_label' => 'Vídeo integrado',
     'AB_attach_video_description' => 'Integración de un vídeo de youtube, vimeo o peertube.',

@@ -106,16 +106,19 @@
       </button>
       {{ _self.hint(config) }}
     </div>
-  {% elseif type == 'image' %}
+  {% elseif type == 'image' or type == 'file' %}
+    {% set isImage = type == 'image' %}
     <div class="yw-form-group input-group image" title="{{ config.hint|default('') }}">
       {{ _self.label(config, id) }}
-      <input type="hidden" name="{{ field }}" value="{{ s.value }}" data-ab-image-value>
+      <input type="hidden" name="{{ field }}" value="{{ s.value }}" data-ab-image-value data-ab-image-only="{{ isImage ? 'image' : '' }}">
       <div class="yw-image-input">
         {% if s.value %}
-          {% if s.imageUrl %}<img class="yw-image-input__thumb" src="{{ s.imageUrl }}" alt="{{ s.value }}" title="{{ s.value }}">{% else %}<span class="yw-image-input__name">{{ s.value }}</span>{% endif %}
-          <button type="button" class="yw-btn yw-btn--sm yw-image-input__remove" data-ab-image-clear title="{{ _t('REMOVE_IMAGE') }}" aria-label="{{ _t('REMOVE_IMAGE') }}">&times;</button>
+          <button type="button" class="yw-image-input__pick" data-ab-image-choose title="{{ _t(isImage ? 'CHOOSE_AN_IMAGE' : 'CHOOSE_A_FILE') }}">
+            {% if s.imageUrl %}<img class="yw-image-input__thumb" src="{{ s.imageUrl }}" alt="{{ s.fileName }}">{% else %}<span class="yw-image-input__name">{{ s.fileName }}</span>{% endif %}
+          </button>
+          <button type="button" class="yw-btn yw-btn--sm yw-image-input__remove" data-ab-image-clear title="{{ _t(isImage ? 'REMOVE_IMAGE' : 'REMOVE_FILE') }}" aria-label="{{ _t(isImage ? 'REMOVE_IMAGE' : 'REMOVE_FILE') }}">&times;</button>
         {% else %}
-          <button type="button" class="yw-btn yw-btn--sm" data-ab-image-choose>{{ _t('CHOOSE_AN_IMAGE') }}</button>
+          <button type="button" class="yw-btn yw-btn--sm" data-ab-image-choose>{{ _t(isImage ? 'CHOOSE_AN_IMAGE' : 'CHOOSE_A_FILE') }}</button>
         {% endif %}
       </div>
       {{ _self.hint(config) }}

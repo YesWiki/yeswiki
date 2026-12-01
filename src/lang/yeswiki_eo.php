@@ -2830,7 +2830,6 @@ Via konto %{userName} devas esti aktivigita klakante la suban ligilon aŭ kopian
     'AB_attach_attach_title' => 'Ĝeneralaj parametroj',
     'AB_attach_attach_description' => 'Alkroĉi dosieron',
     'AB_attach_file_label' => 'Alŝutita dosiero',
-    'AB_attach_file_hint' => 'Por montri la dosieron de alia paĝo, tajpu "NomoDePaĝo/NomoDeDosiero.ext"',
     'AB_attach_displaypdf_label' => 'Montri la PDF-dosieron',
     'AB_attach_video_label' => 'Integrita video',
     'AB_attach_video_description' => 'Integrado de video youtube, vimeo aŭ peertube.',

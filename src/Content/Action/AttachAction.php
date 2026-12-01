@@ -43,9 +43,8 @@ class AttachAction extends YesWikiAction implements RegisteredAction, ProvidesCo
                 ->notOffered()
                 ->group(self::pictureSettings())
                 ->settings(
-                    Setting::text('file')
-                        ->label(_t('AB_attach_file_label'))
-                        ->hint(_t('AB_attach_file_hint')),
+                    Setting::file('file')
+                        ->label(_t('AB_attach_file_label')),
                     Setting::text('desc')
                         ->label(_t('ALTERNATIVE_TEXT')),
                     Setting::choice('displaypdf', [

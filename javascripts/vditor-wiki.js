@@ -1099,6 +1099,20 @@ function initVditorWiki(textareaParam) {
       return
     }
 
+    const chipSpacer = event.target.matches?.(
+      '.vditor-wysiwyg__preview:has(> .yw-component--open, > .yw-component--close)',
+    )
+    if (chipSpacer) {
+      event.preventDefault()
+      event.stopPropagation()
+      select(null)
+      componentEditor.setActive({
+        block: event.target.closest('.vditor-wysiwyg__block'),
+      })
+
+      return
+    }
+
     const widget = event.target.closest?.('.yw-component')
     select(widget)
     if (!widget) {

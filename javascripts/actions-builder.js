@@ -197,7 +197,7 @@ document.addEventListener('click', (event) => {
     }
     filePicker ??= new FilePickerPanel()
     filePicker.open({
-      only: 'image',
+      only: value.dataset.abImageOnly ?? 'image',
       onPick: ({ tag }) => {
         value.value = tag
         changed(value)

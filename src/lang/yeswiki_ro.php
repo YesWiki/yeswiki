@@ -1218,7 +1218,6 @@ La cea mai mică îndoială, deschide acest formular într-o pagină dedicată f
     'AB_attach_attach_title' => 'Setări generale',
     'AB_attach_attach_description' => 'Atașați un fișier',
     'AB_attach_file_label' => 'Fișier încărcat',
-    'AB_attach_file_hint' => 'Pentru a afișa fișierul dintr-o altă pagină, tastați "NomDePage/NomDeFichier.ext"',
     'AB_attach_displaypdf_label' => 'Vizualizați PDF-ul',
     'AB_attach_video_label' => 'Video integrat',
     'AB_attach_video_description' => 'Integrarea unui videoclip youtube, vimeo sau peertube.',

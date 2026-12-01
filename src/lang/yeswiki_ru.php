@@ -2830,7 +2830,6 @@ Url: {{ baseUrl }}
     'AB_attach_attach_title' => 'Общие параметры',
     'AB_attach_attach_description' => 'Прикрепить файл',
     'AB_attach_file_label' => 'Загруженный файл',
-    'AB_attach_file_hint' => 'Чтобы показать файл с другой страницы, наберите "NomDePage/NomDeFichier.ext"',
     'AB_attach_displaypdf_label' => 'Показывать файл PDF',
     'AB_attach_video_label' => 'Встроенное видео',
     'AB_attach_video_description' => 'Интеграция видео YouTube, vimeo или peertube.',

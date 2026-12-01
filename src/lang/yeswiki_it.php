@@ -2830,7 +2830,6 @@ Il tuo account %{userName} deve essere attivato cliccando sul link qui sotto o c
     'AB_attach_attach_title' => 'Parametri generali',
     'AB_attach_attach_description' => 'Allegare un file',
     'AB_attach_file_label' => 'File caricato',
-    'AB_attach_file_hint' => 'Per mostrare il file di un\'altra pagina, digita "NomePagina/NomeFile.ext"',
     'AB_attach_displaypdf_label' => 'Visualizza il file PDF',
     'AB_attach_video_label' => 'Video integrato',
     'AB_attach_video_description' => 'Integrazione di un video youtube, vimeo o peertube.',

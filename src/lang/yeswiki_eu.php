@@ -1218,7 +1218,6 @@ Zalantzarik izanez gero, ireki inprimaki hau orrialde propio batean esteka honet
     'AB_attach_attach_title' => 'Ezarpen orokorrak',
     'AB_attach_attach_description' => 'Erantsi fitxategia',
     'AB_attach_file_label' => 'Igotako fitxategia',
-    'AB_attach_file_hint' => 'Beste orri bateko fitxategia ikusteko, idatzi "NomDePage/NomDeFichier.ext"',
     'AB_attach_displaypdf_label' => 'Ikusi PDF fitxategia',
     'AB_attach_video_label' => 'Bideo integratua',
     'AB_attach_video_description' => 'Youtube, vimeo edo peertube bideo baten integrazioa.',

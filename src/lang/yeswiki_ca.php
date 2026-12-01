@@ -1439,7 +1439,6 @@ Davant del mínim dubte, obriu aquest formulari en una pàgina dedicada fent cli
     'AB_attach_attach_title' => 'Paràmetres generals',
     'AB_attach_attach_description' => 'Adjuntar un fitxer',
     'AB_attach_file_label' => 'Fitxer pujat',
-    'AB_attach_file_hint' => 'Per mostrar el fitxer d\'una altra pàgina, escriviu "NomDePagina/NomDeFitxer.ext"',
     'AB_attach_displaypdf_label' => 'Mostrar el fitxer PDF',
     'AB_attach_video_label' => 'Vídeo incrustat',
     'AB_attach_video_description' => 'Incrustació d\'un vídeo de youtube, vimeo o peertube.',

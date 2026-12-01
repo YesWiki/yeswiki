@@ -176,6 +176,12 @@ final class Setting
         return new self($name, 'image');
     }
 
+    /** Pick any file through the file manager, or upload one. */
+    public static function file(string $name): self
+    {
+        return new self($name, 'file');
+    }
+
     /** A number chosen by dragging. */
     public static function slider(string $name, float $min, float $max, float $step = 1): self
     {

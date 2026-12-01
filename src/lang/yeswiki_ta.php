@@ -1294,7 +1294,6 @@ Url: {{ baseUrl }}
     'AB_attach_attach_title' => 'பொதுவான அமைவுகள்',
     'AB_attach_attach_description' => 'ஒரு கோப்பை இணைக்க',
     'AB_attach_file_label' => 'பதிவேற்றிய கோப்பு',
-    'AB_attach_file_hint' => 'மற்றொரு பக்கத்தின் கோப்பைக் காட்ட, "NomDePage/NomDeFichier.ext" எனத் தட்டச்சு செய்யவும்',
     'AB_attach_displaypdf_label' => 'PDF கோப்பைக் காட்டு',
     'AB_attach_video_label' => 'உட்பொதிக்கப்பட்ட காணொளி',
     'AB_attach_video_description' => 'youtube, vimeo அல்லது peertube காணொளி ஒன்றை உட்பொதித்தல்.',
