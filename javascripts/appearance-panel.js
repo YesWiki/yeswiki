@@ -11,6 +11,13 @@ import {
   showContrastBadge,
 } from './colour-contrast.js'
 
+const CONTRAST_NOTES = {
+  AAA: () => _t('EDITOR_APPEARANCE_CONTRAST_AAA'),
+  AA: () => _t('EDITOR_APPEARANCE_CONTRAST_AA'),
+  'AA-large': () => _t('EDITOR_APPEARANCE_CONTRAST_AA_LARGE'),
+  fail: () => _t('EDITOR_APPEARANCE_CONTRAST_FAIL'),
+}
+
 export default class AppearancePanel {
   isOpen = false
   options = null
@@ -86,7 +93,7 @@ export default class AppearancePanel {
       fields[side].value = appearance.spacing[side] ?? ''
     })
     fields.amount.value = appearance.amount || '100'
-    ;['background', 'text', 'align'].forEach((name) => {
+    ;['background', 'text', 'align', 'corners'].forEach((name) => {
       fields[name].value = appearance[name] ?? ''
     })
     this.showAmount()
@@ -105,6 +112,7 @@ export default class AppearancePanel {
       amount: fields.amount.value,
       text: fields.text.value,
       align: fields.align.value,
+      corners: fields.corners.value,
     }
   }
 
@@ -129,9 +137,7 @@ export default class AppearancePanel {
       ratio,
     )
     this.panel.querySelector('[data-yw-appearance-contrast-note]').textContent =
-      ratio === null
-        ? ''
-        : _t(`EDITOR_APPEARANCE_CONTRAST_${contrastGrade(ratio)}`)
+      ratio === null ? '' : (CONTRAST_NOTES[contrastGrade(ratio)]?.() ?? '')
   }
 
   /** A colour written with the theme's variables, as this page computes it. */

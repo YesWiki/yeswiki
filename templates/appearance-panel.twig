@@ -71,6 +71,15 @@
       </div>
     </fieldset>
 
+    <fieldset class="yw-appearance-panel__group">
+      <legend>{{ _t('EDITOR_APPEARANCE_CORNERS') }}</legend>
+      <div class="yw-appearance-panel__choices">
+        {% for value, label in { none: _t('EDITOR_APPEARANCE_CORNERS_NONE'), sm: _t('EDITOR_APPEARANCE_CORNERS_SM'), lg: _t('EDITOR_APPEARANCE_CORNERS_LG') } %}
+          <label><input type="radio" name="corners" value="{{ value }}" data-yw-appearance-toggle><span>{{ label }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+
     <div class="yw-appearance-panel__actions">
       <button type="button" class="yw-btn yw-btn--quiet yw-btn--sm" data-yw-appearance-reset>{{ _t('EDITOR_APPEARANCE_RESET') }}</button>
       <button type="button" class="yw-btn yw-btn--sm" data-yw-appearance-section>{{ _t('EDITOR_APPEARANCE_TO_SECTION') }}</button>

@@ -4425,6 +4425,26 @@ progress.yw-progressbar::-moz-progress-bar {
   border-radius: var(--yw-radius-md);
 }
 
+.yw-rounded-none {
+  --yw-rounded: 0;
+}
+
+.yw-rounded-sm {
+  --yw-rounded: var(--yw-radius-sm);
+}
+
+.yw-rounded-lg {
+  --yw-rounded: calc(var(--yw-radius-lg) * 1.5);
+}
+
+:is(.yw-rounded-none, .yw-rounded-sm, .yw-rounded-lg) {
+  border-radius: var(--yw-rounded) !important;
+}
+
+:is(.yw-rounded-none, .yw-rounded-sm, .yw-rounded-lg) :is(img, video, iframe) {
+  border-radius: var(--yw-rounded);
+}
+
 :where(ul, ol):where(
   .yw-bg-primary,
   .yw-bg-secondary,

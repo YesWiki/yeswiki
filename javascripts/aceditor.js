@@ -4,7 +4,11 @@ import LinkPanel from './link-panel.js'
 import FilePickerPanel from './file-picker-panel.js'
 import { closeRails } from './editor-rails.js'
 import { registerEditor } from './editor-handles.js'
-import { restoreStashedValue, switchEditorTo } from './editor-switch.js'
+import {
+  restoreStashedValue,
+  switchEditorTo,
+  takeStashedFocus,
+} from './editor-switch.js'
 import AceWrapper from './ace-wrapper.js'
 import ActionsBuilder from './actions-builder.js'
 import { fillSourceEditorToolbar } from './editor-markup-syntax.js'
@@ -98,6 +102,21 @@ class Aceditor {
     })
     this.initPlainTextToggle()
     this.initPasteUpload()
+    this.showFocus(takeStashedFocus(this.textarea))
+  }
+
+  /** Select the stretch of text the wysiwyg editor sent us to, and bring it on screen. */
+  showFocus(focus) {
+    if (!focus) return
+    const { ace } = this.editor
+    const { doc } = ace.session
+    const start = doc.indexToPosition(focus.from, 0)
+    const end = doc.indexToPosition(focus.to, 0)
+    ace.selection.moveTo(start.row, start.column)
+    ace.selection.selectTo(end.row, end.column)
+    ace.scrollToLine(start.row, true, false, () => {})
+    this.container.scrollIntoView({ block: 'center' })
+    ace.focus()
   }
 
   /** A file pasted or dropped into the editor is uploaded, and its {{attach}} lands where the paste or the drop was. */

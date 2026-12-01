@@ -364,11 +364,30 @@ export function renderComponent(previewElement, pendingTag = null) {
 
 /** What a wrapper looks like, painted behind what it wraps. */
 const wrapperPaints = new Map()
+const PAINT_MARK = 'ywpaintmark'
+
+/** Empty a rendered wrapper but for the elements between its box and where its content goes, whose borders and padding set that content in. */
+function keepOnlyTheWayIn(rendered) {
+  const mark = [...rendered.querySelectorAll('p')].find(
+    (paragraph) => paragraph.textContent.trim() === PAINT_MARK,
+  )
+  let keep = null
+  let holder = mark?.parentElement ?? null
+  if (!holder || !rendered.contains(holder)) holder = rendered
+  while (holder) {
+    ;[...holder.childNodes].forEach((child) => {
+      if (child !== keep) child.remove()
+    })
+    if (holder === rendered) break
+    keep = holder
+    holder = holder.parentElement
+  }
+}
 
 function wrapperPaint(openTag, attributeLine = '') {
   const key = `${attributeLine}\n${openTag}`
   if (!wrapperPaints.has(key)) {
-    const content = `${key}\n${closingFor(openTag)}`
+    const content = `${key}\n\n${PAINT_MARK}\n\n${closingFor(openTag)}`
     wrapperPaints.set(
       key,
       fetch(wiki.url('wiki/render', { content }))
@@ -378,7 +397,7 @@ function wrapperPaint(openTag, attributeLine = '') {
             .parseFromString(html, 'text/html')
             .querySelector('.page-widget')?.firstElementChild
           if (!rendered) return null
-          rendered.innerHTML = ''
+          keepOnlyTheWayIn(rendered)
 
           return rendered
         })
@@ -715,10 +734,13 @@ export function paintWrappers(content) {
       content.classList.contains('yw-editor-grid') &&
       !region.slot.querySelector('.full-width')
     const { left, right } = region.margins
+    const bleed = paintBleed(region.slot)
     region.slot.style.left = placed
-      ? `${box.left - layerBox.left + left}px`
+      ? `${box.left - layerBox.left + left - bleed.left}px`
       : ''
-    region.slot.style.width = placed ? `${box.width - left - right}px` : ''
+    region.slot.style.width = placed
+      ? `${box.width - left - right + bleed.left + bleed.right}px`
+      : ''
     region.slot.style.right = placed ? 'auto' : ''
     region.slot.style.setProperty('--yw-paint-ml', `${left}px`)
     region.slot.style.setProperty('--yw-paint-mr', `${right}px`)
@@ -763,17 +785,12 @@ function reserveDeclaredHeight(region) {
 
 /** Room for the band's own padding above and under its blocks, where the two chips alone would leave less. */
 function reservePadding(region, paint) {
-  const style = getComputedStyle(paint)
+  const edge = innerEdge(paint)
   region.padding = {
-    above: Math.max(
-      0,
-      parseFloat(style.paddingTop) -
-        region.block.getBoundingClientRect().height,
-    ),
+    above: Math.max(0, edge.top - region.block.getBoundingClientRect().height),
     under: Math.max(
       0,
-      parseFloat(style.paddingBottom) -
-        region.closeBlock.getBoundingClientRect().height,
+      edge.bottom - region.closeBlock.getBoundingClientRect().height,
     ),
   }
   spacerOf(region.block).style.paddingBottom = `${region.padding.above}px`
@@ -831,9 +848,9 @@ function spaceRegions(content, regions) {
     region.margins = marginsOf(region.attributeLine, content.parentElement)
     const { top, right, bottom, left } = region.margins
     const paint = hasAppearance(region) ? region.slot?.firstElementChild : null
-    const padding = paint ? getComputedStyle(paint) : null
-    const innerLeft = left + (parseFloat(padding?.paddingLeft) || 0)
-    const innerRight = right + (parseFloat(padding?.paddingRight) || 0)
+    const edge = paint ? innerEdge(paint) : { left: 0, right: 0 }
+    const innerLeft = left + edge.left
+    const innerRight = right + edge.right
     if (!top && !bottom && !innerLeft && !innerRight) return
     region.block.dataset.ywWrapperMargin = ''
     region.block.style.marginTop = `${top}px`
@@ -855,6 +872,38 @@ function spaceRegions(content, regions) {
   })
 }
 
+/** How far in from a paint's outer edge its content starts: the borders and padding of every element on the way in, and a column's own gutter for a group of columns. */
+function innerEdge(paint) {
+  const edge = { top: 0, right: 0, bottom: 0, left: 0 }
+  for (let element = paint; element; element = element.firstElementChild) {
+    const style = getComputedStyle(element)
+    ;['Top', 'Right', 'Bottom', 'Left'].forEach((side) => {
+      edge[side.toLowerCase()] +=
+        (parseFloat(style[`border${side}Width`]) || 0) +
+        (parseFloat(style[`padding${side}`]) || 0)
+    })
+  }
+  if (paint.classList.contains('yw-row')) {
+    const column = document.createElement('div')
+    column.className = 'yw-col'
+    paint.appendChild(column)
+    const gutter = getComputedStyle(column)
+    edge.left += parseFloat(gutter.paddingLeft) || 0
+    edge.right += parseFloat(gutter.paddingRight) || 0
+    column.remove()
+  }
+
+  return edge
+}
+
+/** How far a paint reaches out past the blocks it holds, on each side. */
+function paintBleed(slot) {
+  return {
+    left: parseFloat(slot.style.getPropertyValue('--yw-paint-inset-l')) || 0,
+    right: parseFloat(slot.style.getPropertyValue('--yw-paint-inset-r')) || 0,
+  }
+}
+
 /** Put a wrapper's paint in its slot, unless it is already there or already on its way. */
 function paintInto(slot, region, content = null) {
   const { tag, nested = false, attributeLine = '' } = region
@@ -872,10 +921,9 @@ function paintInto(slot, region, content = null) {
       return
     }
     if (!nested && !hasAppearance(region)) {
-      slot.style.setProperty(
-        '--yw-paint-inset',
-        getComputedStyle(clone).paddingLeft,
-      )
+      const edge = innerEdge(clone)
+      slot.style.setProperty('--yw-paint-inset-l', `${edge.left}px`)
+      slot.style.setProperty('--yw-paint-inset-r', `${edge.right}px`)
     }
     if (content?.isConnected) paintWrappers(content)
   })

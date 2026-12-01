@@ -1,4 +1,4 @@
-/** How a block looks, written as classes on the `{...}` line above it: spacing, background, text colour and alignment. */
+/** How a block looks, written as classes on the `{...}` line above it: spacing, background, text colour, alignment and corners. */
 
 export const SPACING_SIDES = ['mt', 'mb', 'ml', 'mr', 'pt', 'pb', 'pl', 'pr']
 export const SPACING_STEPS = ['0', '1', '2', '3', '4', '5']
@@ -13,6 +13,7 @@ export const BACKGROUNDS = [
 export const AMOUNTS = ['10', '20', '30', '40', '50', '60', '70', '80', '90']
 export const TEXT_COLORS = ['light', 'dark', 'primary', 'secondary']
 export const ALIGNMENTS = ['left', 'center', 'right', 'justify']
+export const CORNERS = ['none', 'sm', 'lg']
 
 const PATTERNS = [
   [
@@ -47,6 +48,12 @@ const PATTERNS = [
       state.align = align
     },
   ],
+  [
+    new RegExp(`^yw-rounded-(${CORNERS.join('|')})$`),
+    (state, [, corners]) => {
+      state.corners = corners
+    },
+  ],
 ]
 
 /** An appearance with nothing set. */
@@ -56,6 +63,7 @@ export const emptyAppearance = () => ({
   amount: '',
   text: '',
   align: '',
+  corners: '',
 })
 
 /** The parts of a `{...}` line: `.class`, `#id` and `key=value` items, in order. */
@@ -93,6 +101,7 @@ export function appearanceClasses(appearance) {
   }
   if (appearance.text) classes.push(`yw-text-${appearance.text}`)
   if (appearance.align) classes.push(`yw-text-${appearance.align}`)
+  if (appearance.corners) classes.push(`yw-rounded-${appearance.corners}`)
 
   return classes
 }

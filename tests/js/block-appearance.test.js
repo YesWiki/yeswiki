@@ -16,7 +16,20 @@ test('a line is read back into spacing, background, text colour and alignment', 
     amount: '20',
     text: 'light',
     align: 'center',
+    corners: '',
   })
+})
+
+test('corners are read back and written after the alignment', () => {
+  assert.strictEqual(appearanceOfLine('{.yw-rounded-lg}').corners, 'lg')
+  assert.strictEqual(
+    withAppearance('{.yw-col-6}', {
+      ...emptyAppearance(),
+      align: 'center',
+      corners: 'none',
+    }),
+    '{.yw-col-6 .yw-text-center .yw-rounded-none}',
+  )
 })
 
 test('writing an appearance keeps the width, ids and unknown classes', () => {

@@ -413,6 +413,7 @@ function initVditorWiki(textareaParam) {
   const rows = parseInt(textarea.getAttribute('rows'), 10) || 10
   const lang = textarea.getAttribute('data-vditor-lang') || 'en_US'
   const isTwigTemplate = textarea.hasAttribute('data-yw-twig-template')
+  const hidesCode = !isTwigTemplate && !phone
   const toEditor = (text) =>
     fenceComponents(isTwigTemplate ? maskTwig(text) : text)
   const fromEditor = () => {
@@ -541,6 +542,7 @@ function initVditorWiki(textareaParam) {
       teachUnderline(editor.vditor.lute)
       componentEditor = new ComponentEditor(editor)
       container.classList.add('yw-vditor-wiki')
+      container.classList.toggle('yw-vditor-code-hidden', hidesCode)
       componentEditor.onChange = sync
       componentEditor.openSettings = toggleSettings
       componentEditor.openAppearance = toggleAppearance
@@ -590,11 +592,16 @@ function initVditorWiki(textareaParam) {
           : null
         const content = componentEditor.content
         if (!node || node === content || !content.contains(node)) return
+        if (hidesCode && leaveComponentCode(selection)) return
         keepSelectionInItsColumn(selection)
         if (componentEditor.caretMoved(selection)) {
           componentEditor.setActive({ block: node })
         }
       })
+      if (hidesCode) {
+        container.addEventListener('keydown', onDeleteBeside, true)
+        container.addEventListener('mousedown', keepCaretOffWidget, true)
+      }
       componentEditor.content.addEventListener('keydown', onGridArrow, true)
       componentEditor.content.addEventListener(
         'keydown',
@@ -864,8 +871,13 @@ function initVditorWiki(textareaParam) {
     componentEditor.paintActive()
   }
 
-  /** Show the wiki code behind a widget, and hide it again. */
+  /** Show the wiki code behind a widget: in the source editor, on its tag, or in place where there is no source editor. */
   function toggleSource(block) {
+    if (hidesCode) {
+      openCodeAt(block)
+
+      return
+    }
     const source = block.querySelector('.vditor-wysiwyg__pre')
     if (source.style.display !== 'none') {
       source.style.display = 'none'
@@ -874,6 +886,137 @@ function initVditorWiki(textareaParam) {
     }
 
     showSource(block)
+  }
+
+  /** Leave for the source editor with this block's tag selected. */
+  function openCodeAt(block) {
+    flush()
+    const text = textarea.value
+    const tag = tagOfBlock(block)
+    const blocks = [...componentEditor.content.children]
+    const twins = blocks
+      .slice(0, blocks.indexOf(block))
+      .filter((other) => tagOfBlock(other) === tag).length
+    let from = -1
+    for (let seen = 0; tag && seen <= twins; seen += 1) {
+      from = text.indexOf(tag, from + 1)
+      if (from === -1) break
+    }
+    const focus = from === -1 ? null : { from, to: from + tag.length }
+    switchEditorTo('aceditor', textarea, focus)
+  }
+
+  let lastCaretBlock = null
+
+  /** A caret that lands in a widget's hidden code is moved on to the text beside it, the way it was travelling. */
+  function leaveComponentCode(selection) {
+    const block = componentEditor.topBlockOf(selection.focusNode)
+    if (!isComponentBlock(block)) {
+      lastCaretBlock = block
+      return false
+    }
+    if (!selection.isCollapsed) return false
+    const blocks = [...componentEditor.content.children]
+    const index = blocks.indexOf(block)
+    const cameFrom = blocks.indexOf(lastCaretBlock)
+    const down = cameFrom === -1 || cameFrom < index
+    const target =
+      editableNear(blocks, index, down) ??
+      editableNear(blocks, index, !down) ??
+      paragraphAfter(block)
+    placeCaret(target, !down)
+
+    return true
+  }
+
+  /** The nearest block a caret can sit in, going down or up from this index. */
+  function editableNear(blocks, index, down) {
+    const step = down ? 1 : -1
+    for (let i = index + step; i >= 0 && i < blocks.length; i += step) {
+      if (!isComponentBlock(blocks[i])) return blocks[i]
+    }
+
+    return null
+  }
+
+  function paragraphAfter(block) {
+    const paragraph = document.createElement('p')
+    paragraph.setAttribute('data-block', '0')
+    paragraph.appendChild(document.createElement('br'))
+    block.after(paragraph)
+
+    return paragraph
+  }
+
+  /** Put the caret at the start or the end of a block's text. */
+  function placeCaret(block, atEnd) {
+    const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT)
+    let text = walker.nextNode()
+    while (atEnd && text) {
+      const next = walker.nextNode()
+      if (!next) break
+      text = next
+    }
+    const range = document.createRange()
+    if (text) {
+      range.setStart(text, atEnd ? text.length : 0)
+    } else {
+      range.selectNodeContents(block)
+      range.collapse(!atEnd)
+    }
+    range.collapse(true)
+    const selection = getSelection()
+    selection.removeAllRanges()
+    selection.addRange(range)
+    lastCaretBlock = block
+  }
+
+  /** Pressing on a widget picks it on click; it must not drop the caret into its hidden code first. */
+  function keepCaretOffWidget(event) {
+    const preview = event.target.closest?.('.vditor-wysiwyg__preview')
+    if (preview && isComponentBlock(componentEditor.topBlockOf(preview))) {
+      event.preventDefault()
+    }
+  }
+
+  /** Backspace or Delete against a widget never reaches into its hidden code: an empty line beside it goes, otherwise the widget is picked, its bar offering the trash. */
+  function onDeleteBeside(event) {
+    if (event.key !== 'Backspace' && event.key !== 'Delete') return
+    const selection = getSelection()
+    if (!selection.rangeCount || !selection.isCollapsed) return
+    const block = componentEditor.topBlockOf(selection.focusNode)
+    if (!block || isComponentBlock(block)) return
+    const back = event.key === 'Backspace'
+    const neighbour = back
+      ? block.previousElementSibling
+      : block.nextElementSibling
+    if (!isComponentBlock(neighbour)) return
+    if (!atEdgeOf(block, selection.getRangeAt(0), back)) return
+
+    event.preventDefault()
+    event.stopPropagation()
+    if (block.textContent.replace(/\u200b/g, '').trim() === '') {
+      const blocks = [...componentEditor.content.children]
+      const target =
+        editableNear(blocks, blocks.indexOf(block), !back) ??
+        editableNear(blocks, blocks.indexOf(block), back)
+      block.remove()
+      if (target) placeCaret(target, back)
+      sync()
+
+      return
+    }
+    componentEditor.setActive({ block: neighbour })
+  }
+
+  /** Whether nothing but the caret stands between it and the start (or end) of its block. */
+  function atEdgeOf(block, range, start) {
+    const before = document.createRange()
+    before.selectNodeContents(block)
+    if (start) before.setEnd(range.startContainer, range.startOffset)
+    else before.setStart(range.endContainer, range.endOffset)
+
+    return before.toString().replace(/\u200b/g, '') === ''
   }
 
   /** Put the caret in a widget's wiki code, which is the only text its block holds. */
@@ -915,7 +1058,7 @@ function initVditorWiki(textareaParam) {
     if (!target) return
     event.preventDefault()
     arrowFrom = null
-    if (isComponentBlock(target.element)) {
+    if (!hidesCode && isComponentBlock(target.element)) {
       showSource(target.element, !up)
 
       return
@@ -936,6 +1079,7 @@ function initVditorWiki(textareaParam) {
     const structural = structuralIndexes(blocks.map(describeBlock))
     const candidates = blocks
       .filter((element, index) => !structural.has(index))
+      .filter((element) => !hidesCode || !isComponentBlock(element))
       .filter((element) => element !== from && element.offsetParent)
       .map((element) => ({ element, box: element.getBoundingClientRect() }))
       .filter((candidate) =>
@@ -1020,7 +1164,7 @@ function initVditorWiki(textareaParam) {
     const down = event.key === 'ArrowDown'
     const skipped = down ? from.nextElementSibling : from.previousElementSibling
     const landed = componentEditor.blockAtCursor()
-    if (!isComponentBlock(skipped) || !landed) return
+    if (hidesCode || !isComponentBlock(skipped) || !landed) return
     if (landed === from || landed === skipped) return
 
     showSource(skipped, !down)

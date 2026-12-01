@@ -29,6 +29,8 @@ import { hasAppearance, withAppearance } from './block-appearance.js'
 import { legacyIconToSprite } from './yw-icon-map.js'
 
 const NEW_COLUMN_SIZE = 3
+const MAX_COLUMNS = 4
+const SIDE_NUDGE = 30
 
 /** The bar for the active block or wrapper, whose opening block is `block`; `region` is set when a wrapper is active. */
 export function layoutBar(editor, block, region) {
@@ -55,7 +57,7 @@ export function layoutBar(editor, block, region) {
   } else if (label) {
     bar.appendChild(element('span', 'yw-layout-bar__label', label))
   }
-  if (tag.startsWith('{{')) {
+  if (tag.startsWith('{{') || tag.startsWith(':::')) {
     bar.appendChild(
       button(_t('COMPONENT_SOURCE'), legacyIconToSprite('code'), () =>
         editor.toggleSource(block),
@@ -65,11 +67,13 @@ export function layoutBar(editor, block, region) {
 
   if (name === 'grid' && region) {
     bar.appendChild(layoutButtons(editor, block))
-    bar.appendChild(
-      button(_t('EDITOR_LAYOUT_ADD_COLUMN'), legacyIconToSprite('plus'), () =>
-        change(editor, () => addColumn(editor, block)),
-      ),
-    )
+    if (columnsOf(editor, block).length < MAX_COLUMNS) {
+      bar.appendChild(
+        button(_t('EDITOR_LAYOUT_ADD_COLUMN'), legacyIconToSprite('plus'), () =>
+          change(editor, () => addColumn(editor, block)),
+        ),
+      )
+    }
   } else {
     bar.appendChild(widthButtons(editor, block, region))
   }
@@ -464,6 +468,7 @@ function startDrag(editor, block, event) {
   if (!unit) return
 
   const moving = blocks.slice(unit.start, (unit.close ?? unit.index) + 1)
+  const source = columnAround(editor, unit.start)
   const host = editor.content.parentElement
   const line = element('div', 'yw-drop-line')
   host.appendChild(line)
@@ -472,13 +477,27 @@ function startDrag(editor, block, event) {
   })
   document.body.classList.add('yw-dragging')
   let drop = null
+  let side = null
 
   const onMove = (move) => {
+    const hostBox = host.getBoundingClientRect()
+    side = sideDrop(editor, blocks, described, moving, move, event.clientX)
+    line.classList.toggle('yw-drop-line--side', Boolean(side))
+    if (side) {
+      drop = null
+      line.hidden = false
+      const x = side.after ? side.box.right : side.box.left
+      line.style.top = `${side.box.top - hostBox.top}px`
+      line.style.height = `${side.box.height}px`
+      line.style.left = `${x - hostBox.left}px`
+      line.style.width = ''
+      return
+    }
     const target = dropAt(blocks, described, moving, move.clientX, move.clientY)
     drop = target && dropDestination(described, index, target.to)
     line.hidden = !drop
     if (!drop) return
-    const hostBox = host.getBoundingClientRect()
+    line.style.height = ''
     line.style.top = `${target.y - hostBox.top}px`
     line.style.left = `${target.box.left - hostBox.left}px`
     line.style.width = `${target.box.width}px`
@@ -492,11 +511,16 @@ function startDrag(editor, block, event) {
       part.style.opacity = ''
     })
     document.body.classList.remove('yw-dragging')
-    if (!commit || !drop) return
+    if (!commit || (!drop && !side)) return
     change(editor, () => {
-      const before = blocks[drop.to]
-      if (before) before.before(...moving)
-      else editor.content.append(...moving)
+      const gridBlock = side ? dropBeside(moving, side) : null
+      if (!side) {
+        const before = blocks[drop.to]
+        if (before) before.before(...moving)
+        else editor.content.append(...moving)
+      }
+      dropEmptiedColumn(editor, source)
+      if (gridBlock?.isConnected) shareWidth(editor, gridBlock)
     })
     editor.setActive({ block })
   }
@@ -510,6 +534,231 @@ function startDrag(editor, block, event) {
   document.addEventListener('pointermove', onMove)
   document.addEventListener('pointerup', onUp)
   document.addEventListener('keydown', onKey, true)
+}
+
+/** The column, or the block outside any column, whose left or right edge the pointer has been carried to: dropping there puts the dragged block in a column beside it. */
+function sideDrop(
+  editor,
+  blocks,
+  described,
+  moving,
+  { clientX: x, clientY: y },
+  startX,
+) {
+  if (Math.abs(x - startX) < SIDE_NUDGE) return null
+  const holdsColumns = moving.some((part) => {
+    const { role, name } = describeBlock(part)
+    return role === 'open' && (name === 'grid' || name === 'col')
+  })
+  if (holdsColumns) return null
+
+  const under = blockUnder(blocks, described, moving, x, y)
+  if (under === -1) return null
+  const regions = wrapperRegions(editor.content)
+  const around = enclosingRegions(regions, under)
+  const column = around.filter((region) => region.name === 'col').at(-1)
+
+  if (column) {
+    const grid = enclosingRegions(regions, column.from)
+      .filter((region) => region.name === 'grid')
+      .at(-1)
+    if (!grid) return null
+    const columns = regions.filter(
+      (region) =>
+        region.name === 'col' &&
+        enclosingRegions(regions, region.from).at(-1) === grid,
+    )
+    const own = enclosingRegions(regions, blocks.indexOf(moving[0]))
+      .filter((region) => region.name === 'col')
+      .at(-1)
+    const leaves =
+      columns.includes(own) &&
+      blocks
+        .slice(own.from + 1, own.to)
+        .every((block) => moving.includes(block))
+    if (columns.length - (leaves ? 1 : 0) >= MAX_COLUMNS) return null
+    const inside = blocks.slice(column.from + 1, column.to)
+    if (inside.every((block) => moving.includes(block))) return null
+    const box = spanBox(inside.filter((block) => !moving.includes(block)))
+    const after = sideOf(box, x)
+
+    return after === null ? null : { column, grid, after, box }
+  }
+
+  if (around.some((region) => region.name === 'grid')) return null
+  const unit = nodeAt(described, under)?.node
+  if (!unit) return null
+  const target = blocks.slice(unit.start, (unit.close ?? unit.index) + 1)
+  if (target.some((block) => moving.includes(block))) return null
+  const box = spanBox(target)
+  const after = sideOf(box, x)
+
+  return after === null ? null : { target, after, box }
+}
+
+/** The text block the pointer is level with, reaching a little past its sides; -1 when there is none. */
+function blockUnder(blocks, described, moving, x, y) {
+  let best = -1
+  let bestDistance = Infinity
+  blocks.forEach((block, index) => {
+    if (moving.includes(block) || described[index].role !== 'leaf') return
+    if (!block.offsetParent) return
+    const box = block.getBoundingClientRect()
+    if (y < box.top || y > box.bottom) return
+    const reach = sideReach(box)
+    if (x < box.left - reach || x > box.right + reach) return
+    const distance =
+      x < box.left ? box.left - x : x > box.right ? x - box.right : 0
+    if (distance < bestDistance) {
+      best = index
+      bestDistance = distance
+    }
+  })
+
+  return best
+}
+
+const sideReach = (box) => Math.min(Math.max(box.width * 0.2, 32), 120)
+
+/** True for the right edge, false for the left one, null for the middle. */
+function sideOf(box, x) {
+  if (!box) return null
+  const reach = sideReach(box)
+  if (x < box.left + reach) return false
+  if (x > box.right - reach) return true
+
+  return null
+}
+
+function spanBox(elements) {
+  const boxes = elements
+    .filter((element) => element.offsetParent)
+    .map((element) => element.getBoundingClientRect())
+    .filter((box) => box.height > 0)
+  if (!boxes.length) return null
+  const left = Math.min(...boxes.map((box) => box.left))
+  const right = Math.max(...boxes.map((box) => box.right))
+  const top = Math.min(...boxes.map((box) => box.top))
+  const bottom = Math.max(...boxes.map((box) => box.bottom))
+
+  return { left, right, top, bottom, width: right - left, height: bottom - top }
+}
+
+/** Put the dragged blocks in a new column on the chosen side; returns the opening block of the group they are now in. */
+function dropBeside(moving, side) {
+  dropWidth(moving)
+
+  const holder = [
+    componentBlockElement('{{col size="6"}}'),
+    ...moving,
+    componentBlockElement('{{end elem="col"}}'),
+  ]
+  let gridBlock
+  if (side.column) {
+    gridBlock = side.grid.block
+    if (side.after) side.column.closeBlock.after(...holder)
+    else startOf(side.column.block).before(...holder)
+  } else {
+    dropWidth(side.target)
+    gridBlock = componentBlockElement('{{grid}}')
+    const first = side.target[0]
+    const last = side.target.at(-1)
+    const column = componentBlockElement('{{col size="6"}}')
+    const end = componentBlockElement('{{end elem="col"}}')
+    const closing = componentBlockElement('{{end elem="grid"}}')
+    if (side.after) {
+      first.before(gridBlock, column)
+      last.after(end, ...holder, closing)
+    } else {
+      first.before(gridBlock, ...holder, column)
+      last.after(end, closing)
+    }
+  }
+
+  return gridBlock
+}
+
+/** The innermost column holding the block at this index, if any. */
+function columnAround(editor, index) {
+  return (
+    enclosingRegions(wrapperRegions(editor.content), index)
+      .filter((region) => region.name === 'col')
+      .at(-1) ?? null
+  )
+}
+
+/** Give every column of the group the same width. */
+function shareWidth(editor, gridBlock) {
+  const columns = columnsOf(editor, gridBlock)
+  if (!columns.length) return
+  const size = Math.floor(12 / columns.length)
+  const blocks = [...editor.content.children]
+  columns.forEach((column) => {
+    const opening = blocks[column.index]
+    rewriteBlock(opening, withColumnSize(tagOfBlock(opening), size))
+  })
+}
+
+/** A column a drag left empty goes; the others share its width, and a group left with one plain column is undone. */
+function dropEmptiedColumn(editor, column) {
+  if (!column?.block.isConnected) return
+  if (column.block.nextElementSibling !== column.closeBlock) return
+  const { blocks, described } = describe(editor)
+  const grid = nodeAt(described, blocks.indexOf(column.block))?.parent
+  const gridBlock = grid ? blocks[grid.index] : null
+  const line = startOf(column.block)
+  if (line !== column.block) line.remove()
+  column.block.remove()
+  column.closeBlock.remove()
+  if (!gridBlock) return
+
+  const left = columnsOf(editor, gridBlock)
+  if (left.length > 1) {
+    shareWidth(editor, gridBlock)
+    return
+  }
+  const now = describe(editor)
+  const group = nodeAt(now.described, now.blocks.indexOf(gridBlock))?.node
+  if (!group?.close) return
+  if (!left.length) {
+    now.blocks
+      .slice(group.start, group.close + 1)
+      .forEach((part) => part.remove())
+    return
+  }
+  const last = left[0]
+  const lines = [now.blocks[group.start], now.blocks[last.start]].filter(
+    (part) => describeBlock(part).role === 'attr',
+  )
+  if (lines.some((part) => hasAppearance(tagOfBlock(part)))) {
+    shareWidth(editor, gridBlock)
+    return
+  }
+  ;[
+    ...lines,
+    gridBlock,
+    now.blocks[last.index],
+    now.blocks[last.close],
+    now.blocks[group.close],
+  ].forEach((part) => part.remove())
+}
+
+/** A block's `{...}` line, if it has one, is where it starts. */
+function startOf(block) {
+  const previous = block.previousElementSibling
+  return previous && describeBlock(previous).role === 'attr' ? previous : block
+}
+
+/** A width line counts in its old place only: in a column of its own the block is as wide as the column. */
+function dropWidth(blocks) {
+  const first = blocks[0]
+  if (!first || describeBlock(first).role !== 'attr') return
+  const kept = withWidth(tagOfBlock(first), 12)
+  if (kept) rewriteBlock(first, kept)
+  else {
+    first.remove()
+    blocks.shift()
+  }
 }
 
 /** The gap under the pointer: before which block the dragged one would go, and where to draw the line. */
