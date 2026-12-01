@@ -84,20 +84,31 @@ class AclService
         return null;
     }
 
-    /**
-     * @param string $tag       the page's tag
-     * @param string $privilege the privilege
-     * @param string $list      the multiline string describing the acl
-     */
+    /** Puts one entry per line in an acl list, splitting entries joined by commas; comment lines stay whole. */
+    public static function normalizeList(string $list): string
+    {
+        $entries = [];
+        foreach (explode("\n", str_replace(["\r\n", "\r"], "\n", $list)) as $line) {
+            $line = trim($line);
+            foreach (str_starts_with($line, '#') ? [$line] : explode(',', $line) as $entry) {
+                $entry = trim($entry);
+                if ($entry !== '') {
+                    $entries[] = $entry;
+                }
+            }
+        }
+
+        return implode("\n", $entries);
+    }
+
+    /** Stores the acl list of a page for one privilege, appended to the current one when $appendAcl is set. */
     public function save($tag, $privilege, $list, $appendAcl = false)
     {
         if ($this->securityController->isWikiHibernated()) {
             throw new \Exception(_t('WIKI_IN_HIBERNATION'));
         }
 
-        if (strpos($list, ',') !== false) {
-            $list = preg_replace('/\s*,\s*/', "\n", $list);
-        }
+        $list = self::normalizeList((string)$list);
 
         $acl = $this->load($tag, $privilege, false);
 
@@ -188,29 +199,7 @@ class AclService
         return $access;
     }
 
-    /**
-     * Checks if some $user satisfies the given $acl.
-     *
-     * @param string $acl
-     *                             The acl to check, in the same format than for pages ACL's
-     * @param string $user
-     *                             The name of the user that must satisfy the ACL. By default
-     *                             the current remote user.
-     * @param bool   $adminCheck
-     *                             Check if user is in admins groups
-     *                             Default true
-     * @param string $tag
-     *                             The name of the page or form to be tested when $acl contains '%'.
-     *                             By Default ''
-     * @param string $mode
-     *                             Mode for cases when $acl contains '%'
-     *                             Default '', standard case. $mode = 'creation', the test returns true
-     *                             even if the user is connected
-     * @param array  $formerGroups
-     *                             to avoid loops we keep track of former calls
-     *
-     * @return bool True if the $user satisfies the $acl, false otherwise
-     */
+    /** Tells whether $user (the logged one by default) satisfies $acl; % checks ownership of $tag, $mode 'creation' grants it. */
     public function check($acl, $user = null, $adminCheck = true, $tag = '', $mode = '', $formerGroups = [])
     {
         if (!$user) {
@@ -224,10 +213,9 @@ class AclService
             return true;
         }
 
-        $acl = is_string($acl) ? trim($acl) : '';
-        $result = false; 
+        $acl = is_string($acl) ? self::normalizeList($acl) : '';
+        $result = false;
 
-        $acl = str_replace(["\r\n", "\r"], "\n", $acl);
         foreach (explode("\n", $acl) as $line) {
             $line = trim($line);
 

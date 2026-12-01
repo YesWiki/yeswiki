@@ -30,11 +30,49 @@ class AclServiceTest extends YesWikiTestCase
 
     public static function checkAclProvider()
     {
-        // acl , expected
         return [
             'public' => ['*', true],
             'connected' => ['+', false],
             'admin' => ['@admins', false],
+            'public after a comma' => ['@admins, *', true],
+        ];
+    }
+
+    #[Depends('testACLServiceExisting')]
+    #[DataProvider('checkNamedUserProvider')]
+    public function testCheckNamedUser(string $acl, bool $expected, AclService $aclService)
+    {
+        $this->assertSame($expected, $aclService->check($acl, 'UtilisateurDeTestAcl'));
+    }
+
+    public static function checkNamedUserProvider()
+    {
+        return [
+            'one per line' => ["Autre\nUtilisateurDeTestAcl", true],
+            'joined by commas' => ['Autre,UtilisateurDeTestAcl', true],
+            'commas and spaces' => ['Autre , UtilisateurDeTestAcl ', true],
+            'denied after a comma' => ['*,!UtilisateurDeTestAcl', true],
+            'absent' => ['Autre,Encore', false],
+            'inside a comment' => ['# Autre,UtilisateurDeTestAcl', false],
+        ];
+    }
+
+    #[DataProvider('normalizeListProvider')]
+    public function testNormalizeList(string $list, string $expected)
+    {
+        $this->assertSame($expected, AclService::normalizeList($list));
+    }
+
+    public static function normalizeListProvider()
+    {
+        return [
+            'already clean' => ["@admins\n@Etudiants", "@admins\n@Etudiants"],
+            'commas' => ['@admins,@Etudiants,@Invite', "@admins\n@Etudiants\n@Invite"],
+            'commas and spaces' => ['@admins, %', "@admins\n%"],
+            'mixed with lines' => ["@admins, @redac\r\n+", "@admins\n@redac\n+"],
+            'empty entries' => [" , @admins,,\n\n", '@admins'],
+            'comment kept whole' => ["# lecture, ecriture\n@a,@b", "# lecture, ecriture\n@a\n@b"],
+            'negation' => ['!@a, @b', "!@a\n@b"],
         ];
     }
 }

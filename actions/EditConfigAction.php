@@ -1,5 +1,6 @@
 <?php
 
+use YesWiki\Core\Service\AclService;
 use YesWiki\Core\Service\BotGuard;
 use YesWiki\Core\Service\ConfigurationFileProvider;
 use YesWiki\Core\Service\ConfigurationService;
@@ -10,6 +11,7 @@ class EditConfigAction extends YesWikiAction
     private const SAVE_NAME = 'save_config';
     private const SAVED_NAME = 'saved_config';
     private const CONFIG_POSTFIX = '_editable_config_params';
+    private const ACL_KEYS = ['default_read_acl', 'default_write_acl', 'default_comment_acl'];
     private const AUTHORIZED_KEYS = [
         'wakka_name' => 'core',
         'root_page' => 'core',
@@ -201,6 +203,9 @@ class EditConfigAction extends YesWikiAction
                 switch ($length) {
                     case 1:
                         $new_value = $this->arguments['post'][$firstLevelKey] ?? null;
+                        if (is_string($new_value) && in_array($firstLevelKey, self::ACL_KEYS)) {
+                            $new_value = AclService::normalizeList($new_value);
+                        }
                         if (is_null($new_value) || $new_value === '') {
                             unset($config->$firstLevelKey);
                         } else {
