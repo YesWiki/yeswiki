@@ -470,15 +470,57 @@ form:not(#ACEditor) .ace-container .ace_scroller {
 .vditor-wysiwyg__block:has(
     > .vditor-wysiwyg__preview > .yw-component--open[data-yw-component=':::']
   )
-  + :not(.vditor-wysiwyg__block:has(> .vditor-wysiwyg__preview > .yw-component--close)) {
+  + :not(
+    .vditor-wysiwyg__block:has(
+      > .vditor-wysiwyg__preview > .yw-component--close
+    )
+  ),
+.vditor-wysiwyg__block:has(
+    > .vditor-wysiwyg__preview > .yw-component--open[data-yw-component=':::']
+  )
+  + :not(
+    .vditor-wysiwyg__block:has(
+      > .vditor-wysiwyg__preview > .yw-component--close
+    )
+  )
+  > .vditor-wysiwyg__preview,
+.vditor-wysiwyg__block:has(
+    > .vditor-wysiwyg__preview > .yw-component--open[data-yw-component=':::']
+  )
+  + :not(
+    .vditor-wysiwyg__block:has(
+      > .vditor-wysiwyg__preview > .yw-component--close
+    )
+  )
+  > .vditor-wysiwyg__preview
+  > .yw-component {
   margin-top: 0;
 }
 
-:not(.vditor-wysiwyg__block:has(> .vditor-wysiwyg__preview > .yw-component--open)):has(
+:not(
+  .vditor-wysiwyg__block:has(> .vditor-wysiwyg__preview > .yw-component--open)
+):has(
+  + .vditor-wysiwyg__block
+    > .vditor-wysiwyg__preview
+    > .yw-component--close[data-yw-component=':::']
+),
+:not(
+    .vditor-wysiwyg__block:has(> .vditor-wysiwyg__preview > .yw-component--open)
+  ):has(
     + .vditor-wysiwyg__block
       > .vditor-wysiwyg__preview
       > .yw-component--close[data-yw-component=':::']
-  ) {
+  )
+  > .vditor-wysiwyg__preview,
+:not(
+    .vditor-wysiwyg__block:has(> .vditor-wysiwyg__preview > .yw-component--open)
+  ):has(
+    + .vditor-wysiwyg__block
+      > .vditor-wysiwyg__preview
+      > .yw-component--close[data-yw-component=':::']
+  )
+  > .vditor-wysiwyg__preview
+  > .yw-component {
   margin-bottom: 0;
 }
 
@@ -486,10 +528,10 @@ form:not(#ACEditor) .ace-container .ace_scroller {
   position: relative;
 }
 
-.yw-component__frame {
+.vditor-reset .yw-component__frame {
   display: block;
   width: 100%;
-  min-height: 60px;
+  min-height: 1.5em;
   border: 0;
 }
 
@@ -513,8 +555,14 @@ form:not(#ACEditor) .ace-container .ace_scroller {
 
 .yw-wrapper-layer > * {
   position: absolute;
-  left: calc(var(--yw-editor-gutter, 0px) - var(--yw-paint-inset, 0px));
-  right: calc(var(--yw-editor-gutter, 0px) - var(--yw-paint-inset, 0px));
+  left: calc(
+    var(--yw-editor-gutter, 0px) - var(--yw-paint-inset, 0px) +
+      var(--yw-paint-ml, 0px)
+  );
+  right: calc(
+    var(--yw-editor-gutter, 0px) - var(--yw-paint-inset, 0px) +
+      var(--yw-paint-mr, 0px)
+  );
   margin: 0;
 }
 

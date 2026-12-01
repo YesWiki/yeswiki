@@ -365,11 +365,12 @@ export function renderComponent(previewElement, pendingTag = null) {
 /** What a wrapper looks like, painted behind what it wraps. */
 const wrapperPaints = new Map()
 
-function wrapperPaint(openTag) {
-  if (!wrapperPaints.has(openTag)) {
-    const content = `${openTag}\n${closingFor(openTag)}`
+function wrapperPaint(openTag, attributeLine = '') {
+  const key = `${attributeLine}\n${openTag}`
+  if (!wrapperPaints.has(key)) {
+    const content = `${key}\n${closingFor(openTag)}`
     wrapperPaints.set(
-      openTag,
+      key,
       fetch(wiki.url('wiki/render', { content }))
         .then((response) => (response.ok ? response.text() : ''))
         .then((html) => {
@@ -385,7 +386,7 @@ function wrapperPaint(openTag) {
     )
   }
 
-  return wrapperPaints.get(openTag)
+  return wrapperPaints.get(key)
 }
 
 /** A wrapper the settings rail is being filled in for, shown as it is being described rather than as the document still has it -- the same "a preview is not a change" the leaf widgets get, for the one thing you cannot see by looking at a chip. */
@@ -424,6 +425,9 @@ export function wrapperRegions(content) {
   regions.forEach((region) => {
     region.block = blocks[region.from]
     region.closeBlock = blocks[region.to]
+    const before = blocks[region.from - 1]
+    const line = before ? (pendingTag(before) ?? blockTag(before)) : null
+    region.attributeLine = line && tagRole(line).role === 'attr' ? line : ''
   })
 
   return regions
@@ -619,6 +623,10 @@ const CONTENT_CLASSES = [
   'text-justify',
   'white',
   'black',
+  'yw-text-left',
+  'yw-text-center',
+  'yw-text-right',
+  'yw-text-justify',
 ]
 
 function styleRegionContent(content, regions) {
@@ -634,7 +642,14 @@ function styleRegionContent(content, regions) {
     const classes = written
       .split(/\s+/)
       .filter((token) => CONTENT_CLASSES.includes(token))
-    const ink = region.slot?.firstElementChild?.style.color ?? ''
+    const paint = region.slot?.firstElementChild
+    const look = appearanceClasses(appearanceOfLine(region.attributeLine))
+    classes.push(...look.filter((name) => CONTENT_CLASSES.includes(name)))
+    const painted =
+      paint && look.length && getComputedStyle(paint).color !== inherited
+        ? getComputedStyle(paint).color
+        : ''
+    const ink = paint?.style.color || painted
     if (!classes.length && !ink) return
 
     for (let i = region.from + 1; i < region.to; i += 1) {
@@ -667,7 +682,9 @@ export function calloutRegionAt(content, block) {
 export function paintWrappers(content) {
   const layer = wrapperLayer(content)
   const regions = wrapperRegions(content)
-  const signature = regions.map((region) => region.tag).join(' ')
+  const signature = regions
+    .map((region) => `${region.attributeLine}${region.tag}`)
+    .join(' ')
 
   if (layer.dataset.signature !== signature) {
     layer.dataset.signature = signature
@@ -678,10 +695,13 @@ export function paintWrappers(content) {
   regions.forEach((region, index) => {
     region.slot = layer.children[index] || null
     clearReservation(region)
-    if (region.slot) paintInto(region.slot, region.tag, region.nested, content)
+    if (region.slot) {
+      paintInto(region.slot, region, content)
+    }
   })
 
   styleRegionContent(content, regions)
+  spaceRegions(content, regions)
 
   ;[...regions].reverse().forEach(reserveDeclaredHeight)
 
@@ -694,9 +714,14 @@ export function paintWrappers(content) {
     const placed =
       content.classList.contains('yw-editor-grid') &&
       !region.slot.querySelector('.full-width')
-    region.slot.style.left = placed ? `${box.left - layerBox.left}px` : ''
-    region.slot.style.width = placed ? `${box.width}px` : ''
+    const { left, right } = region.margins
+    region.slot.style.left = placed
+      ? `${box.left - layerBox.left + left}px`
+      : ''
+    region.slot.style.width = placed ? `${box.width - left - right}px` : ''
     region.slot.style.right = placed ? 'auto' : ''
+    region.slot.style.setProperty('--yw-paint-ml', `${left}px`)
+    region.slot.style.setProperty('--yw-paint-mr', `${right}px`)
   })
 }
 
@@ -765,12 +790,79 @@ function reserve(region, paint, missing) {
     `${padUnder + missing - above}px`
 }
 
-/** Put a wrapper's paint in its slot, unless it is already there or already on its way. */
-function paintInto(slot, tag, nested = false, content = null) {
-  if (slot.firstElementChild || slot.dataset.painting === tag) return
-  slot.dataset.painting = tag
+/** Whether a wrapper's `{...}` line gives it a look of its own, which then pads its blocks in from its paint as the page does. */
+const hasAppearance = (region) =>
+  appearanceClasses(appearanceOfLine(region.attributeLine)).length > 0
 
-  wrapperPaint(tag).then((paint) => {
+/** The margins a `{...}` line gives its wrapper, read off a throwaway element wearing its classes. */
+function marginsOf(attributeLine, host) {
+  const classes = appearanceClasses(appearanceOfLine(attributeLine))
+  if (!classes.length) return { top: 0, right: 0, bottom: 0, left: 0 }
+  const probe = document.createElement('div')
+  probe.className = classes.join(' ')
+  probe.style.position = 'absolute'
+  host.appendChild(probe)
+  const style = getComputedStyle(probe)
+  const margins = {
+    top: parseFloat(style.marginTop) || 0,
+    right: parseFloat(style.marginRight) || 0,
+    bottom: parseFloat(style.marginBottom) || 0,
+    left: parseFloat(style.marginLeft) || 0,
+  }
+  probe.remove()
+
+  return margins
+}
+
+/** Hold each wrapper's margins outside its paint: above and under its chips, and in from the sides for every block it wraps. */
+function spaceRegions(content, regions) {
+  const blocks = [...content.children]
+  const inset = blocks.map(() => ({ left: 0, right: 0 }))
+  blocks.forEach((block) => {
+    if (block.dataset.ywWrapperMargin === undefined) return
+    block.style.marginLeft = ''
+    block.style.marginRight = ''
+    block.style.marginTop = ''
+    block.style.marginBottom = ''
+    delete block.dataset.ywWrapperMargin
+  })
+
+  regions.forEach((region) => {
+    region.margins = marginsOf(region.attributeLine, content.parentElement)
+    const { top, right, bottom, left } = region.margins
+    const paint = hasAppearance(region) ? region.slot?.firstElementChild : null
+    const padding = paint ? getComputedStyle(paint) : null
+    const innerLeft = left + (parseFloat(padding?.paddingLeft) || 0)
+    const innerRight = right + (parseFloat(padding?.paddingRight) || 0)
+    if (!top && !bottom && !innerLeft && !innerRight) return
+    region.block.dataset.ywWrapperMargin = ''
+    region.block.style.marginTop = `${top}px`
+    region.closeBlock.dataset.ywWrapperMargin = ''
+    region.closeBlock.style.marginBottom = `${bottom}px`
+    for (let i = region.from + 1; i < region.to; i += 1) {
+      inset[i].left += innerLeft
+      inset[i].right += innerRight
+    }
+  })
+
+  blocks.forEach((block, index) => {
+    const { left, right } = inset[index]
+    if (!left && !right) return
+    block.dataset.ywWrapperMargin = ''
+    const style = getComputedStyle(block)
+    block.style.marginLeft = `${parseFloat(style.marginLeft) + left}px`
+    block.style.marginRight = `${parseFloat(style.marginRight) + right}px`
+  })
+}
+
+/** Put a wrapper's paint in its slot, unless it is already there or already on its way. */
+function paintInto(slot, region, content = null) {
+  const { tag, nested = false, attributeLine = '' } = region
+  const key = `${attributeLine}\n${tag}`
+  if (slot.firstElementChild || slot.dataset.painting === key) return
+  slot.dataset.painting = key
+
+  wrapperPaint(tag, attributeLine).then((paint) => {
     if (!paint || !slot.isConnected) return
     const clone = paint.cloneNode(true)
     slot.appendChild(clone)
@@ -779,7 +871,7 @@ function paintInto(slot, tag, nested = false, content = null) {
 
       return
     }
-    if (!nested) {
+    if (!nested && !hasAppearance(region)) {
       slot.style.setProperty(
         '--yw-paint-inset',
         getComputedStyle(clone).paddingLeft,
@@ -830,15 +922,46 @@ function wrapperLayer(content) {
   return layer
 }
 
+const FRAME_SKIN = `
+html, body, .page-widget { background: transparent !important; }
+body > .container { width: auto; max-width: none; margin: 0; padding: 0; }
+body > .container > .page-widget > :first-child { margin-top: 0; }
+body > .container > .page-widget > :last-child { margin-bottom: 0; }
+`
+
+/** Let the frame's page show the editor through it and line up as its block does. */
+function skinFrame(frame) {
+  const document = frame.contentDocument
+  const style = document.createElement('style')
+  style.textContent = FRAME_SKIN
+  document.head.appendChild(style)
+  const block = frame.closest('.vditor-wysiwyg__block')
+  const align = () => {
+    document.body.style.textAlign = getComputedStyle(
+      frame.parentElement,
+    ).textAlign
+  }
+  align()
+  if (block) {
+    new MutationObserver(align).observe(block, {
+      attributes: true,
+      attributeFilter: ['class', 'style'],
+    })
+  }
+}
+
 /** Grow the iframe to whatever it turned out to hold. */
 function fitFrameToItsContent(frame) {
   const fit = () => {
     try {
       const { body } = frame.contentDocument
-      if (body) frame.style.height = `${Math.max(60, body.scrollHeight)}px`
+      if (body) frame.style.height = `${body.scrollHeight}px`
     } catch {}
   }
   frame.addEventListener('load', () => {
+    try {
+      skinFrame(frame)
+    } catch {}
     fit()
     try {
       new ResizeObserver(fit).observe(frame.contentDocument.body)
