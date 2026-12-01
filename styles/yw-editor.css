@@ -955,6 +955,8 @@ form:not(#ACEditor) .ace-container .ace_scroller {
 
 .vditor-wysiwyg > .vditor-reset {
   padding: var(--yw-space-md-y) var(--yw-space-md-x) !important;
+  padding-bottom: 6rem !important;
+  cursor: text;
 }
 
 .vditor .vditor-toolbar--pin {

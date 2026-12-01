@@ -7,24 +7,6 @@
   <form class="yw-appearance-panel__form" data-yw-appearance-form>
     {% set steps = { '': '—', '0': '0', '1': 'XS', '2': 'S', '3': 'M', '4': 'L', '5': 'XL' } %}
     {% set sides = { t: _t('EDITOR_APPEARANCE_TOP'), b: _t('EDITOR_APPEARANCE_BOTTOM'), l: _t('EDITOR_APPEARANCE_LEFT'), r: _t('EDITOR_APPEARANCE_RIGHT') } %}
-    {% for kind, title in { m: _t('EDITOR_APPEARANCE_MARGIN'), p: _t('EDITOR_APPEARANCE_PADDING') } %}
-      <fieldset class="yw-appearance-panel__group">
-        <legend>{{ title }}</legend>
-        <div class="yw-appearance-panel__sides">
-          {% for side, label in sides %}
-            <label>
-              <span>{{ label }}</span>
-              <select class="yw-input" name="{{ kind ~ side }}">
-                {% for value, step in steps %}
-                  <option value="{{ value }}">{{ step }}</option>
-                {% endfor %}
-              </select>
-            </label>
-          {% endfor %}
-        </div>
-      </fieldset>
-    {% endfor %}
-
     <fieldset class="yw-appearance-panel__group">
       <legend>{{ _t('EDITOR_APPEARANCE_BACKGROUND') }}</legend>
       <div class="yw-appearance-panel__swatches">
@@ -79,6 +61,24 @@
         {% endfor %}
       </div>
     </fieldset>
+
+    {% for kind, title in { m: _t('EDITOR_APPEARANCE_MARGIN'), p: _t('EDITOR_APPEARANCE_PADDING') } %}
+      <fieldset class="yw-appearance-panel__group">
+        <legend>{{ title }}</legend>
+        <div class="yw-appearance-panel__sides">
+          {% for side, label in sides %}
+            <label>
+              <span>{{ label }}</span>
+              <select class="yw-input" name="{{ kind ~ side }}">
+                {% for value, step in steps %}
+                  <option value="{{ value }}">{{ step }}</option>
+                {% endfor %}
+              </select>
+            </label>
+          {% endfor %}
+        </div>
+      </fieldset>
+    {% endfor %}
 
     <div class="yw-appearance-panel__actions">
       <button type="button" class="yw-btn yw-btn--quiet yw-btn--sm" data-yw-appearance-reset>{{ _t('EDITOR_APPEARANCE_RESET') }}</button>

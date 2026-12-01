@@ -150,36 +150,38 @@ class ComponentEditor {
       : { after: blocks[point.after] }
   }
 
-  /** Frame the active element, and draw a dashed frame with a selectable label round each wrapper holding it. */
+  /** Frame the active element, and draw a dashed frame with a selectable label round each wrapper holding it; a drawing that comes out the same is left as it was, so typing does not make it blink. */
   paintActive() {
     const layer = activeLayer(this.content)
-    layer.innerHTML = ''
+    this.followSwappedBlock()
     const blocks = [...this.content.children]
     const regions = wrapperRegions(this.content)
     const target = this.activeTarget(regions, blocks)
-    if (!target) return
+    if (!target) {
+      layer.replaceChildren()
+      this.painted = null
+      return
+    }
 
     const layerBox = layer.getBoundingClientRect()
     const index = target.region ? target.region.from : target.index
     const holders = enclosingRegions(regions, index)
-    holders.forEach((region, depth) =>
-      layer.appendChild(
-        this.frame(region, layerBox, holders.length - depth, false),
-      ),
-    )
     const region = target.region ?? regionBoundedAt(regions, index)
-    if (region?.name === 'grid') {
-      regions
-        .filter(
-          (column) =>
-            column.name === 'col' &&
-            column.from > region.from &&
-            column.to < region.to,
-        )
-        .forEach((column) =>
-          layer.appendChild(this.frame(column, layerBox, 1, false)),
-        )
-    }
+    const columns =
+      region?.name === 'grid'
+        ? regions.filter(
+            (column) =>
+              column.name === 'col' &&
+              column.from > region.from &&
+              column.to < region.to,
+          )
+        : []
+    const drawn = [
+      ...holders.map((holder, depth) =>
+        this.frame(holder, layerBox, holders.length - depth, false),
+      ),
+      ...columns.map((column) => this.frame(column, layerBox, 1, false)),
+    ]
     const frame = region
       ? frameAround(region.block, region.closeBlock, layerBox, 0, true)
       : frameAround(blocks[index], blocks[index], layerBox, 0, true)
@@ -191,11 +193,43 @@ class ComponentEditor {
       bar.classList.add('yw-layout-bar--left')
     }
     frame.appendChild(bar)
-    layer.appendChild(frame)
+    drawn.push(frame)
+    const previous = [...layer.children]
+    layer.append(...drawn)
     const toolbar = this.vditor.vditor.toolbar?.element?.getBoundingClientRect()
     if (toolbar && bar.getBoundingClientRect().top < toolbar.bottom) {
       bar.classList.add('yw-layout-bar--below')
     }
+
+    const spans = [...holders, ...columns, region].map((one) =>
+      one ? [one.block, one.closeBlock, one.from, one.to] : [],
+    )
+    const painted = {
+      html: drawn.map((node) => node.outerHTML).join(''),
+      refs: [blocks[index], index, ...spans.flat()],
+    }
+    if (
+      this.painted?.html === painted.html &&
+      this.painted.refs.length === painted.refs.length &&
+      this.painted.refs.every((ref, at) => ref === painted.refs[at]) &&
+      previous.every((node) => node.isConnected)
+    ) {
+      drawn.forEach((node) => node.remove())
+      return
+    }
+    previous.forEach((node) => node.remove())
+    this.painted = painted
+  }
+
+  /** Vditor rewrites the block being typed in as a new element; the active one becomes the block now holding the caret. */
+  followSwappedBlock() {
+    const block = this.active?.block
+    if (!block || block.isConnected) return
+    const selection = getSelection()
+    const caretBlock = selection.rangeCount
+      ? this.topBlockOf(selection.anchorNode)
+      : null
+    this.active = caretBlock ? { block: caretBlock } : null
   }
 
   /** Draw the widgets of component blocks added straight into the document. */
@@ -599,6 +633,7 @@ function initVditorWiki(textareaParam) {
         }
       })
       if (hidesCode) {
+        container.addEventListener('keydown', onKeyOnPickedWidget, true)
         container.addEventListener('keydown', onDeleteBeside, true)
         container.addEventListener('mousedown', keepCaretOffWidget, true)
       }
@@ -671,6 +706,7 @@ function initVditorWiki(textareaParam) {
     repaintQueued = false
     blocksSwapped?.disconnect()
     const content = componentEditor.content
+    keepALineAtTheEnd(content)
     markComments(content)
     markLinkExtras(content)
     showAppearance(content)
@@ -922,8 +958,9 @@ function initVditorWiki(textareaParam) {
     const down = cameFrom === -1 || cameFrom < index
     const target =
       editableNear(blocks, index, down) ??
-      editableNear(blocks, index, !down) ??
-      paragraphAfter(block)
+      (down
+        ? paragraphAfter(blocks[blocks.length - 1])
+        : (editableNear(blocks, index, true) ?? paragraphAfter(block)))
     placeCaret(target, !down)
 
     return true
@@ -937,6 +974,30 @@ function initVditorWiki(textareaParam) {
     }
 
     return null
+  }
+
+  /** A page that ends on a widget gets an empty line under it, so there is always somewhere to write below. */
+  function keepALineAtTheEnd(content) {
+    if (isComponentBlock(content.lastElementChild)) {
+      paragraphAfter(content.lastElementChild)
+    }
+  }
+
+  /** A click in the room under the last block puts the caret on the last line, making one if a widget ends the page. */
+  function clickedBelowTheEnd(event) {
+    const content = componentEditor.content
+    if (event.target !== content || !content.lastElementChild) return false
+    const bottom = Math.max(
+      ...[...content.children].map(
+        (block) => block.getBoundingClientRect().bottom,
+      ),
+    )
+    if (event.clientY <= bottom) return false
+    const last = content.lastElementChild
+    placeCaret(isComponentBlock(last) ? paragraphAfter(last) : last, true)
+    componentEditor.setActive({ block: lastCaretBlock })
+
+    return true
   }
 
   function paragraphAfter(block) {
@@ -973,9 +1034,64 @@ function initVditorWiki(textareaParam) {
 
   /** Pressing on a widget picks it on click; it must not drop the caret into its hidden code first. */
   function keepCaretOffWidget(event) {
+    pickedWidget = null
     const preview = event.target.closest?.('.vditor-wysiwyg__preview')
-    if (preview && isComponentBlock(componentEditor.topBlockOf(preview))) {
+    const block = preview ? componentEditor.topBlockOf(preview) : null
+    if (isComponentBlock(block)) {
       event.preventDefault()
+      pickedWidget = block
+    }
+  }
+
+  let pickedWidget = null
+
+  /** A key pressed on a clicked widget acts beside it, never at the caret left elsewhere on the page: text and Enter open a line under it, arrows reach its neighbours. */
+  function onKeyOnPickedWidget(event) {
+    const widget = pickedWidget
+    if (!widget || event.isComposing) return
+    if (
+      !widget.isConnected ||
+      !componentEditor.content.contains(event.target)
+    ) {
+      pickedWidget = null
+      return
+    }
+    if (event.ctrlKey || event.metaKey || event.altKey) return
+    if (['Shift', 'CapsLock', 'Tab'].includes(event.key)) return
+    pickedWidget = null
+    const blocks = [...componentEditor.content.children]
+    const index = blocks.indexOf(widget)
+    if (event.key === 'Escape') {
+      componentEditor.setActive(null)
+      return
+    }
+    if (event.key === 'Backspace' || event.key === 'Delete') {
+      event.preventDefault()
+      pickedWidget = widget
+      return
+    }
+    if (event.key.startsWith('Arrow')) {
+      const back = event.key === 'ArrowUp' || event.key === 'ArrowLeft'
+      const target = editableNear(blocks, index, !back)
+      event.preventDefault()
+      if (target) placeCaret(target, back)
+      else if (!back) placeCaret(paragraphAfter(widget), false)
+      return
+    }
+    if (event.key !== 'Enter' && event.key.length !== 1) {
+      pickedWidget = widget
+      return
+    }
+    const next = widget.nextElementSibling
+    const line =
+      next?.tagName === 'P' && next.textContent.replace(/\u200b/g, '') === ''
+        ? next
+        : paragraphAfter(widget)
+    placeCaret(line, false)
+    componentEditor.setActive({ block: line })
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      sync()
     }
   }
 
@@ -1230,6 +1346,7 @@ function initVditorWiki(textareaParam) {
 
   /** A widget is not text, so the click that would put a caret in it does something else: the gear (and the preview itself) opens the rail, and the source button shows the wiki code -- which is the only way to edit a component the rail will not touch. */
   function onContentClick(event) {
+    if (clickedBelowTheEnd(event)) return
     const clicked =
       event.target.closest?.('.yw-link-extra')?.previousElementSibling ||
       event.target

@@ -77,6 +77,7 @@ export function layoutBar(editor, block, region) {
   } else {
     bar.appendChild(widthButtons(editor, block, region))
   }
+  if (block.tagName === 'TABLE') bar.appendChild(tableButtons(editor, block))
   const appearance = button(
     _t('EDITOR_APPEARANCE'),
     legacyIconToSprite('brush'),
@@ -172,6 +173,63 @@ function widthButtons(editor, block, region) {
   )
 
   return group
+}
+
+function tableButtons(editor, table) {
+  const action = (title, icon) =>
+    button(
+      title,
+      `<svg class="yw-icon" aria-hidden="true"><use href="#vditor-icon-${icon}"/></svg>`,
+      () => runTableAction(editor, table, icon),
+    )
+  const group = element('span', 'yw-layout-bar__group')
+  group.setAttribute('role', 'group')
+  group.setAttribute('aria-label', _t('EDITOR_TABLE'))
+  group.append(
+    action(_t('EDITOR_TABLE_ROW_ABOVE'), 'insert-rowb'),
+    action(_t('EDITOR_TABLE_ROW_BELOW'), 'insert-row'),
+    action(_t('EDITOR_TABLE_COLUMN_LEFT'), 'insert-columnb'),
+    action(_t('EDITOR_TABLE_COLUMN_RIGHT'), 'insert-column'),
+    action(_t('EDITOR_TABLE_DELETE_ROW'), 'delete-row'),
+    action(_t('EDITOR_TABLE_DELETE_COLUMN'), 'delete-column'),
+    more(
+      _t('EDITOR_TABLE_ALIGN'),
+      [
+        action(_t('EDITOR_TABLE_ALIGN_LEFT'), 'align-left'),
+        action(_t('EDITOR_TABLE_ALIGN_CENTER'), 'align-center'),
+        action(_t('EDITOR_TABLE_ALIGN_RIGHT'), 'align-right'),
+      ],
+      false,
+    ),
+  )
+
+  return group
+}
+
+/** Run one of Vditor's own table actions on the cell holding the caret, or on the first cell when the caret is elsewhere. */
+function runTableAction(editor, table, icon) {
+  const selection = getSelection()
+  const cell = selection.rangeCount
+    ? selection.getRangeAt(0).startContainer
+    : null
+  if (!cell || !table.contains(cell)) {
+    const range = document.createRange()
+    range.selectNodeContents(table.querySelector('td, th'))
+    range.collapse(true)
+    selection.removeAllRanges()
+    selection.addRange(range)
+    table.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+  }
+  const panel = editor.content.parentElement.querySelector(
+    ':scope > .vditor-panel',
+  )
+  const vditorButton = [...(panel?.querySelectorAll('button') ?? [])].find(
+    (candidate) =>
+      candidate.querySelector('use')?.getAttribute('xlink:href') ===
+      `#vditor-icon-${icon}`,
+  )
+  vditorButton?.click()
+  editor.setActive({ block: table.isConnected ? table : null })
 }
 
 function layoutButtons(editor, gridBlock) {
