@@ -233,7 +233,7 @@ class AssetsManager
             return '';
         }
         $parts[$file] = true;
-        $css = preg_replace('/@charset\s+[^;]+;/i', '', (string)file_get_contents($file));
+        $css = preg_replace(['/^\xEF\xBB\xBF/', '/@charset\s+[^;]+;/i'], '', (string)file_get_contents($file));
         $imports = [];
         $css = preg_replace_callback(self::CSS_IMPORT_PATTERN, function ($m) use (&$imports) {
             $imports[] = $m;
