@@ -621,7 +621,7 @@ class FormManager
     /** A page tag made from $name that no page uses yet. */
     protected function availableTag($name): string
     {
-        $base = \URLify::slug((string)$name) ?: 'form';
+        $base = rtrim(substr(\URLify::slug((string)$name), 0, 40), '-') ?: 'form';
         $tag = $base;
         for ($counter = 2; !empty($this->pageManager->getOne($tag, null, false, true)); $counter++) {
             $tag = $base . '-' . $counter;
