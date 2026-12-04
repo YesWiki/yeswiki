@@ -73,7 +73,7 @@ class SectionAction extends YesWikiAction
 
         ob_start();
         $file = $this->arguments['file'] ?? '';
-        $height = $this->arguments['height'] ?? '';
+        $height = $this->cssHeight($this->arguments['height'] ?? '');
         $backgroundimg = true;
         if (empty($file) && empty($bgcolor)) {
             $bgcolor = false;
@@ -99,7 +99,7 @@ class SectionAction extends YesWikiAction
 
             $att->file = $file;
             $att->desc = 'background image ' . $file;
-            $att->height = $height;
+            $att->height = preg_match('/^(\d+)(px)?$/', $height ?? '', $pixels) ? $pixels[1] : '';
             $att->width = $width;
             $fullFilename = $att->GetFullFilename();
         }
@@ -131,7 +131,7 @@ class SectionAction extends YesWikiAction
             echo '<!-- start of section -->
     <section' . (!empty($id) ? ' id="' . $id . '"' : '') . ' class="' . $class . '" data-file="' . $file . '" style="'
                 . (!empty($bgcolor) && !$patternborder ? 'background-color:' . $bgcolor . '; ' : '')
-                . (!empty($height) ? 'height:' . $height . 'px; ' : '')
+                . ($height !== null ? 'height:' . $height . '; ' : '')
                 . (!empty($pattern) ? $pattern : '')
                 . (isset($fullFilename) ? 'background-image:url(' . $fullFilename . ');' : '') . '"'
             ;
@@ -158,6 +158,17 @@ class SectionAction extends YesWikiAction
         ob_end_clean();
 
         return $section;
+    }
+
+    /** A CSS length from the height parameter, pixels when no unit is given, null when it is not a length. */
+    private function cssHeight(string $height): ?string
+    {
+        $height = strtolower(str_replace(' ', '', $height));
+        if (!preg_match('/^(\d+(?:\.\d+)?)(px|r?em|[sdl]?vh|%)?$/', $height, $parts)) {
+            return null;
+        }
+
+        return $parts[1] . (($parts[2] ?? '') ?: 'px');
     }
 
     public function end(): string

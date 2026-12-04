@@ -16,6 +16,20 @@ class SectionActionTest extends YesWikiTestCase
         $this->assertStringContainsString('height:300px;', $this->openingTag(['height' => '300']));
     }
 
+    public function testHeightKeepsAUnitGivenWithIt()
+    {
+        $this->assertStringContainsString('height:300px;', $this->openingTag(['height' => '300px']));
+        $this->assertStringContainsString('height:50vh;', $this->openingTag(['height' => '50vh']));
+        $this->assertStringContainsString('height:12.5rem;', $this->openingTag(['height' => '12.5rem']));
+        $this->assertStringContainsString('height:80%;', $this->openingTag(['height' => ' 80 % ']));
+    }
+
+    public function testAHeightThatIsNotALengthIsDropped()
+    {
+        $this->assertStringNotContainsString('height:', $this->openingTag(['height' => 'grand']));
+        $this->assertStringNotContainsString('height:', $this->openingTag(['height' => '300px;color:red']));
+    }
+
     public function testNoHeightWithoutTheParameter()
     {
         $this->assertStringNotContainsString('height:', $this->openingTag(['bgcolor' => '#5c2c45']));

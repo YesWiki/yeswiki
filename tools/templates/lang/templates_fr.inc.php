@@ -185,7 +185,7 @@ Texte de la colonne à changer par la suite
     'AB_templates_section_label' => 'Section',
     'AB_templates_section_wrappedcontentexample' => '=====Titre===== Texte de votre section à remplacer par la suite',
     'AB_templates_section_bgcolor_label' => 'Couleur',
-    'AB_templates_section_height_label' => 'Hauteur (en pixels)',
+    'AB_templates_section_height_label' => 'Hauteur (en pixels, ou avec une unité : 50vh, 20rem, 80%)',
     'AB_templates_section_pattern_label' => 'Texture',
     'AB_templates_section_pattern_solid' => 'Uni',
     'AB_templates_section_pattern_border_solid' => 'Bordure',
