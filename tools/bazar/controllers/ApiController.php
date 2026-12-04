@@ -9,6 +9,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Annotation\Route;
 use YesWiki\Bazar\Exception\RequiredFieldsException;
 use YesWiki\Bazar\Exception\TagAlreadyUsedException;
+use YesWiki\Bazar\Field\BazarField;
 use YesWiki\Bazar\Field\TextareaField;
 use YesWiki\Bazar\Service\ActivityPubInbox;
 use YesWiki\Bazar\Service\ActivityPubLog;
@@ -557,10 +558,6 @@ class ApiController extends YesWikiController
         $usedForms = array_filter($forms, function ($form) use ($formIds) {
             return in_array($form['bn_id_nature'], $formIds);
         });
-        $usedForms = array_map(function ($f) {
-            return $f['prepared'];
-        }, $usedForms);
-
         $fieldList = ['id_fiche', 'bf_titre', 'url', '-is-external-', 'external-data'];
         if (!$get->has('id')) {
             $fieldList[] = 'id_typeannonce';
@@ -579,6 +576,10 @@ class ApiController extends YesWikiController
         }
 
         $fieldList = array_values(array_unique(array_filter($fieldList)));
+        $usedForms = array_map(fn ($f) => array_values(array_filter(
+            $f['prepared'],
+            fn ($field) => $field instanceof BazarField && (in_array($field->getPropertyName(), $fieldList, true) || in_array($field->getName(), $fieldList, true))
+        )), $usedForms);
 
         $entryFieldsService = $this->getService(EntryExtraFieldsService::class);
 
