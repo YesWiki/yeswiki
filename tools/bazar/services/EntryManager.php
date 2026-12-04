@@ -518,11 +518,11 @@ class EntryManager
         }
 
         $fiche = $this->getOne($tag, false, null, true, $forceEvenIfNotOwner);
-        if (empty($fiche)) {
+        if (empty($fiche) && empty($this->pageManager->getOne($tag, null, false, true))) {
             throw new \Exception("Not existing entry : $tag");
         }
 
-        $form = $this->wiki->services->get(FormManager::class)->getOne($fiche['id_typeannonce']);
+        $form = empty($fiche) ? null : $this->wiki->services->get(FormManager::class)->getOne($fiche['id_typeannonce']);
 
         $isExternalEntry = !empty($this->tripleStore->getMatching($tag, TripleStore::SOURCE_URL_URI, null, '=', '=', ''));
 
