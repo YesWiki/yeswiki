@@ -19,6 +19,7 @@ use YesWiki\Bazar\Service\BazarListService;
 use YesWiki\Bazar\Service\CSVManager;
 use YesWiki\Bazar\Service\EntryExtraFieldsService;
 use YesWiki\Bazar\Service\EntryManager;
+use YesWiki\Bazar\Service\EntryOptionsService;
 use YesWiki\Bazar\Service\EntryOrigin;
 use YesWiki\Bazar\Service\FormManager;
 use YesWiki\Bazar\Service\HttpSignatureService;
@@ -520,6 +521,27 @@ class ApiController extends YesWikiController
             'Link: <http://www.w3.org/ns/ldp#Resource>; rel="type"',
             'Location: ' . $this->wiki->Href('', $entry['id_fiche']),
         ]);
+    }
+
+    /**
+     * @Route("/api/entries/options", methods={"GET"}, options={"acl":{"public"}},priority=2)
+     */
+    public function getEntryOptions(Request $request)
+    {
+        $form = (string)$request->query->get('form', '');
+        if (!ctype_digit($form) || empty($this->getService(FormManager::class)->getOne($form))) {
+            throw new NotFoundHttpException();
+        }
+        $json = $this->getService(EntryOptionsService::class)->json([
+            'queries' => (string)$request->query->get('queries', ''),
+            'formsIds' => $form,
+            'keywords' => (string)$request->query->get('keywords', ''),
+        ]);
+        $response = new Response($json, Response::HTTP_OK, ['Content-Type' => 'application/json; charset=utf-8', 'Cache-Control' => 'private, no-cache']);
+        $response->setEtag(md5($json));
+        $response->isNotModified($request);
+
+        return $response;
     }
 
     /**

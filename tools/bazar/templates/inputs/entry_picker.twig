@@ -1,0 +1,41 @@
+{% extends "@bazar/layouts/input.twig" %}
+
+{% block input %}
+	{{ include_css('tools/bazar/presentation/styles/inputs/entry-picker.css') }}
+	{{ include_javascript('tools/bazar/presentation/javascripts/inputs/entry-picker.js', false, true) }}
+	<div class="entry-picker{% if field.required %} {{ multiple ? 'chk_required' : 'radio_required' }}{% endif %}"
+		data-url="{{ url }}"
+		data-name="{{ field.propertyName }}"
+		data-multiple="{{ multiple ? '1' : '0' }}"
+		data-label-count="{{ _t('BAZ_ENTRY_PICKER_COUNT') }}"
+		data-label-filtered="{{ _t('BAZ_ENTRY_PICKER_FILTERED') }}"
+		data-label-loading="{{ _t('BAZ_ENTRY_PICKER_LOADING') }}"
+		data-label-error="{{ _t('BAZ_ENTRY_PICKER_ERROR') }}"
+		data-label-remove="{{ _t('BAZ_ENTRY_PICKER_REMOVE') }}">
+		{% if not multiple %}
+			<input type="hidden" name="{{ field.propertyName }}" value="">
+		{% endif %}
+		<ul class="entry-picker-chosen list-unstyled">
+			{% for item in chosen %}
+				<li class="entry-picker-chip" data-id="{{ item.id }}">
+					<span>{{ item.title }}</span>
+					<button type="button" class="entry-picker-remove" title="{{ _t('BAZ_ENTRY_PICKER_REMOVE') }}" aria-label="{{ _t('BAZ_ENTRY_PICKER_REMOVE') }} {{ item.title }}">&times;</button>
+					{% if multiple %}
+						<input type="checkbox" hidden name="{{ field.propertyName ~ '[' ~ item.id ~ ']' }}" value="1" checked>
+					{% else %}
+						<input type="radio" hidden name="{{ field.propertyName }}" value="{{ item.id }}" checked>
+					{% endif %}
+				</li>
+			{% endfor %}
+		</ul>
+		<input type="search" class="form-control entry-picker-search" autocomplete="off" placeholder="{{ _t('BAZ_ENTRY_PICKER_SEARCH') }}" aria-label="{{ _t('BAZ_ENTRY_PICKER_SEARCH') }}">
+		<div class="entry-picker-count" aria-live="polite">{{ _t('BAZ_ENTRY_PICKER_LOADING') }}</div>
+		<div class="entry-picker-viewport" role="listbox"{% if multiple %} aria-multiselectable="true"{% endif %}>
+			<div class="entry-picker-spacer"></div>
+			<div class="entry-picker-rows"></div>
+		</div>
+	</div>
+	{% if multiple %}
+		<input type="hidden" value="{{ oldValue ?: "''" }}" name="{{ field.propertyName ~ field.fromFormId }}">
+	{% endif %}
+{% endblock %}

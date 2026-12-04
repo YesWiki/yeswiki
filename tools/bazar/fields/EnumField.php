@@ -4,6 +4,7 @@ namespace YesWiki\Bazar\Field;
 
 use Psr\Container\ContainerInterface;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
+use YesWiki\Bazar\Service\EntryOptionsService;
 use YesWiki\Bazar\Service\ExternalBazarService;
 use YesWiki\Bazar\Service\ListManager;
 use YesWiki\Bazar\Service\SearchManager;
@@ -156,22 +157,52 @@ abstract class EnumField extends BazarField
         }
     }
 
-    /**
-     * Search the entries of the linked form, the ones the options are built from.
-     */
+    /** The search parameters of the entries of the linked form the options are built from. */
+    public function optionsSearchParams(): array
+    {
+        return [
+            'queries' => $this->queries ?? '',
+            'formsIds' => $this->getLinkedObjectName(),
+            'keywords' => (!empty($this->keywords)) ? $this->keywords : '',
+        ];
+    }
+
+    /** Search the entries of the linked form, the ones the options are built from. */
     protected function searchEntries(): array
     {
-        $vSearchManager = $this->getService(SearchManager::class);
+        return $this->getService(SearchManager::class)->search($this->optionsSearchParams(), true, true);
+    }
 
-        return $vSearchManager->search(
-            [
-                'queries' => $this->queries ?? '',
-                'formsIds' => $this->getLinkedObjectName(),
-                'keywords' => (!empty($this->keywords)) ? $this->keywords : '',
-            ],
-            true,
-            true
-        );
+    /** The address of the options of an entry picker, when the field offers more local entries than an input should list at once; null otherwise. */
+    protected function entryPickerUrl(): ?string
+    {
+        $wiki = $this->getService(Wiki::class);
+        $minimum = (int)($wiki->config['BAZ_ENTRY_PICKER_MIN_OPTIONS'] ?? 0);
+        if ($this->isDistantJson || $minimum <= 0 || !is_numeric($this->getLinkedObjectName())) {
+            return null;
+        }
+        $params = $this->optionsSearchParams();
+        if (count($this->getService(EntryOptionsService::class)->options($params)) <= $minimum) {
+            return null;
+        }
+
+        return $wiki->Href('', 'api/entries/options', array_filter([
+            'form' => $params['formsIds'],
+            'queries' => is_string($params['queries']) ? $params['queries'] : '',
+            'keywords' => $params['keywords'],
+        ], fn ($value) => $value !== ''), false);
+    }
+
+    /** The entry picker input: the chosen entries are in the page, the options come from entryPickerUrl(). */
+    protected function renderEntryPicker(string $url, array $values, bool $multiple, array $extra = []): string
+    {
+        $chosen = $this->optionsAmong($values);
+
+        return $this->render('@bazar/inputs/entry_picker.twig', array_merge([
+            'url' => $url,
+            'multiple' => $multiple,
+            'chosen' => array_map(fn ($tag) => ['id' => $tag, 'title' => $chosen[$tag] ?? $tag], $values),
+        ], $extra));
     }
 
     /** [tag => title] of the given entries among the options, searched alone while the options of a local form are not loaded. */

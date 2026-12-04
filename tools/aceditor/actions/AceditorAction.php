@@ -23,14 +23,17 @@ class AceditorAction extends YesWikiAction
         ];
     }
 
+    private static $dataWritten = false;
+
     public function run(): string
     {
-        $data = $this->getService(ActionsBuilderService::class)->getData();
-        $pageTags = $this->getService(PageManager::class)->getReadablePageTags();
+        $firstEditor = !self::$dataWritten;
+        self::$dataWritten = true;
 
         return $this->render('@aceditor/aceditor.twig', [
-            'actionsBuilderData' => $data,
-            'pageTags' => $pageTags,
+            'actionsBuilderData' => $this->getService(ActionsBuilderService::class)->getData(),
+            'pageTags' => $firstEditor ? $this->getService(PageManager::class)->getReadablePageTags() : [],
+            'writeData' => $firstEditor,
             'saveValue' => SecurityController::EDIT_PAGE_SUBMIT_VALUE,
         ]);
     }

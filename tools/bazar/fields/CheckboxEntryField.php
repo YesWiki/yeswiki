@@ -52,6 +52,15 @@ class CheckboxEntryField extends CheckboxField
         }
     }
 
+    protected function renderInput($entry)
+    {
+        $url = $this->displayMethod === 'dragndrop' ? null : $this->entryPickerUrl();
+
+        return $url === null ? parent::renderInput($entry) : $this->renderEntryPicker($url, $this->getValues($entry), true, [
+            'oldValue' => implode(',', $this->getValues($entry)),
+        ]);
+    }
+
     protected function renderStatic($entry)
     {
         $keys = $this->getValues($entry);

@@ -62,6 +62,8 @@ parameters:
   BAZ_MAX_CHECKBOXENTRY_WITHOUT_SELECTALL: 7
   # type d'affichage par défaut pour checkboxfiche en mode normal
   BAZ_MAX_CHECKBOXENTRY_DISPLAY_MODE: 'list'
+  BAZ_ENTRY_PICKER_MIN_OPTIONS: 300
+  BAZ_ENTRY_PICKER_DETAIL_FIELDS: ['bf_code_postal', 'bf_ville']
   # Le nombre maximum de fiches affichées par checkbox sans que le champ 'Filter' ne soit affiché ; false pas de filtre
   BAZ_MAX_CHECKBOXLIST_WITHOUT_FILTER: false
   # Le nombre maximum d'éléments affichées par radio sans que le champ 'Filter' ne soit affiché ; false pas de filtre
@@ -137,6 +139,9 @@ services:
   YesWiki\Bazar\Service\WebFinger:
     autowire: false
   YesWiki\Bazar\Service\DateService:
+    tags:
+      - { name: yeswiki.event_subscriber }
+  YesWiki\Bazar\Service\EntryOptionsService:
     tags:
       - { name: yeswiki.event_subscriber }
 

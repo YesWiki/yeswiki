@@ -801,6 +801,26 @@ class SearchManager
         return $searchResults;
     }
 
+    /** [tag => [column => value]] of the entries a search finds the current user may read, reading only some top-level values of their bodies. */
+    public function searchColumns(array $params, array $columns): array
+    {
+        $request = $this->prepareSearchRequest($params, true);
+        if ($request === '') {
+            return [];
+        }
+        $selected = array_map(
+            fn ($column) => 'JSON_UNQUOTE(JSON_EXTRACT(f.body, \'$.' . mysqli_real_escape_string($this->wiki->dblink, $column) . '\')) AS `' . str_replace('`', '', $column) . '`',
+            $columns
+        );
+        $request = str_replace('SELECT DISTINCT f.* FROM filteredPages f', 'SELECT DISTINCT ' . implode(', ', array_merge(['f.tag'], $selected)) . ' FROM filteredPages f', $request);
+        $found = [];
+        foreach ($this->dbService->loadAll($request) as $row) {
+            $found[$row['tag']] = array_diff_key($row, ['tag' => 1]);
+        }
+
+        return $found;
+    }
+
     /**
      * Parse a keywords search string
      * Keywords search string are composed of tokens
