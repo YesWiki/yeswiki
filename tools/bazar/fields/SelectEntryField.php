@@ -67,8 +67,7 @@ class SelectEntryField extends EnumField
             $entryUrl = $this->services->get(Wiki::class)->Href('', $value);
         }
 
-        $options = $this->getOptions();
-        $label = isset($options[$value]) ? $options[$value] : $value;
+        $label = $this->optionsAmong([$value])[$value] ?? $value;
 
         return $this->render('@bazar/fields/select_entry.twig', [
             'value' => $value,

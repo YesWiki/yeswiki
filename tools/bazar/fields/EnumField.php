@@ -174,6 +174,25 @@ abstract class EnumField extends BazarField
         );
     }
 
+    /** [tag => title] of the given entries among the options, searched alone while the options of a local form are not loaded. */
+    protected function optionsAmong(array $tags): array
+    {
+        $tags = array_values(array_unique(array_filter(array_map('strval', $tags), fn ($tag) => $tag !== '')));
+        if (!$tags) {
+            return [];
+        }
+        if ($this->options !== null || $this->isDistantJson || !empty($this->keywords)) {
+            return array_intersect_key($this->getOptions() ?? [], array_flip($tags));
+        }
+        $found = $this->getService(SearchManager::class)->search(
+            ['queries' => $this->queries ?? '', 'formsIds' => $this->getLinkedObjectName(), 'tags' => $tags],
+            true,
+            true
+        );
+
+        return array_map(fn ($entry) => $entry['bf_titre'] ?? $entry['id_fiche'], $found);
+    }
+
     /**
      * prepareJSON for RadioEntriField or SelectEntryField.
      */

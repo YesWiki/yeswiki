@@ -447,6 +447,11 @@ class SearchManager
             }
         }
 
+        $vTagsRequest = empty($params['tags']) ? '' : 'p.tag IN (' . implode(',', array_map(
+            fn ($vTag) => "'" . $this->dbService->escape((string)$vTag) . "'",
+            (array)$params['tags']
+        )) . ')';
+
         $vIDsRequest = '';
 
         if (!empty($params['formsIds'])) {
@@ -749,6 +754,7 @@ class SearchManager
                                         . ($vUserRequest !== '' ? ' AND ' . $vUserRequest : '')
                                         . ($vPeriodRequest !== '' ? ' AND ' . $vPeriodRequest : '')
                                         . ($vIDsRequest !== '' ? ' AND ' . $vIDsRequest : '')
+                                        . ($vTagsRequest !== '' ? ' AND ' . $vTagsRequest : '')
                                 . ')'
                                 . ($vSplittedsRequest != '' ? $vSplittedsRequest . ' ' : ' ')
                                 . 'SELECT DISTINCT f.* '
