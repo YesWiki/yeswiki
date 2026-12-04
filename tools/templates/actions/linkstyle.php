@@ -1,18 +1,18 @@
 <?php
 
+// Links the style sheets of the page: bootstrap when the theme has none, YesWiki base, the theme style bundled with its imports, its preset, Font Awesome and the custom ones.
+
+use YesWiki\Core\Service\AssetsManager;
 use YesWiki\Core\Service\ThemeManager;
 
 $themeManager = $this->services->get(ThemeManager::class);
 $favoriteStyle = $themeManager->getFavoriteStyle();
-// si pas le mot bootstrap. ou bs. dans les css, on charge les styles bootstrap par defaut
 if (!strstr($favoriteStyle, 'bootstrap.') && !strstr($favoriteStyle, 'bs.')) {
     echo $this->LinkCSSFile('styles/vendor/bootstrap/css/bootstrap.min.css');
 }
 
-// styles par defaut de yeswiki
 echo $this->LinkCSSFile('styles/yeswiki-base.css');
 
-// presets activated and path ?
 $favoritePreset = $themeManager->getFavoritePreset();
 $presetsActivated = !empty($themeManager->getTemplates()[$themeManager->getFavoriteTheme()]['presets']) && !empty($favoritePreset);
 if ($presetsActivated) {
@@ -25,7 +25,6 @@ if ($presetsActivated) {
     }
 }
 
-// on regarde dans quel dossier se trouve le theme
 $styleFile = 'themes/' . $themeManager->getFavoriteTheme() . '/styles/' . $favoriteStyle;
 if (file_exists('custom/' . $styleFile)) {
     $styleFile = 'custom/' . $styleFile;
@@ -34,14 +33,12 @@ if ($presetsActivated && !$presetIsCustom && file_exists('custom/' . $presetFile
     $presetFile = 'custom/' . $presetFile;
 }
 
-// on ajoute le style css selectionne du theme
 if ($favoriteStyle != 'none') {
     if (substr($favoriteStyle, -4, 4) == '.css') {
-        echo $this->LinkCSSFile($styleFile, '', '', 'id="mainstyle"');
+        echo $this->services->get(AssetsManager::class)->LinkBundledCSSFile($styleFile, 'id="mainstyle" data-style="' . htmlspecialchars($styleFile) . '"');
     }
 }
 
-// on ajoute le preset css selectionne du theme
 if (($favoriteStyle != 'none')
     && $presetsActivated
     && substr($favoritePreset, -4, 4) == '.css'
@@ -49,12 +46,10 @@ if (($favoriteStyle != 'none')
     echo $this->LinkCSSFile($presetFile);
 }
 
-// on ajoute les icones de fontawesome
 if (empty($this->config['fontawesome']) || $this->config['fontawesome'] != '0') {
     echo $this->LinkCSSFile('styles/vendor/fontawesome/css/all.min.css');
 }
 
-// si l'action propose d'autres css a ajouter, on les ajoute
 $othercss = $this->GetParameter('othercss');
 if (!empty($othercss)) {
     $tabcss = explode(',', $othercss);
@@ -67,7 +62,6 @@ if (!empty($othercss)) {
     }
 }
 
-// add css files which are included in the custom styles directory
 $customCssPath = 'custom/styles';
 $customCssDir = is_dir($customCssPath) ? opendir($customCssPath) : false;
 while ($customCssDir && ($file = readdir($customCssDir)) !== false) {
@@ -77,7 +71,6 @@ while ($customCssDir && ($file = readdir($customCssDir)) !== false) {
 }
 
 $favoriteBackgroundImage = $themeManager->getFavoriteBackgroundImage();
-// on ajoute aux css le background personnalise
 if (!empty($favoriteBackgroundImage)) {
     $imgextension = strtolower(substr($favoriteBackgroundImage, -4, 4));
     if ($imgextension == '.jpg') {

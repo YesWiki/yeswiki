@@ -6,8 +6,6 @@ use YesWiki\Wiki;
 
 class AssetsManager
 {
-    // Backward compatibility : in case some extensions were using javascript code previously in
-    // tools/templates (and which have been moved elsewhere), we handle it
     protected const BACKWARD_PATH_MAPPING = [
         'tools/templates/libs/vendor/vue/vue.js' => 'javascripts/vendor/vue/vue.js',
         'tools/templates/libs/vendor/spectrum-colorpicker/spectrum.min.js' => 'javascripts/vendor/spectrum-colorpicker2/spectrum.min.js',
@@ -36,6 +34,8 @@ class AssetsManager
     ];
 
     protected const MODULE_GRAPH_CACHE = 'cache/es-module-graph.json';
+    protected const STYLE_BUNDLES = 'cache/styles';
+    protected const CSS_IMPORT_PATTERN = '/@import\s+(?:url\(\s*)?([\'"]?)([^\'")\s;]+)\1\s*\)?\s*([^;]*);/i';
     protected const IMPORT_PATTERN = '/(?:^|[;\s])(?:import\s+(?:[\w*{}\s,$]+\s+from\s+)?|export\s+[\w*{}\s,$]+\s+from\s+|import\s*\(\s*|import\.meta\.resolve\(\s*)[\'"]([^\'"]+)[\'"]/m';
 
     protected $wiki;
@@ -72,20 +72,20 @@ class AssetsManager
         }
     }
 
-    // this one can be used to directly include a css file within HTML with "echo $this->LinkCSSFile()"
-    // so we can better control the order of inclusion
+    /** The link tag of a style sheet, a local file being versioned by its modification time so browsers fetch it again once it changed. */
     public function LinkCSSFile($file, $conditionstart = '', $conditionend = '', $attrs = '')
     {
         $file = $this->mapFilePath($file);
         $isUrl = strpos($file, 'http://') === 0 || strpos($file, 'https://') === 0;
 
         if ($isUrl || !empty($file) && file_exists($file)) {
-            $href = $isUrl ? $file : "{$this->wiki->getBaseUrl()}/{$file}";
-            $revision = $this->wiki->GetConfigValue('yeswiki_release', null);
+            $href = $isUrl
+                ? $file . (str_contains($file, '?') ? '&' : '?') . 'v=' . $this->wiki->GetConfigValue('yeswiki_release', null)
+                : $this->versionedUrl($file);
 
             return <<<HTML
                 $conditionstart
-                <link rel="stylesheet" href="{$href}?v={$revision}" $attrs>
+                <link rel="stylesheet" href="{$href}" $attrs>
                 $conditionend
             HTML;
         }
@@ -145,10 +145,7 @@ class AssetsManager
         }
     }
 
-    /**
-     * The import map giving each module that the page's modules import the same versioned URL as a script tag would,
-     * so a browser never runs a module from one version against an import cached from another.
-     */
+    /** The import map giving each module the page's modules import the same versioned URL as a script tag, so no module runs against a stale import. */
     public function importMap(): string
     {
         $pending = $this->moduleEntries;
@@ -184,6 +181,103 @@ class AssetsManager
         ksort($imports);
 
         return '<script type="importmap">' . json_encode(['imports' => $imports], JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) . "</script>\n";
+    }
+
+    /** The link tag of a local style sheet with its local @import rules inlined into one file of cache/styles, so its parts come in one request and are never stale. */
+    public function LinkBundledCSSFile(string $file, string $attrs = ''): string
+    {
+        $file = $this->mapFilePath($file);
+        $bundle = is_file($file) ? $this->styleBundle($file) : null;
+        if ($bundle === null) {
+            return $this->LinkCSSFile($file, '', '', $attrs);
+        }
+
+        return "<link rel=\"stylesheet\" href=\"{$this->versionedUrl($bundle)}\" $attrs>\n";
+    }
+
+    /** The path of the bundle of a style sheet, built again when the sheet or one of the files it imports changed, or null when it cannot be written. */
+    protected function styleBundle(string $file): ?string
+    {
+        $bundle = self::STYLE_BUNDLES . '/' . preg_replace('/[^\w.-]+/', '_', $file);
+        $manifest = json_decode((string)@file_get_contents("$bundle.json"), true);
+        if (is_array($manifest) && is_file($bundle) && $manifest === $this->mtimes(array_keys($manifest))) {
+            return $bundle;
+        }
+        $parts = [];
+        $remote = [];
+        $css = $this->inlineImports($file, $parts, $remote);
+        if (!is_dir(self::STYLE_BUNDLES) && !@mkdir(self::STYLE_BUNDLES, 0755, true)) {
+            return null;
+        }
+        $temporary = "$bundle." . getmypid() . '.tmp';
+        if (@file_put_contents($temporary, implode("\n", $remote) . "\n" . $css) === false || !@rename($temporary, $bundle)) {
+            @unlink($temporary);
+
+            return null;
+        }
+        @file_put_contents("$bundle.json", json_encode($this->mtimes(array_keys($parts))));
+
+        return $bundle;
+    }
+
+    /** [file => modification time] of some files. */
+    protected function mtimes(array $files): array
+    {
+        return array_combine($files, array_map(fn ($f) => @filemtime($f), $files));
+    }
+
+    /** The content of a style sheet with its local imports inlined once each and its url() made relative to cache/styles; remote imports go to $remote. */
+    protected function inlineImports(string $file, array &$parts, array &$remote): string
+    {
+        if (isset($parts[$file]) || !is_file($file)) {
+            return '';
+        }
+        $parts[$file] = true;
+        $css = preg_replace('/@charset\s+[^;]+;/i', '', (string)file_get_contents($file));
+        $imports = [];
+        $css = preg_replace_callback(self::CSS_IMPORT_PATTERN, function ($m) use (&$imports) {
+            $imports[] = $m;
+
+            return "\0import" . (count($imports) - 1) . "\0";
+        }, $css);
+        $css = preg_replace_callback('/url\(\s*([\'"]?)([^\'")]+)\1\s*\)/i', fn ($m) => 'url(' . $m[1] . $this->rebasedUrl($m[2], dirname($file)) . $m[1] . ')', $css);
+
+        return preg_replace_callback('/\0import(\d+)\0/', function ($found) use ($imports, $file, &$parts, &$remote) {
+            $m = $imports[(int)$found[1]];
+            if (preg_match('#^(?:[a-z][a-z0-9+.-]*:|//|/)#i', $m[2])) {
+                $remote[] = $m[0];
+
+                return '';
+            }
+            $content = $this->inlineImports($this->normalizedPath(dirname($file) . '/' . strtok($m[2], '?#')), $parts, $remote);
+
+            return trim($m[3]) === '' ? $content : '@media ' . trim($m[3]) . " {\n$content\n}";
+        }, $css);
+    }
+
+    /** A url() of a style sheet of a folder, rewritten to work from cache/styles; absolute, data and anchor urls are kept. */
+    protected function rebasedUrl(string $url, string $directory): string
+    {
+        if (preg_match('#^(?:[a-z][a-z0-9+.-]*:|//|/|\#)#i', $url)) {
+            return $url;
+        }
+
+        return '../../' . $this->normalizedPath("$directory/$url");
+    }
+
+    /** A relative path with its . and .. segments resolved. */
+    protected function normalizedPath(string $path): string
+    {
+        $out = [];
+        foreach (explode('/', $path) as $segment) {
+            if ($segment === '..' && $out && end($out) !== '..') {
+                array_pop($out);
+            } elseif ($segment !== '.' && $segment !== '') {
+                $out[] = $segment;
+            }
+        }
+
+        return implode('/', $out);
     }
 
     /** The URL of a local file, versioned by its modification time so it changes exactly when the file does. */

@@ -7,7 +7,7 @@ $(document).ready(() => {
         $('[name=squelette_select]').first().val() ||
       $('#hiddenstyle').val() !== $('[name=style_select]').first().val()
     ) {
-      let newstyle = $('#mainstyle').attr('href')
+      let newstyle = $('#mainstyle').data('style') || $('#mainstyle').attr('href')
       if (newstyle) {
         newstyle = `${newstyle.substring(0, newstyle.lastIndexOf('/'))}/${$('#hiddenstyle').val()}`
         $('#mainstyle').attr('href', newstyle)
