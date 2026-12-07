@@ -247,7 +247,7 @@ class FeedApiController extends YesWikiController
             }
         }
 
-        return new Response((string)$doc->saveXML(), Response::HTTP_OK, self::XML_HEADERS);
+        return new Response((string)$doc->saveXML(), Response::HTTP_OK, self::XML_HEADERS + ['X-Robots-Tag' => 'noindex, nofollow']);
     }
 
     /**

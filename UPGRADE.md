@@ -708,7 +708,7 @@ Check whether any page or template of yours depends on these, because nothing re
 
 - **Nine page-handler URLs are gone.** A handler is a way of looking at a page, and these were not
   — they were output formats, state changes, a form and a cron job wearing a page's URL. Each has a
-  replacement, but **the old paths return nothing, with no redirect**:
+  replacement, but **the old paths answer 404, with no redirect**:
 
   | gone                                | use instead                                           |
   | ----------------------------------- | ----------------------------------------------------- |

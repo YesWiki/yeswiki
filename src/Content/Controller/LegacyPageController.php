@@ -4,6 +4,7 @@ namespace YesWiki\Content\Controller;
 
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use YesWiki\Content\Entity\RetiredPages;
 use YesWiki\Content\Service\PageManager;
 use YesWiki\Core\YesWikiController;
@@ -39,11 +40,16 @@ class LegacyPageController extends YesWikiController
             return $retired;
         }
 
+        $performer = $this->getService(Performer::class);
+        if ((string)$method !== '' && !$performer->exists((string)$method, 'handler')) {
+            throw new NotFoundHttpException();
+        }
+
         $this->getService(CoreAssets::class)->register();
 
         ob_start();
         try {
-            echo $this->getService(Performer::class)->run($method, 'handler', []);
+            echo $performer->run($method, 'handler', []);
         } catch (ExitException $th) {
             ob_end_clean();
 

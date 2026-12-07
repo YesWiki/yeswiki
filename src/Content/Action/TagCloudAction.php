@@ -65,9 +65,6 @@ class TagCloudAction extends YesWikiAction implements RegisteredAction, Provides
     {
         $this->getService(AssetRegistry::class)->addJsFile('javascripts/tag.js');
 
-        // One read, through TagsManager, rather than this action's own copy of the keyword SQL and
-        // of the vocabulary URI (ticket 62). The counts are worked out from the pairs it already
-        // has to load, so the sizing no longer costs a second scan.
         $tab_tous_les_tags = array_map(
             static fn (array $pair): array => ['value' => $pair['keyword'], 'resource' => $pair['tag']],
             $this->getService(TagsManager::class)->pairs($this->arguments['tags'])
@@ -88,7 +85,6 @@ class TagCloudAction extends YesWikiAction implements RegisteredAction, Provides
             $liste_page = '';
             $tag_precedent = '';
             $tab_tag = [];
-            // The sentinel that flushes the last keyword's list on the final pass.
             $tab_tous_les_tags[] = ['value' => 'fin', 'resource' => 'fin'];
             foreach ($tab_tous_les_tags as $tab_les_tags) {
                 $tagstripped = stripslashes($tab_les_tags['value']);
@@ -104,7 +100,7 @@ class TagCloudAction extends YesWikiAction implements RegisteredAction, Provides
                         $texte_page = _t('TAGS_ONE_PAGE');
                     }
                     $tagPrecedentEscaped = htmlspecialchars($tag_precedent);
-                    $texte_liste = '<li class="tag-list">' . "\n" . '<a class="tag-link size' . ceil($nb_pages / $mult) . '" id="j' . $i . '" data-title="' . htmlspecialchars('<button class="btn-close-popover pull-right close" type="button">&times;</button>' . $texte_page . ' ' . _t('TAGS_CONTAINING_TAG') . ' : <a href="' . htmlspecialchars($this->getService(UrlFormatter::class)->href('', 'search', ['tags' => $tag_precedent])) . '" class="tag-label label label-primary">' . $tagPrecedentEscaped . '</a>') . '" data-content="' . htmlspecialchars('<ul class="unstyled list-unstyled">' . $liste_page . '</ul>', ENT_QUOTES, $this->getService(RuntimeConfig::class)['charset']) . '">' . $tagPrecedentEscaped . '</a>' . "\n";
+                    $texte_liste = '<li class="tag-list">' . "\n" . '<a class="tag-link size' . ceil($nb_pages / $mult) . '" id="j' . $i . '" data-title="' . htmlspecialchars('<button class="btn-close-popover pull-right close" type="button">&times;</button>' . $texte_page . ' ' . _t('TAGS_CONTAINING_TAG') . ' : <a rel="nofollow" href="' . htmlspecialchars($this->getService(UrlFormatter::class)->href('', 'search', ['tags' => $tag_precedent])) . '" class="tag-label label label-primary">' . $tagPrecedentEscaped . '</a>') . '" data-content="' . htmlspecialchars('<ul class="unstyled list-unstyled">' . $liste_page . '</ul>', ENT_QUOTES, $this->getService(RuntimeConfig::class)['charset']) . '">' . $tagPrecedentEscaped . '</a>' . "\n";
                     $texte_liste .= '</li>' . "\n";
                     $tab_tag[] = $texte_liste;
 
