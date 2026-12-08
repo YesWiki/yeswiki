@@ -308,19 +308,13 @@ class CSVManager
     public function importEntry(array $importedEntries, string $formId): ?array
     {
         if (!$this->importdone) {
-            $GLOBALS['_BAZAR_']['provenance'] = 'import';
             $createdEntries = [];
             foreach ($importedEntries as $entry) {
                 $entry = json_decode($entry, true);
                 if (!is_array($entry)) {
                     continue;
                 }
-                $entry = array_map(fn ($value) => is_array($value) ? $value : strval($value), $entry);
-
-                if (isset($entry['id_fiche'])) {
-                    unset($entry['id_fiche']);
-                }
-                $entry = $this->entryManager->create($formId, $entry);
+                $entry = $this->importOne($formId, $entry);
 
                 if ($entry) {
                     $createdEntries[] = $entry;
@@ -332,6 +326,22 @@ class CSVManager
         }
 
         return null;
+    }
+
+    /**
+     * Create one imported line as a new entry, its fields applying their import rules.
+     */
+    public function importOne(string $formId, array $entry): ?array
+    {
+        $entry = array_map(fn ($value) => is_array($value) ? $value : strval($value), $entry);
+        unset($entry['id_fiche']);
+        $previousProvenance = $GLOBALS['_BAZAR_']['provenance'] ?? null;
+        $GLOBALS['_BAZAR_']['provenance'] = 'import';
+        try {
+            return $this->entryManager->create($formId, $entry) ?: null;
+        } finally {
+            $GLOBALS['_BAZAR_']['provenance'] = $previousProvenance;
+        }
     }
 
     /** extract CSV from csv file. */

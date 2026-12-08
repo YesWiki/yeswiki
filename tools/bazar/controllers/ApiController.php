@@ -9,6 +9,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Annotation\Route;
 use YesWiki\Bazar\Exception\RequiredFieldsException;
 use YesWiki\Bazar\Exception\TagAlreadyUsedException;
+use YesWiki\Bazar\Exception\UserFieldException;
 use YesWiki\Bazar\Field\BazarField;
 use YesWiki\Bazar\Field\TextareaField;
 use YesWiki\Bazar\Service\ActivityPubInbox;
@@ -477,13 +478,7 @@ class ApiController extends YesWikiController
             $this->createSemanticEntry($formId);
         }
 
-        $postData = $request->request->all();
-        if (empty($postData) && strpos($request->headers->get('content-type', ''), 'application/json') !== false) {
-            $jsonData = json_decode($request->getContent(), true);
-            if (is_array($jsonData)) {
-                $postData = $jsonData;
-            }
-        }
+        $postData = $this->postedEntry();
 
         try {
             if (!isset($postData['id_fiche']) || !$this->getService(EntryManager::class)->isEntry($postData['id_fiche'])) {
@@ -503,6 +498,46 @@ class ApiController extends YesWikiController
             ['success' => $this->wiki->Href('', $entry['id_fiche'])],
             Response::HTTP_CREATED
         );
+    }
+
+    /**
+     * Create a new entry from one line of a CSV import.
+     *
+     * @Route("/api/entries/{formId}/import", methods={"POST"}, options={"acl":{"+"}})
+     */
+    public function importEntry($formId)
+    {
+        try {
+            $entry = $this->getService(CSVManager::class)->importOne((string)$formId, $this->postedEntry());
+        } catch (RequiredFieldsException|TagAlreadyUsedException|UserFieldException $e) {
+            throw new BadRequestHttpException($e->getMessage());
+        }
+
+        if (!$entry) {
+            throw new BadRequestHttpException();
+        }
+
+        return new ApiResponse(
+            ['success' => $this->wiki->Href('', $entry['id_fiche'])],
+            Response::HTTP_CREATED
+        );
+    }
+
+    /**
+     * The entry posted as form fields or as a JSON body.
+     */
+    private function postedEntry(): array
+    {
+        $request = $this->getRequest();
+        $postData = $request->request->all();
+        if (empty($postData) && strpos($request->headers->get('content-type', ''), 'application/json') !== false) {
+            $jsonData = json_decode($request->getContent(), true);
+            if (is_array($jsonData)) {
+                $postData = $jsonData;
+            }
+        }
+
+        return $postData;
     }
 
     /**

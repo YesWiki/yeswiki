@@ -32,7 +32,6 @@ class NuageTagAction extends YesWikiAction
         $tablePrefix = $this->wiki->config['table_prefix'];
         $aclFilter = $this->getService(AclService::class)->readableFilterSql('resource', true);
 
-        // on récupère le nb maximum et le nb minimum d'occurences
         $sql = 'SELECT COUNT(value) AS nb FROM ' . $tablePrefix . 'triples WHERE property="' . self::TAG_PROPERTY . '" ' . $selectiontags . $aclFilter . ' GROUP BY value';
         $min_max = $this->wiki->LoadAll($sql);
         $min = 100000000;
@@ -44,13 +43,11 @@ class NuageTagAction extends YesWikiAction
                 $min = $tab_min_max['nb'];
             }
         }
-        // permettra de fixer une classe pour la taille du tag
         $mult = $max / $this->arguments['nbclasses'];
         if ($mult < 1) {
             $mult = 1;
         }
 
-        // on récupère tous les tags existants
         $sql = 'SELECT value, resource FROM ' . $tablePrefix . 'triples WHERE property="' . self::TAG_PROPERTY . '" ' . $selectiontags . $aclFilter . ' ORDER BY value ASC, resource ASC';
         $tab_tous_les_tags = $this->wiki->LoadAll($sql);
 
@@ -61,31 +58,25 @@ class NuageTagAction extends YesWikiAction
             $liste_page = '';
             $tag_precedent = '';
             $tab_tag = [];
-            $tab_tous_les_tags['dummy']['value'] = 'fin'; // on ajoute un element au tableau pour boucler une derniere fois
+            $tab_tous_les_tags['dummy']['value'] = 'fin';
             $tab_tous_les_tags['dummy']['resource'] = 'fin';
             foreach ($tab_tous_les_tags as $tab_les_tags) {
                 $tagstripped = _convert(stripslashes($tab_les_tags['value']), 'ISO-8859-1');
-                // both "resource" (a page tag) and "value" (a tag name) come from the triples
-                // table and must be escaped : they end up either as direct page HTML, or inside
-                // data-title/data-content attributes that Bootstrap's popover renders as HTML
-                // (tag.js initializes it with html:true), so an unescaped "<" there is also live.
                 $resourceEscaped = htmlspecialchars($tab_les_tags['resource']);
                 if ($tagstripped == $tag_precedent || $tag_precedent == '') {
                     $nb_pages++;
                     $liste_page .= '<li class="pagewiki-link"><a class="link_pagewiki" href="' . htmlspecialchars($this->wiki->href('', $tab_les_tags['resource'])) . '">' . $resourceEscaped . '</a></li>';
                 } else {
-                    // on affiche les informations pour ce tag
                     if ($nb_pages > 1) {
                         $texte_page = $nb_pages . ' ' . _t('TAGS_PAGES');
                     } else {
                         $texte_page = _t('TAGS_ONE_PAGE');
                     }
                     $tagPrecedentEscaped = htmlspecialchars($tag_precedent);
-                    $texte_liste = '<li class="tag-list">' . "\n" . '<a class="tag-link size' . ceil($nb_pages / $mult) . '" id="j' . $i . '" data-title="' . htmlspecialchars('<button class="btn-close-popover pull-right close" type="button">&times;</button>' . $texte_page . ' ' . _t('TAGS_CONTAINING_TAG') . ' : <a href="' . htmlspecialchars($this->wiki->href('listpages', $this->wiki->GetPageTag(), 'tags=' . $tag_precedent, ENT_QUOTES, $this->wiki->config['charset'])) . '" class="tag-label label label-primary">' . $tagPrecedentEscaped . '</a>') . '" data-content="' . htmlspecialchars('<ul class="unstyled list-unstyled">' . $liste_page . '</ul>', ENT_QUOTES, $this->wiki->config['charset']) . '">' . $tagPrecedentEscaped . '</a>' . "\n";
+                    $texte_liste = '<li class="tag-list">' . "\n" . '<a class="tag-link size' . ceil($nb_pages / $mult) . '" id="j' . $i . '" data-title="' . htmlspecialchars('<button class="btn-close-popover pull-right close" type="button">&times;</button>' . $texte_page . ' ' . _t('TAGS_CONTAINING_TAG') . ' : <a rel="nofollow" href="' . htmlspecialchars($this->wiki->href('listpages', $this->wiki->config['root_page'], 'tags=' . $tag_precedent, ENT_QUOTES, $this->wiki->config['charset'])) . '" class="tag-label label label-primary">' . $tagPrecedentEscaped . '</a>') . '" data-content="' . htmlspecialchars('<ul class="unstyled list-unstyled">' . $liste_page . '</ul>', ENT_QUOTES, $this->wiki->config['charset']) . '">' . $tagPrecedentEscaped . '</a>' . "\n";
                     $texte_liste .= '</li>' . "\n";
                     $tab_tag[] = $texte_liste;
 
-                    // on reinitialise les variables
                     $nb_pages = 1;
                     $liste_page = '<li><a class="pagewiki-link" href="' . htmlspecialchars($this->wiki->href('', $tab_les_tags['resource'])) . '">' . $resourceEscaped . '</a></li>' . "\n";
                     $i++;
@@ -96,7 +87,6 @@ class NuageTagAction extends YesWikiAction
             if (count($tab_tag) > 0) {
                 $output .= '<div class="no-dblclick boite_nuage' . $this->arguments['class'] . '">
 			<ul class="nuage">' . "\n";
-                // on regarde s'il faut trier alphabetiquement
                 if ($this->arguments['tri'] === 'alpha') {
                 } else {
                     shuffle($tab_tag);
@@ -111,10 +101,7 @@ class NuageTagAction extends YesWikiAction
         return $output;
     }
 
-    /**
-     * Builds the "AND value IN (...)" SQL clause from the (already trimmed/filtered) tag
-     * tokens, escaping each one individually to prevent SQL injection.
-     */
+    /** Builds the escaped "AND value IN (...)" clause from the filtered tag tokens. */
     private function buildSelectionTagsClause(array $tags): string
     {
         if (empty($tags)) {

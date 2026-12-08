@@ -2,12 +2,12 @@
 
 use YesWiki\Tags\Service\TagsManager;
 
-// fonctions a inclure
 include_once 'tools/tags/libs/tags.functions.php';
+redirect_keyword_handler_to_root_page($this, 'listpages', ['tags', 'type', 'lienedit', 'class', 'nb', 'tri', 'template']);
+header('X-Robots-Tag: noindex, nofollow');
 
 $tagsManager = $this->services->get(TagsManager::class);
 
-// recuperation de tous les parametres
 $tags = filter_input(INPUT_GET, 'tags', FILTER_SANITIZE_SPECIAL_CHARS) ?: '';
 $type = filter_input(INPUT_GET, 'type', FILTER_SANITIZE_SPECIAL_CHARS) ?: '';
 $lienedit = filter_input(INPUT_GET, 'lienedit', FILTER_SANITIZE_URL) ?: '';
@@ -21,12 +21,10 @@ $valtemplate = [];
 
 $output = '';
 
-// creation de la liste des mots cles a filtrer
 $this->AddJavascriptFile('tools/tags/libs/tag.js');
 $tab_selected_tags = explode(',', $tags);
 $selectiontags = ' AND value IN ("' . implode(',', $tab_selected_tags) . '")';
 
-// on recupere tous les tags existants
 $sql = 'SELECT DISTINCT value FROM ' . $this->config['table_prefix'] . 'triples WHERE property="http://outils-reseaux.org/_vocabulary/tag" ORDER BY value ASC';
 $tab_tous_les_tags = $this->LoadAll($sql);
 $tab_tag = [];
@@ -34,9 +32,9 @@ if (is_array($tab_tous_les_tags)) {
     foreach ($tab_tous_les_tags as $tag) {
         $tag['value'] = _convert(stripslashes($tag['value']), 'ISO-8859-1');
         if (in_array($tag['value'], $tab_selected_tags)) {
-            $tab_tag[] = '&nbsp;<a class="tag-label label label-primary label-active" href="' . $this->href('listpages', $this->GetPageTag(), 'tags=' . urlencode($tag['value'])) . '">' . $tag['value'] . '</a>' . "\n";
+            $tab_tag[] = '&nbsp;<a class="tag-label label label-primary label-active" rel="nofollow" href="' . $this->href('listpages', $this->config['root_page'], 'tags=' . urlencode($tag['value'])) . '">' . $tag['value'] . '</a>' . "\n";
         } else {
-            $tab_tag[] = '&nbsp;<a class="tag-label label label-info" href="' . $this->href('listpages', $this->GetPageTag(), 'tags=' . urlencode($tag['value'])) . '">' . $tag['value'] . '</a>' . "\n";
+            $tab_tag[] = '&nbsp;<a class="tag-label label label-info" rel="nofollow" href="' . $this->href('listpages', $this->config['root_page'], 'tags=' . urlencode($tag['value'])) . '">' . $tag['value'] . '</a>' . "\n";
         }
     }
     $outputselecttag = '';
@@ -49,7 +47,6 @@ if (is_array($tab_tous_les_tags)) {
 }
 
 $text = '';
-// affiche le resultat de la recherche
 $resultat = $tagsManager->getPagesByTags($tags, $type, $nb, $tri, $template, $class, $lienedit);
 if ($resultat) {
     $aclService = $this->services->get(YesWiki\Core\Service\AclService::class);
