@@ -130,14 +130,14 @@ class ListController extends YesWikiController
         ]);
     }
 
-    /** The list editor's address for the list page $tag, or null when $tag holds no list. */
-    public function editUrl(string $tag): ?string
+    /** The list editor for the list page $tag, or null when $tag holds no list the user may write. */
+    public function editor(string $tag): ?string
     {
-        if (!$this->listManager->isList($tag)) {
+        if (!$this->listManager->isList($tag) || !$this->aclService->hasAccess('write', $tag)) {
             return null;
         }
 
-        return $this->wiki->href('', 'BazaR', ['vue' => 'listes', 'action' => 'modif_liste', 'idliste' => $tag], false);
+        return $this->update($tag);
     }
 
     public function translate($id)

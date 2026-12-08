@@ -16,8 +16,9 @@ class __EditHandler extends YesWikiHandler
         $entryController = $this->getService(EntryController::class);
 
         $tag = $this->wiki->GetPageTag();
-        if ($this->wiki->HasAccess('write') && ($editorUrl = $this->getService(FormController::class)->editUrl($tag) ?? $this->getService(ListController::class)->editUrl($tag))) {
-            $this->wiki->Redirect($editorUrl);
+        $editor = $this->isWikiHibernated() ? null : $this->getService(FormController::class)->editor($tag) ?? $this->getService(ListController::class)->editor($tag);
+        if ($editor !== null) {
+            $this->wiki->exit($this->wiki->Header() . '<div class="page">' . $editor . '</div>' . $this->wiki->Footer());
         }
         if ($this->wiki->HasAccess('write') && $entryManager->isEntry($tag)) {
             $this->output = '<div class="page">';

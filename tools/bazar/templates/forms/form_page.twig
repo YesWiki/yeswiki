@@ -1,19 +1,28 @@
+{% if message %}
+  <div class="alert alert-{{ message == 'BAZ_NEED_ADMIN_RIGHTS' ? 'danger' : 'success' }}">
+    <a data-dismiss="alert" class="close" type="button">&times;</a>
+    {{ _t(message) }}
+  </div>
+{% endif %}
+
 <div class="bazar-form-page">
+  <h1>
+    {% if listUrl %}
+      <a href="{{ listUrl }}">{{ form.bn_label_nature }}</a>
+    {% else %}
+      {{ form.bn_label_nature }}
+    {% endif %}
+  </h1>
   {% if form.bn_description %}
     <p class="lead">{{ form.bn_description }}</p>
   {% endif %}
   <p>
-    {% if editUrl %}
-      <a class="btn btn-primary" href="{{ editUrl }}"><i class="fa fa-pencil-alt"></i> {{ _t('BAZ_MODIFIER_FORMULAIRE') }}</a>
+    {% if createUrl %}
+      <a class="btn btn-primary" href="{{ createUrl }}"><i class="fa fa-plus"></i> {{ _t('BAZ_SAISIR_UNE_NOUVELLE_FICHE') }}</a>
     {% endif %}
-    <a class="btn btn-default" href="{{ entriesUrl }}"><i class="fa fa-search"></i> {{ _t('BAZ_SEE_FORM_ENTRIES') }}</a>
-    <a class="btn btn-default" href="{{ createUrl }}"><i class="fa fa-plus"></i> {{ _t('BAZ_ADD_NEW_ENTRY') }}</a>
-    <span class="label label-default">{{ _t('BAZ_ID') }} {{ form.bn_id_nature }}</span>
+    {% if editUrl %}
+      <a class="btn btn-default" href="{{ editUrl }}"><i class="fa fa-pencil-alt"></i> {{ _t('BAZ_MODIFIER_FORMULAIRE') }}</a>
+    {% endif %}
   </p>
-  <h3>{{ _t('BAZ_PREVIEW') }}</h3>
-  <fieldset class="well" disabled>
-    {% for input in renderedInputs %}
-      {{ input|raw }}
-    {% endfor %}
-  </fieldset>
+  {{ body|raw }}
 </div>

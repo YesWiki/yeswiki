@@ -5,7 +5,6 @@ namespace YesWiki\Bazar\Controller;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\Security\Csrf\Exception\TokenNotFoundException;
 use Tamtamchik\SimpleFlash\Flash;
-use YesWiki\Bazar\Field\BazarField;
 use YesWiki\Bazar\Field\MapField;
 use YesWiki\Bazar\Service\ActivityPubInbox;
 use YesWiki\Bazar\Service\ActivityPubProfiles;
@@ -23,6 +22,8 @@ class FormController extends YesWikiController
     private const TRANSLATION_CAPTIONS = ['label', 'helper', 'default', 'form_text', 'view_text', 'form_titles', 'view_titles'];
 
     protected $csrfTokenController;
+    private const SCREEN_MESSAGES = ['BAZ_FORMULAIRE_MODIFIE', 'BAZ_NEED_ADMIN_RIGHTS'];
+
     protected $formManager;
     protected $securityController;
     protected $activityPubService;
@@ -155,37 +156,38 @@ class FormController extends YesWikiController
         return $this->wiki->redirect($this->wiki->href('', '', ['vue' => 'formulaire', 'msg' => 'BAZ_NEED_ADMIN_RIGHTS'], false));
     }
 
-    /** What a form page defines, as its fields would appear, with links to its entries and, for a form editor, to its editor. */
+    /** A form's own screen, at its tag: its entries in an accordion, or the entry form when a new entry is asked for. */
     public function view(array $page): string
     {
         $form = $this->formManager->getFromRawData(['body' => (string)($page['body'] ?? '')]);
         if (empty($form)) {
             return $this->render('@templates/alert-message.twig', ['type' => 'danger', 'message' => _t('BAZ_PAS_DE_FORM_AVEC_CET_ID')]);
         }
-        $renderedInputs = [];
-        foreach ($form['prepared'] as $field) {
-            if ($field instanceof BazarField) {
-                $renderedInputs[] = $field->renderInputIfPermitted(null);
-            }
-        }
+        $query = $this->getRequest()->query;
+        $id = $form['bn_id_nature'];
+        $creating = $query->get('vue') === 'saisir';
+        $message = $query->get('msg');
 
         return $this->render('@bazar/forms/form_page.twig', [
             'form' => $form,
-            'renderedInputs' => $renderedInputs,
+            'message' => in_array($message, self::SCREEN_MESSAGES, true) ? $message : null,
+            'listUrl' => $creating ? $this->wiki->href('', (string)$page['tag']) : null,
+            'createUrl' => $creating ? null : $this->wiki->href('', (string)$page['tag'], ['vue' => 'saisir'], false),
             'editUrl' => $this->getService(Guard::class)->isAllowed('saisie_formulaire') ? $this->wiki->href('edit', (string)$page['tag']) : null,
-            'entriesUrl' => $this->wiki->href('', 'BazaR', ['vue' => 'consulter', 'id' => $form['bn_id_nature']], false),
-            'createUrl' => $this->wiki->href('', 'BazaR', ['vue' => 'saisir', 'id' => $form['bn_id_nature']], false),
+            'body' => $creating
+                ? $this->wiki->Action('bazar', 0, ['vue' => 'saisir', 'action' => 'saisir_fiche', 'id' => $id, 'voirmenu' => '0'])
+                : $this->wiki->Action('bazarliste', 0, ['id' => $id, 'template' => 'liste_accordeon']),
         ]);
     }
 
-    /** The form editor's address for the form page $tag, or null when $tag holds no form. */
-    public function editUrl(string $tag): ?string
+    /** The form editor for the form page $tag, or null when $tag holds no form. */
+    public function editor(string $tag): ?string
     {
         if (!$this->formManager->isFormPage($tag) || !($id = $this->formManager->getOne($tag)['bn_id_nature'] ?? null)) {
             return null;
         }
 
-        return $this->wiki->href('', 'BazaR', ['vue' => 'formulaire', 'action' => 'modif', 'idformulaire' => $id], false);
+        return $this->update($id);
     }
 
     public function translate($id)
