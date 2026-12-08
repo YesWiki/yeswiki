@@ -3,7 +3,7 @@
 const TIMEOUT = 10;
 const START_TLS = '1.3.6.1.4.1.1466.20037';
 
-[, $repliesFile, $logFile] = $argv + [null, '', ''];
+[, $repliesFile, $logFile] = $_SERVER['argv'] + [null, '', ''];
 $script = json_decode((string)file_get_contents((string)$repliesFile), true);
 if (!is_array($script)) {
     fwrite(STDERR, "usage: php stub-server.php <replies.json> <requests.log>\n");

@@ -86,7 +86,9 @@ class ActionParametersCarryQuotesTest extends YesWikiTestCase
         $document = new \DOMDocument();
         @$document->loadHTML('<?xml encoding="utf-8"?><body>' . $html . '</body>');
 
-        return (new \DOMXPath($document))->query('//*[@data-injected]')->length > 0;
+        $found = (new \DOMXPath($document))->query('//*[@data-injected]');
+
+        return $found === false || $found->length > 0;
     }
 
     /**
