@@ -103,6 +103,9 @@ class EntryController extends YesWikiController
             $entry = $entryId;
             $entryId = $entry['id_fiche'];
         } elseif ($entryId) {
+            if (!$this->aclService->hasAccess('read', (string)$entryId, $userNameForRendering ?? '')) {
+                return '<div class="alert alert-danger">' . _t('ERROR_NO_ACCESS') . '</div>';
+            }
             $entry = $this->entryManager->getOne($entryId, false, $time, empty($userNameForRendering), false, $userNameForRendering);
             if (!$entry) {
                 return '<div class="alert alert-danger">' . _t('BAZ_PAS_DE_FICHE_AVEC_CET_ID') . ' : ' . $entryId . '</div>';
