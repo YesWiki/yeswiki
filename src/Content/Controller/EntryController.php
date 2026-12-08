@@ -135,7 +135,7 @@ class EntryController extends YesWikiController
 
                 ?? $this->builtInContentAsEntry((string)$entryId, $time === '' || $time === null ? null : $time, $userNameForRendering);
             if (!$entry) {
-                return '<div class="alert alert-danger">' . _t('BAZ_PAS_DE_FICHE_AVEC_CET_ID') . ' : ' . $entryId . '</div>';
+                return '<div class="alert alert-danger">' . _t('BAZ_PAS_DE_FICHE_AVEC_CET_ID') . ' : ' . htmlspecialchars((string)$entryId) . '</div>';
             }
         } else {
             return '<div class="alert alert-danger">' . _t('BAZ_PAS_D_ID_DE_FICHE_INDIQUEE') . '</div>';
@@ -206,7 +206,7 @@ class EntryController extends YesWikiController
                         '@core/alert-message.twig',
                         [
                             'type' => 'info',
-                            'message' => str_replace('{{nb}}', $entry['form_id'], _t('BAZ_PAS_DE_FORM_AVEC_ID_DE_CETTE_FICHE')),
+                            'message' => str_replace('{{nb}}', htmlspecialchars((string)$entry['form_id']), _t('BAZ_PAS_DE_FORM_AVEC_ID_DE_CETTE_FICHE')),
                         ],
                     );
                 }
@@ -415,11 +415,11 @@ class EntryController extends YesWikiController
     {
         $entry = $this->entryManager->getUntranslated($entryId);
         if (empty($entry)) {
-            return '<div class="alert alert-danger">' . _t('BAZ_PAS_DE_FICHE_AVEC_CET_ID') . ' : ' . $entryId . '</div>';
+            return '<div class="alert alert-danger">' . _t('BAZ_PAS_DE_FICHE_AVEC_CET_ID') . ' : ' . htmlspecialchars((string)$entryId) . '</div>';
         }
         $form = $this->formManager->getOne($entry['form_id']);
         if (empty($form)) {
-            return '<div class="alert alert-danger">' . str_replace('{{nb}}', $entry['form_id'], _t('BAZ_PAS_DE_FORM_AVEC_ID_DE_CETTE_FICHE')) . '</div>';
+            return '<div class="alert alert-danger">' . str_replace('{{nb}}', htmlspecialchars((string)$entry['form_id']), _t('BAZ_PAS_DE_FORM_AVEC_ID_DE_CETTE_FICHE')) . '</div>';
         }
 
         $translatable = $this->getService(TranslatableContent::class);

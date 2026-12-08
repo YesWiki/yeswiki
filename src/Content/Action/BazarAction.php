@@ -185,7 +185,7 @@ class BazarAction extends YesWikiAction implements RegisteredAction, ProvidesCom
                     case self::ACTION_ENTRY_CREATE:
                         return $entryController->create(CurrentRequest::input($req, 'form_id') ?? CurrentRequest::input($req, 'id') ?? $this->arguments['id']['locals'][0], $this->arguments['redirecturl']);
                     case self::ACTION_ENTRY_EDIT:
-                        return $entryController->update(CurrentRequest::input($req, 'tag'));
+                        return $entryController->update($this->requestedTag($req));
                     case self::ACTION_ENTRY_DELETE:
                         if (!$this->getService(RequestGuard::class)->linkIsSigned($req)) {
                             return $this->render('@core/alert-message.twig', ['type' => 'danger', 'message' => _t('CSRF_TOKEN_FAIL_ERROR')]);
@@ -317,7 +317,7 @@ class BazarAction extends YesWikiAction implements RegisteredAction, ProvidesCom
             default:
                 switch ($action) {
                     case self::ACTION_ENTRY_VIEW:
-                        return $entryController->view(CurrentRequest::input($req, 'tag'), CurrentRequest::input($req, 'time', ''));
+                        return $entryController->view($this->requestedTag($req), CurrentRequest::input($req, 'time', ''));
                     case self::ACTION_SEARCH:
                     default:
                         $formScreen = $this->formScreenFor($view, $action, $req);
@@ -352,5 +352,13 @@ class BazarAction extends YesWikiAction implements RegisteredAction, ProvidesCom
         unset($params[self::URL_VIEW_PARAM], $params[self::URL_ACTION_PARAM], $params['id'], $params['form_id']);
 
         return $urlFormatter->href('', $tag, $params, false);
+    }
+
+    /** The entry tag the request asks for, or an empty string when it is anything but a string. */
+    private function requestedTag(Request $req): string
+    {
+        $tag = CurrentRequest::input($req, 'tag');
+
+        return is_string($tag) ? $tag : '';
     }
 }
