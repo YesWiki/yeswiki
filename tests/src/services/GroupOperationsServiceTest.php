@@ -58,16 +58,37 @@ class GroupOperationsServiceTest extends YesWikiTestCase
         return $groupName;
     }
 
+    /** @var array<string, string> each invented user, with the prefix of its email */
+    private static array $users = [];
+
     private static function createUser(string $emailPrefix): string
     {
         self::$usersToClean[] = $name = StringUtilService::generateRandomString(10, self::CHARS_FOR_GROUP);
+        self::$users[$name] = $emailPrefix;
+        self::makeUser($name, $emailPrefix);
+
+        return $name;
+    }
+
+    private static function makeUser(string $name, string $emailPrefix): void
+    {
         static::getWiki()->services->get(UserOperationsService::class)->create([
             'name' => $name,
             'email' => $emailPrefix . '@example.com',
             'password' => $name,
         ]);
+    }
 
-        return $name;
+    /** Data providers run when the whole suite is collected, so a user they made may have been cleared by another class since. */
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $userManager = static::getWiki()->services->get(UserManager::class);
+        foreach (self::$users as $name => $emailPrefix) {
+            if (!$userManager->getOneByName($name)) {
+                self::makeUser($name, $emailPrefix);
+            }
+        }
     }
 
     public static function tearDownAfterClass(): void
@@ -93,6 +114,7 @@ class GroupOperationsServiceTest extends YesWikiTestCase
         }
         self::$groupsToClean = [];
         self::$usersToClean = [];
+        self::$users = [];
 
         parent::tearDownAfterClass();
     }

@@ -25,7 +25,6 @@ class AdminContentControllerThemeFilterTest extends YesWikiTestCase
     {
         $reflection = new \ReflectionClass($controller);
         $method = $reflection->getMethod('buildWhere');
-        $method->setAccessible(true);
 
         return $method->invoke($controller, $db, '', 'all', '', '', '', $themeFilter);
     }

@@ -46,6 +46,12 @@ class ComponentSettingsTest extends YesWikiTestCase
         $this->assertSame('{{section bgcolor="#ff0000" class="full-width cover"}}', $this->roundTrip('section bgcolor="#ff0000" class="full-width cover"'));
     }
 
+    public function testASettingNamedLikeTheParameterItWritesToKeepsItsValue(): void
+    {
+        $this->assertSame('{{panel class="panel-primary" title="Mon titre"}}', $this->roundTrip('panel title="Mon titre" class="panel-primary"'));
+        $this->assertSame('{{panel class="panel-primary maclasse" title="Mon titre"}}', $this->roundTrip('panel title="Mon titre" class="panel-primary maclasse"'));
+    }
+
     public function testAParameterNoSettingDrawsIsKept(): void
     {
         $this->assertStringContainsString('madeup="kept"', $this->roundTrip('button text="Hello" madeup="kept"'));

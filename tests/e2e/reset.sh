@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Installs a fresh wiki for the next spec, on any driver and any runtime: fpm, the binary, or the replicas deploy/kind/run.sh puts on a cluster.
 # Usage: YESWIKI_TEST_DRIVER=mysql|pgsql|sqlite YESWIKI_TEST_RUNTIME=fpm|binary|cluster bash tests/e2e/reset.sh
 
@@ -96,6 +96,7 @@ case "$RUNTIME" in
     BASE_URL="${YESWIKI_TEST_BASE_URL:-http://yeswiki-web/?}"
 
     rm -f "${INSTANCE}/test.config.php" "${INSTANCE}/${YESWIKI_CONFIG_FILE:-yeswiki.config.php}" "${INSTANCE}/private/.env"
+    rm -rf "${INSTANCE}/private/backups"
     rm -rf "${INSTANCE}/cache/"* 2>/dev/null || true
     drop_and_create
 

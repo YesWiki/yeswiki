@@ -22,7 +22,6 @@ class WorkerContainerCacheTest extends YesWikiTestCase
         $wiki = $this->getWiki();
 
         $directory = new \ReflectionProperty($wiki, 'containerDirectory');
-        $directory->setAccessible(true);
         $path = $directory->getValue($wiki);
 
         $this->assertIsString($path, 'the container directory could not be derived at all');
@@ -44,7 +43,6 @@ class WorkerContainerCacheTest extends YesWikiTestCase
         $wiki = $this->getWiki();
 
         $directory = new \ReflectionProperty($wiki, 'containerDirectory');
-        $directory->setAccessible(true);
         $was = $directory->getValue($wiki);
 
         $directory->setValue($wiki, sys_get_temp_dir() . '/a-container-directory-that-was-cleared');
@@ -81,20 +79,12 @@ class WorkerContainerCacheTest extends YesWikiTestCase
     public function testStoredSettingsSavedElsewhereDoNotSendTheNextRequestBack(): void
     {
         $wiki = $this->getWiki();
-        $settings = new \ReflectionProperty($wiki, 'settingsVersion');
-        $booted = new \ReflectionProperty($wiki, 'bootedCacheDir');
-        $wasSettings = $settings->getValue($wiki);
-        $wasBooted = $booted->getValue($wiki);
-        $booted->setValue($wiki, (new YesWikiKernel($wiki, $wiki->getEnvironment()))->getCacheDir());
-        $settings->setValue($wiki, 'a version saved before another worker stored new settings');
 
-        try {
+        $this->withBootedCacheDir($wiki, function () use ($wiki): void {
+            (new \ReflectionProperty($wiki, 'settingsVersion'))->setValue($wiki, 'a version saved before another worker stored new settings');
             $this->assertTrue($wiki->configurationChanged());
             $this->assertFalse($wiki->cannotServeTheNextRequest());
-        } finally {
-            $settings->setValue($wiki, $wasSettings);
-            $booted->setValue($wiki, $wasBooted);
-        }
+        });
     }
 
     /** A blocking queue consumer is told the same thing, through the ConfigurationWatch the runtime binds at boot. */
@@ -122,9 +112,9 @@ class WorkerContainerCacheTest extends YesWikiTestCase
         $wiki = $this->getWiki();
         $watch = $wiki->services->get(ConfigurationWatch::class);
         $directory = new \ReflectionProperty($wiki, 'containerDirectory');
-        $wasDirectory = $directory->getValue($wiki);
 
-        $this->withBootedCacheDir($wiki, function () use ($watch, $wiki, $directory, $wasDirectory): void {
+        $this->withBootedCacheDir($wiki, function () use ($watch, $wiki, $directory): void {
+            $wasDirectory = $directory->getValue($wiki);
             try {
                 $this->assertFalse($watch->changedSinceBoot());
                 $directory->setValue($wiki, sys_get_temp_dir() . '/a-container-directory-that-was-cleared');
@@ -141,7 +131,8 @@ class WorkerContainerCacheTest extends YesWikiTestCase
         $wiki = $this->getWiki();
         $onDisk = new YesWikiKernel($wiki, 'test');
         $readBeforeTheSave = new YesWikiKernel($wiki, 'test', md5('the configuration before the save'));
-        $readJustNow = new YesWikiKernel($wiki, 'test', (string)md5_file(ConfigurationFileProvider::getConfigFileFromEnv()));
+        $file = ConfigurationFileProvider::getConfigFileFromEnv();
+        $readJustNow = new YesWikiKernel($wiki, 'test', is_file($file) ? (string)md5_file($file) : '');
 
         $this->assertNotSame($onDisk->getCacheDir(), $readBeforeTheSave->getCacheDir());
         $this->assertSame($onDisk->getCacheDir(), $readJustNow->getCacheDir());
@@ -166,17 +157,28 @@ class WorkerContainerCacheTest extends YesWikiTestCase
         }
     }
 
-    /** Runs $test as a worker that booted on the configuration as it is now would see it, then puts the wiki back. */
+    /** Runs $test as a worker that booted just now would: on today's configuration, a container that is there and the templates as last cleared, whatever earlier tests cleared; then puts the wiki back. */
     private function withBootedCacheDir(YesWikiRuntime $wiki, callable $test): void
     {
         $booted = new \ReflectionProperty($wiki, 'bootedCacheDir');
-        $was = $booted->getValue($wiki);
+        $directory = new \ReflectionProperty($wiki, 'containerDirectory');
+        $stamp = new \ReflectionProperty($wiki, 'templatesStamp');
+        $was = [$booted->getValue($wiki), $directory->getValue($wiki), $stamp->getValue($wiki)];
+        $container = sys_get_temp_dir() . '/yw-booted-container-' . getmypid();
+        is_dir($container) || mkdir($container);
         $booted->setValue($wiki, (new YesWikiKernel($wiki, $wiki->getEnvironment()))->getCacheDir());
+        $directory->setValue($wiki, $container);
+        $current = @file_get_contents(CacheClearer::TEMPLATES_STAMP);
+        $stamp->setValue($wiki, $current === false ? '' : $current);
 
         try {
             $this->onTheSettingsAsTheyAre($wiki, $test);
         } finally {
-            $booted->setValue($wiki, $was);
+            [$wasBooted, $wasDirectory, $wasStamp] = $was;
+            $booted->setValue($wiki, $wasBooted);
+            $directory->setValue($wiki, $wasDirectory);
+            $stamp->setValue($wiki, $wasStamp);
+            @rmdir($container);
         }
     }
 

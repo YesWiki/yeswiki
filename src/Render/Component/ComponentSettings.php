@@ -6,6 +6,7 @@ use YesWiki\Content\Service\FileManager;
 use YesWiki\Content\Service\FormManager;
 use YesWiki\Content\Service\MenuManager;
 use YesWiki\Kernel\Service\UrlFormatter;
+use YesWiki\Render\Service\ActionRunner;
 
 /**
  * The settings rail of a Component, worked out on the server: the values a tag holds, what the panel shows of them,
@@ -186,7 +187,7 @@ class ComponentSettings
         $tag = $this->tagOf($component, $state['values']);
         $code = '{{' . $tag;
         foreach ($params as $name => $value) {
-            $code .= ' ' . $name . '="' . $value . '"';
+            $code .= ' ' . $name . '="' . ActionRunner::writtenParameter((string)$value) . '"';
         }
         $code .= '}}';
         if (!empty($component['isWrapper']) && !$editing) {
@@ -343,6 +344,7 @@ class ComponentSettings
         $state = ['values' => $values, 'special' => [], 'rest' => []];
         foreach (self::sharedTargets($configs) as $target => $names) {
             $tokens = preg_split('/\s+/', trim((string)($values[$target] ?? ''))) ?: [];
+            unset($state['values'][$target]);
             $claimed = [];
             foreach ($names as $name) {
                 $mine = array_values(array_intersect(self::tokensOf($configs[$name]), $tokens));
@@ -354,7 +356,6 @@ class ComponentSettings
                 }
             }
             $state['rest'][$target] = implode(' ', array_filter($tokens, static fn ($t) => $t !== '' && !in_array($t, $claimed, true)));
-            unset($state['values'][$target]);
         }
         foreach ($configs as $name => $config) {
             $type = $config['type'] ?? '';

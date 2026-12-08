@@ -9,6 +9,8 @@ use YesWiki\Kernel\Service\CacheClearer;
 use YesWiki\Kernel\Service\Lock\FileLocks;
 use YesWiki\Kernel\Service\Queue\QueueHolderLock;
 
+require_once 'tests/src/Kernel/QueueTestKit.php';
+
 /** What a holder lock says, from another process, about whoever took a claim or runs a pass: still there, gone, or nothing to tell. */
 #[CoversClass(QueueHolderLock::class)]
 class QueueHolderLockTest extends TestCase

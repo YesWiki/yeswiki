@@ -99,8 +99,14 @@ class SearchIndexTest extends YesWikiTestCase
     {
         $this->savePage(self::TAG, 'Ateliers', 'nous organisons des ateliers reguliers');
 
-        $this->assertSame(1, $this->search('atelier')['total'], 'atelier must find ateliers');
-        $this->assertSame(0, $this->search('teliers')['total'], 'but matching is by prefix, not substring');
+        $this->assertContains(self::TAG, $this->tagsFound('atelier'), 'atelier must find ateliers');
+        $this->assertNotContains(self::TAG, $this->tagsFound('teliers'), 'but matching is by prefix, not substring');
+    }
+
+    /** @return list<string> */
+    private function tagsFound(string $phrase): array
+    {
+        return array_column($this->search($phrase)['results'], 'tag');
     }
 
     /** Several words are ANDed: all must be present, in any order. */

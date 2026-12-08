@@ -26,6 +26,6 @@
   {% else %}
     <h1>{{ _t('ONBOARDING_PENDING_TITLE') }}</h1>
     <p>{{ _t('ONBOARDING_PENDING_TEXT') }}</p>
-    <p><a class="yw-btn yw-btn--primary" href="{{ url({ tag: 'user' }) }}">{{ _t('ONBOARDING_SIGN_IN') }}</a></p>
+    <p><a class="yw-btn yw-btn--primary" href="{{ sign_in_url }}">{{ _t('ONBOARDING_SIGN_IN') }}</a></p>
   {% endif %}
 </section>

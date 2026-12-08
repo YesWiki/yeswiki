@@ -153,7 +153,9 @@ class PageEditFormFieldsTest extends YesWikiTestCase
 
         try {
             $_POST = [];
-            $currentRequest->replace(Request::createFromGlobals());
+            $blank = Request::createFromGlobals();
+            $blank->query->set('template', '');
+            $currentRequest->replace($blank);
             $output = $performer->run('edit', 'handler', []);
 
             $this->assertMatchesRegularExpression(

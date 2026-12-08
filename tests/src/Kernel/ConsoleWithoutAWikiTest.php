@@ -44,7 +44,9 @@ class ConsoleWithoutAWikiTest extends YesWikiTestCase
     {
         $this->getWiki();
         $bare = tempnam(sys_get_temp_dir(), 'yw-no-root-page-');
-        file_put_contents($bare, preg_replace('/^\s*\'root_page\'\s*=>.*$/m', '', (string)file_get_contents(\YESWIKI_INSTANCE_DIR . '/yeswiki.config.php')));
+        $file = \YESWIKI_INSTANCE_DIR . '/yeswiki.config.php';
+        $source = is_file($file) ? (string)file_get_contents($file) : "<?php\n\$yeswikiConfig = [];\n";
+        file_put_contents($bare, preg_replace('/^\s*\'root_page\'\s*=>.*$/m', '', $source));
         $was = getenv('YESWIKI_CONFIG_FILE');
         putenv('YESWIKI_CONFIG_FILE=' . $bare);
 

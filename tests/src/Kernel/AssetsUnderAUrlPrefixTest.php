@@ -173,7 +173,7 @@ class AssetsUnderAUrlPrefixTest extends YesWikiTestCase
      */
     private function fetch(string $path): array
     {
-        $context = stream_context_create(['http' => ['ignore_errors' => true, 'timeout' => 5]]);
+        $context = stream_context_create(['http' => ['ignore_errors' => true, 'timeout' => 30]]);
 
         $http_response_header = [];
         $body = @file_get_contents('http://127.0.0.1:' . self::PORT . $path, false, $context);

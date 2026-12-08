@@ -193,8 +193,9 @@ export function dropOrphanWidthLines(markdown) {
     .join('\n')
 }
 
-/** The reverse, and deliberately narrower than the wrapping: only a fence of ours whose whole body is one tag is unwrapped. */
-export function unfenceComponents(markdown) {
+/** The reverse, and deliberately narrower than the wrapping: only a fence of ours whose whole body is one tag is unwrapped; `written` gives each tag as the document holds it, since Lute decodes the entities in a fence. */
+export function unfenceComponents(markdown, written = []) {
+  const tags = [...written]
   const lines = String(markdown).split('\n')
   const opening = new RegExp(
     `^(\`{3,})(${[...FENCE_LANGUAGES].reverse().join('|')})[ \t]*$`,
@@ -203,6 +204,7 @@ export function unfenceComponents(markdown) {
 
   for (let i = 0; i < lines.length; i += 1) {
     const fence = opening.exec(lines[i])
+    const tag = fence ? tags.shift() : undefined
     const body = lines[i + 1]
     const closing = lines[i + 2]
     if (
@@ -214,7 +216,7 @@ export function unfenceComponents(markdown) {
     ) {
       const attached = fence[2].slice(FENCE_LANGUAGE.length)
       if (/above|around/.test(attached) && out[out.length - 1] === '') out.pop()
-      out.push(body)
+      out.push(tag !== undefined && decodeEntities(tag) === body ? tag : body)
       i += 2
       if (/below|around/.test(attached) && lines[i + 1] === '') i += 1
     } else {
@@ -223,6 +225,18 @@ export function unfenceComponents(markdown) {
   }
 
   return out.join('\n')
+}
+
+/** Each top-level component's tag as its block holds it, entities included, in document order. */
+export function writtenTags(content) {
+  return [...(content?.children ?? [])].map(blockTag).filter((tag) => tag)
+}
+
+function decodeEntities(text) {
+  const element = document.createElement('textarea')
+  element.innerHTML = text
+
+  return element.value
 }
 
 /** The block Lute would have built for that fence, built by hand -- so that a component inserted from the palette can be dropped straight into the document instead of going through setValue(), which would rebuild every widget on the page (and reload every preview iframe in it) for the sake of adding one. */
@@ -366,7 +380,7 @@ export function renderComponent(previewElement, pendingTag = null) {
 const wrapperPaints = new Map()
 const PAINT_MARK = 'ywpaintmark'
 
-/** Empty a rendered wrapper but for the elements between its box and where its content goes, whose borders and padding set that content in. */
+/** Empty a rendered wrapper but for the elements between its box and where its content goes, and what comes before them, like a panel's heading; the way in is marked. */
 function keepOnlyTheWayIn(rendered) {
   const mark = [...rendered.querySelectorAll('p')].find(
     (paragraph) => paragraph.textContent.trim() === PAINT_MARK,
@@ -375,14 +389,22 @@ function keepOnlyTheWayIn(rendered) {
   let holder = mark?.parentElement ?? null
   if (!holder || !rendered.contains(holder)) holder = rendered
   while (holder) {
+    let before = keep !== null
     ;[...holder.childNodes].forEach((child) => {
-      if (child !== keep) child.remove()
+      if (child === keep) {
+        before = false
+        child.setAttribute(WAY_IN, '')
+      } else if (!before || child.nodeType !== Node.ELEMENT_NODE) {
+        child.remove()
+      }
     })
     if (holder === rendered) break
     keep = holder
     holder = holder.parentElement
   }
 }
+
+const WAY_IN = 'data-yw-way-in'
 
 function wrapperPaint(openTag, attributeLine = '') {
   const key = `${attributeLine}\n${openTag}`
@@ -875,13 +897,18 @@ function spaceRegions(content, regions) {
 /** How far in from a paint's outer edge its content starts: the borders and padding of every element on the way in, and a column's own gutter for a group of columns. */
 function innerEdge(paint) {
   const edge = { top: 0, right: 0, bottom: 0, left: 0 }
-  for (let element = paint; element; element = element.firstElementChild) {
+  for (let element = paint; element; element = wayInFrom(element)) {
     const style = getComputedStyle(element)
     ;['Top', 'Right', 'Bottom', 'Left'].forEach((side) => {
       edge[side.toLowerCase()] +=
         (parseFloat(style[`border${side}Width`]) || 0) +
         (parseFloat(style[`padding${side}`]) || 0)
     })
+    const next = wayInFrom(element)
+    for (let sibling = next?.previousElementSibling; sibling;) {
+      edge.top += outerHeight(sibling)
+      sibling = sibling.previousElementSibling
+    }
   }
   if (paint.classList.contains('yw-row')) {
     const column = document.createElement('div')
@@ -894,6 +921,23 @@ function innerEdge(paint) {
   }
 
   return edge
+}
+
+/** The child a paint's content goes through, when the wrapper has more than one. */
+function wayInFrom(element) {
+  return (
+    element.querySelector(`:scope > [${WAY_IN}]`) ?? element.firstElementChild
+  )
+}
+
+function outerHeight(element) {
+  const style = getComputedStyle(element)
+
+  return (
+    element.getBoundingClientRect().height +
+    (parseFloat(style.marginTop) || 0) +
+    (parseFloat(style.marginBottom) || 0)
+  )
 }
 
 /** How far a paint reaches out past the blocks it holds, on each side. */

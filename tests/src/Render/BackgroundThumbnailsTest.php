@@ -20,7 +20,6 @@ class BackgroundThumbnailsTest extends YesWikiTestCase
         $blue = imagecolorallocate($image, 10, 120, 200);
         imagefilledrectangle($image, 0, 0, 7, 5, $blue === false ? 0 : $blue);
         imagejpeg($image, self::DIR . '/phpstan-ratchet-fixture.jpg');
-        imagedestroy($image);
     }
 
     protected function tearDown(): void

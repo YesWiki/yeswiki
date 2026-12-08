@@ -49,7 +49,6 @@ class AdminLogsApiControllerTest extends YesWikiTestCase
     private function buildWhere(array $query): array
     {
         $method = new \ReflectionMethod(AdminLogsApiController::class, 'buildWhere');
-        $method->setAccessible(true);
 
         return $method->invoke($this->controller(), $this->db(), new Request($query));
     }
@@ -62,7 +61,6 @@ class AdminLogsApiControllerTest extends YesWikiTestCase
     private function present(array $row): array
     {
         $method = new \ReflectionMethod(AdminLogsApiController::class, 'present');
-        $method->setAccessible(true);
 
         return $method->invoke($this->controller(), $row);
     }

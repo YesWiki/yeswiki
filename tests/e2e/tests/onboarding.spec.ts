@@ -17,6 +17,24 @@ test('a visitor is told the wiki is being set up', async ({ page }) => {
   ).toHaveCount(0)
 })
 
+test('signing in from the waiting screen comes back to the home page', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page
+    .locator('.yw-onboarding')
+    .getByRole('link', { name: 'Se connecter' })
+    .click()
+
+  const form = '.yw-account-guest__card .login-form'
+  await page.fill(`${form} input[name="name"]`, ADMIN_USERNAME)
+  await page.fill(`${form} input[name="password"]`, ADMIN_PASSWORD)
+  await page.click(`${form} button[type="submit"]`)
+
+  await expect(page).toHaveURL(/PagePrincipale$/)
+  await expect(page.locator('.yw-onboarding__starter')).toHaveCount(4)
+})
+
 test('an admin picks a Starter and gets its pages, its menu entry and a home page', async ({
   page,
 }) => {

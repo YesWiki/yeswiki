@@ -39,11 +39,23 @@ class ActionRunner
 
         if (preg_match_all('/([a-zA-Z0-9_]*)="(.*)"/U', $vars_temp, $matches)) {
             for ($a = 0; $a < count($matches[1]); $a++) {
-                $vars[$matches[1][$a]] = $matches[2][$a];
+                $vars[$matches[1][$a]] = self::parameterValue($matches[2][$a]);
             }
         }
 
         return $this->run($action, $vars);
+    }
+
+    /** A parameter value as written between its double quotes, where a double quote is written `&quot;`. */
+    public static function parameterValue(string $written): string
+    {
+        return str_replace('&quot;', '"', $written);
+    }
+
+    /** A value written so it can sit between the double quotes of a parameter. */
+    public static function writtenParameter(string $value): string
+    {
+        return str_replace('"', '&quot;', $value);
     }
 
     /**

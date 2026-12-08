@@ -164,7 +164,7 @@ class TemplateEngine
         });
 
         $this->addTwigHelper('b64', function ($pValue) {
-            return base64_encode($pValue);
+            return base64_encode((string)$pValue);
         });
 
         $this->addTwigHelper('url', function ($options) {

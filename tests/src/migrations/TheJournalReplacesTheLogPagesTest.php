@@ -102,7 +102,6 @@ class TheJournalReplacesTheLogPagesTest extends YesWikiTestCase
     private function step(\TheJournalReplacesTheLogPages $migration, string $name): int
     {
         $method = new \ReflectionMethod($migration, $name);
-        $method->setAccessible(true);
 
         return (int)$method->invoke($migration);
     }

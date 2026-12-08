@@ -296,7 +296,6 @@ class TransactionsTest extends YesWikiTestCase
         );
         // PDO puts the SQLSTATE in `code` itself, from inside the class; a test has to reach for it
         $code = new \ReflectionProperty(\Exception::class, 'code');
-        $code->setAccessible(true);
         $code->setValue($pdo, $sqlState);
 
         return new \Exception($pdo->getMessage() . ' -- while running: DELETE ...', 0, $pdo);

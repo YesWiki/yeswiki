@@ -73,7 +73,8 @@ class ProbesTest extends YesWikiTestCase
     {
         self::getWiki();
         $bare = tempnam(sys_get_temp_dir(), 'yw-readyz-');
-        file_put_contents($bare, preg_replace('/^\s*\'debug\'\s*=>.*$/m', '', (string)file_get_contents('yeswiki.config.php')));
+        $source = is_file('yeswiki.config.php') ? (string)file_get_contents('yeswiki.config.php') : "<?php\n\$yeswikiConfig = [];\n";
+        file_put_contents($bare, preg_replace('/^\s*\'debug\'\s*=>.*$/m', '', $source));
         $was = ['YESWIKI_CONFIG_FILE' => getenv('YESWIKI_CONFIG_FILE'), 'YESWIKI_REPLICATED' => getenv('YESWIKI_REPLICATED')];
         putenv('YESWIKI_CONFIG_FILE=' . $bare);
         putenv('YESWIKI_REPLICATED=1');

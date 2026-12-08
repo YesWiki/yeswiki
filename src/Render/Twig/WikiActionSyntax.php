@@ -2,6 +2,8 @@
 
 namespace YesWiki\Render\Twig;
 
+use YesWiki\Render\Service\ActionRunner;
+
 /** Compiles `{{name attr="value"}}`, the wiki's action syntax, into the Twig call it means, leaving every Twig construct alone. */
 final class WikiActionSyntax
 {
@@ -94,7 +96,7 @@ final class WikiActionSyntax
         preg_match_all('/([a-zA-Z0-9_-]+)="([^"]*)"/', $attributes, $pairs, PREG_SET_ORDER);
         $params = [];
         foreach ($pairs as [, $key, $value]) {
-            $params[$key] = $value;
+            $params[$key] = ActionRunner::parameterValue($value);
         }
 
         return [

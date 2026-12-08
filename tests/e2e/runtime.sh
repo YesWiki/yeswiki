@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Starts, stops or checks the runtime the browser suite is pointed at: fpm is already up, binary is started here.
 # Usage: bash tests/e2e/runtime.sh start|stop|running|crashed|url
 

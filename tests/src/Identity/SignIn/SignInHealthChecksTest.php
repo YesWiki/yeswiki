@@ -85,7 +85,7 @@ class SignInHealthChecksTest extends YesWikiTestCase
         $config = new RuntimeConfig();
         $config->bind($values);
         $registry = new ProviderRegistry($types ?? [$this->type('local'), $this->type('oidc'), $this->type('ldap')], $config);
-        $links = $this->createMock(AccountLinks::class);
+        $links = $this->createStub(AccountLinks::class);
         $links->method('countByProvider')->willReturn($counts);
 
         return new class($registry, $links, $ldapLoaded) extends SignInHealthChecks {

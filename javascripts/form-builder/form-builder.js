@@ -524,6 +524,9 @@ function renderPalette() {
       group: { name: 'fb', pull: 'clone', put: false },
       sort: false,
       animation: 150,
+      forceFallback: true,
+      fallbackOnBody: true,
+      fallbackTolerance: 4,
     })
   }
 }

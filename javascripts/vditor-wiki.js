@@ -7,6 +7,7 @@ import {
 import { legacyIconToSprite } from './yw-icon-map.js'
 import { restoreStashedValue, switchEditorTo } from './editor-switch.js'
 import { closeRails } from './editor-rails.js'
+import { editPanelTitle, panelTitleAt } from './vditor-panel-title.js'
 import { registerEditor } from './editor-handles.js'
 import ActionsBuilder from './actions-builder.js'
 import {
@@ -39,6 +40,7 @@ import {
   setPendingWrapper,
   tagOfBlock,
   unfenceComponents,
+  writtenTags,
   wrapperRegions,
 } from './vditor-components.js'
 import {
@@ -286,6 +288,7 @@ class ComponentEditor {
     this.cancelPendingPreview()
     setPendingWrapper(null)
     rewriteBlock(block, wikiCode)
+    paintWrappers(this.content)
     this.highlight(block)
     this.sync()
     this.recordUndo()
@@ -451,7 +454,12 @@ function initVditorWiki(textareaParam) {
   const toEditor = (text) =>
     fenceComponents(isTwigTemplate ? maskTwig(text) : text)
   const fromEditor = () => {
-    const text = dropOrphanWidthLines(unfenceComponents(editor.getValue()))
+    const text = dropOrphanWidthLines(
+      unfenceComponents(
+        editor.getValue(),
+        writtenTags(editor.vditor?.wysiwyg?.element),
+      ),
+    )
     return isTwigTemplate ? unmaskTwig(text) : text
   }
   const actionsBuilder = new ActionsBuilder()
@@ -632,9 +640,11 @@ function initVditorWiki(textareaParam) {
           componentEditor.setActive({ block: node })
         }
       })
+      container.addEventListener('mousedown', onPanelTitlePress, true)
       if (hidesCode) {
-        container.addEventListener('keydown', onKeyOnPickedWidget, true)
+        document.addEventListener('keydown', onKeyOnPickedWidget, true)
         container.addEventListener('keydown', onDeleteBeside, true)
+        container.addEventListener('keydown', onArrowUpUnderWidget, true)
         container.addEventListener('mousedown', keepCaretOffWidget, true)
       }
       componentEditor.content.addEventListener('keydown', onGridArrow, true)
@@ -944,7 +954,7 @@ function initVditorWiki(textareaParam) {
 
   let lastCaretBlock = null
 
-  /** A caret that lands in a widget's hidden code is moved on to the text beside it, the way it was travelling. */
+  /** A caret that lands in a widget's hidden code is moved on to the text beside it, the way it was travelling, opening a line above a widget with no text over it. */
   function leaveComponentCode(selection) {
     const block = componentEditor.topBlockOf(selection.focusNode)
     if (!isComponentBlock(block)) {
@@ -960,7 +970,7 @@ function initVditorWiki(textareaParam) {
       editableNear(blocks, index, down) ??
       (down
         ? paragraphAfter(blocks[blocks.length - 1])
-        : (editableNear(blocks, index, true) ?? paragraphAfter(block)))
+        : paragraphBefore(block))
     placeCaret(target, !down)
 
     return true
@@ -1000,11 +1010,60 @@ function initVditorWiki(textareaParam) {
     return true
   }
 
-  function paragraphAfter(block) {
+  /** A click in the room over a widget with no text above it puts the caret on a new line there. */
+  function clickedAboveAWidget(event) {
+    const content = componentEditor.content
+    if (event.target !== content) return false
+    const next = [...content.children].find(
+      (block) => block.getBoundingClientRect().top > event.clientY,
+    )
+    if (!isComponentBlock(next)) return false
+    const previous = next.previousElementSibling
+    if (previous && !isComponentBlock(previous)) return false
+    placeCaret(paragraphBefore(next), false)
+    componentEditor.setActive({ block: lastCaretBlock })
+
+    return true
+  }
+
+  /** The up arrow on the first line of text under a widget with no text above it opens a line over the widget, which the browser would never reach. */
+  function onArrowUpUnderWidget(event) {
+    if (event.key !== 'ArrowUp' || event.shiftKey) return
+    const selection = getSelection()
+    if (!selection.rangeCount || !selection.isCollapsed) return
+    const block = componentEditor.topBlockOf(selection.focusNode)
+    const widget = block?.previousElementSibling
+    if (isComponentBlock(block) || !isComponentBlock(widget)) return
+    const blocks = [...componentEditor.content.children]
+    if (editableNear(blocks, blocks.indexOf(widget), false)) return
+    const range = selection.getRangeAt(0)
+    const caret = range.getClientRects()[0] ?? block.getBoundingClientRect()
+    const line = parseFloat(getComputedStyle(block).lineHeight) || 20
+    if (caret.top - block.getBoundingClientRect().top > line * 0.8) return
+
+    event.preventDefault()
+    event.stopPropagation()
+    placeCaret(paragraphBefore(widget), false)
+  }
+
+  function emptyParagraph() {
     const paragraph = document.createElement('p')
     paragraph.setAttribute('data-block', '0')
     paragraph.appendChild(document.createElement('br'))
+
+    return paragraph
+  }
+
+  function paragraphAfter(block) {
+    const paragraph = emptyParagraph()
     block.after(paragraph)
+
+    return paragraph
+  }
+
+  function paragraphBefore(block) {
+    const paragraph = emptyParagraph()
+    block.before(paragraph)
 
     return paragraph
   }
@@ -1032,6 +1091,34 @@ function initVditorWiki(textareaParam) {
     lastCaretBlock = block
   }
 
+  /** Pressing on a panel's painted title edits it there, and the click that follows does nothing else. */
+  function onPanelTitlePress(event) {
+    if (event.button !== 0) return
+    const found = panelTitleAt(
+      componentEditor.content,
+      event.clientX,
+      event.clientY,
+    )
+    if (!found) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    window.addEventListener(
+      'click',
+      (click) => {
+        click.preventDefault()
+        click.stopPropagation()
+      },
+      { capture: true, once: true },
+    )
+    if (found.block.querySelector('.yw-component--editing')) {
+      closeRails()
+      componentEditor.clearHighlight()
+    }
+    editPanelTitle(found, (block, tag) =>
+      componentEditor.replaceRange(block, tag),
+    )
+  }
+
   /** Pressing on a widget picks it on click; it must not drop the caret into its hidden code first. */
   function keepCaretOffWidget(event) {
     pickedWidget = null
@@ -1051,7 +1138,8 @@ function initVditorWiki(textareaParam) {
     if (!widget || event.isComposing) return
     if (
       !widget.isConnected ||
-      !componentEditor.content.contains(event.target)
+      (event.target !== document.body &&
+        !componentEditor.content.contains(event.target))
     ) {
       pickedWidget = null
       return
@@ -1059,6 +1147,9 @@ function initVditorWiki(textareaParam) {
     if (event.ctrlKey || event.metaKey || event.altKey) return
     if (['Shift', 'CapsLock', 'Tab'].includes(event.key)) return
     pickedWidget = null
+    if (document.activeElement !== componentEditor.content) {
+      componentEditor.content.focus({ preventScroll: true })
+    }
     const blocks = [...componentEditor.content.children]
     const index = blocks.indexOf(widget)
     if (event.key === 'Escape') {
@@ -1074,8 +1165,10 @@ function initVditorWiki(textareaParam) {
       const back = event.key === 'ArrowUp' || event.key === 'ArrowLeft'
       const target = editableNear(blocks, index, !back)
       event.preventDefault()
-      if (target) placeCaret(target, back)
-      else if (!back) placeCaret(paragraphAfter(widget), false)
+      placeCaret(
+        target ?? (back ? paragraphBefore(widget) : paragraphAfter(widget)),
+        back,
+      )
       return
     }
     if (event.key !== 'Enter' && event.key.length !== 1) {
@@ -1346,7 +1439,7 @@ function initVditorWiki(textareaParam) {
 
   /** A widget is not text, so the click that would put a caret in it does something else: the gear (and the preview itself) opens the rail, and the source button shows the wiki code -- which is the only way to edit a component the rail will not touch. */
   function onContentClick(event) {
-    if (clickedBelowTheEnd(event)) return
+    if (clickedBelowTheEnd(event) || clickedAboveAWidget(event)) return
     const clicked =
       event.target.closest?.('.yw-link-extra')?.previousElementSibling ||
       event.target

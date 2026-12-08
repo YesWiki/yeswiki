@@ -34,7 +34,6 @@ class RefusedRouteShowsAWayInTest extends YesWikiTestCase
     {
         $wiki = self::getWiki();
         $method = new \ReflectionMethod($wiki, 'accessRefused');
-        $method->setAccessible(true);
 
         return $method->invoke($wiki, $path);
     }

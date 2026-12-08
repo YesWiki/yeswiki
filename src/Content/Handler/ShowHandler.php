@@ -19,6 +19,7 @@ use YesWiki\Content\Service\Trash;
 use YesWiki\Core\YesWikiHandler;
 use YesWiki\Federation\Service\ActivityPubLog;
 use YesWiki\Federation\Service\ActivityPubService;
+use YesWiki\Identity\Action\LoginAction;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Kernel\Performable\RegisteredHandler;
 use YesWiki\Kernel\Service\AssetRegistry;
@@ -240,6 +241,9 @@ class ShowHandler extends YesWikiHandler implements RegisteredHandler
                 'is_admin' => $this->getService(AclService::class)->isAdmin(),
                 'starters' => $onboarding->starters(),
                 'activitypub_by_default' => $onboarding->publishesOnTheFediverseByDefault(),
+                'sign_in_url' => $this->getService(UrlFormatter::class)->href('', 'user', [
+                    LoginAction::RETURN_PARAM => $this->getService(UrlFormatter::class)->href('', $onboarding->rootPage()),
+                ], false),
             ]);
         } elseif ($HasAccessRead = $this->getService(AclService::class)->hasAccess('read')) {
             if (!$this->getService(PageContext::class)->getPage() && $this->getService(PageManager::class)->isTrashed((string)$this->getService(PageContext::class)->getTag())) {
