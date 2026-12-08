@@ -204,6 +204,21 @@ class AclService
         return $access;
     }
 
+    /** Whether the logged-in user may take an ownerless page: never a form, list or entry, and only when its write ACL itself lets them in. */
+    public function mayClaim(string $tag): bool
+    {
+        $user = $this->authController->getLoggedUser();
+        if (empty($user['name']) || !$this->wiki->LoadPage($tag) || !empty($this->wiki->GetPageOwner($tag))) {
+            return false;
+        }
+        if (!empty($this->wiki->services->get(TripleStore::class)->getOne($tag, TripleStore::TYPE_URI, '', ''))) {
+            return false;
+        }
+        $acl = $this->load($tag, 'write');
+
+        return $acl !== null && $this->check($acl['list'], $user['name'], true, $tag);
+    }
+
     /** Whether $user may read the page a comment hangs on, through all its replies; true for a page that is not a comment. */
     private function mayReadWhatACommentHangsOn(string $tag, string $user): bool
     {
