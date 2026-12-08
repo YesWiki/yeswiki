@@ -81,7 +81,7 @@ const createOpeningHoursComponent = (openingHoursData) => ({
         <i class="fas fa-angle-down" style="margin-left: 10px;font-size: 2em;"></i>
         </summary>
         <div style="background: white;padding: 1em;box-shadow: rgba(0, 0, 0, 0.35) 0px 5px 15px;
-        z-index: 1;position: absolute;border-radius: 10px;">
+        z-index: 10;position: absolute;border-radius: 10px;">
           <table>
               <template v-for="day in intervals">
               <tr v-if="day !== undefined">
