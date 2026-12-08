@@ -4,6 +4,7 @@ namespace YesWiki\Test\Bazar\Service;
 
 use PHPUnit\Framework\Attributes\DataProvider;
 use YesWiki\Bazar\Service\EntryManager;
+use YesWiki\Bazar\Service\EntryOptionsService;
 use YesWiki\Bazar\Service\FormManager;
 use YesWiki\Bazar\Service\SearchManager;
 use YesWiki\Core\Controller\AuthController;
@@ -126,6 +127,36 @@ class HiddenFieldDisclosureTest extends YesWikiTestCase
     public function testAnAnonymousFilterCannotProbeAHiddenValue(array $params)
     {
         $this->assertNotContains(self::$anonymousTag, $this->found($params));
+    }
+
+    #[DataProvider('hiddenValueProbes')]
+    public function testAnAnonymousEntryPickerCannotProbeAHiddenValue(array $params)
+    {
+        $found = $this->wiki->services->get(SearchManager::class)->searchColumns($params + ['formsIds' => [self::$formId]], ['bf_titre']);
+
+        $this->assertArrayNotHasKey(self::$anonymousTag, $found);
+    }
+
+    public function testAnEntryPickerNeverShowsATitleItsReaderMayNotRead()
+    {
+        $forms = $this->wiki->services->get(FormManager::class);
+        $entries = $this->wiki->services->get(EntryManager::class);
+        $formId = $forms->create(['bn_label_nature' => 'Hidden title disclosure', 'bn_template' => "texte***bf_titre***Titre***60***255*** *** ***text***1*** *** ***@admins*** * *** *** *** ***\n", 'bn_condition' => '', 'bn_description' => '']);
+        $tag = $entries->create($formId, ['antispam' => 1, 'bf_titre' => 'Hidden picker title'])['id_fiche'];
+        $this->wiki->services->get(AclService::class)->save($tag, 'read', '*');
+
+        try {
+            $options = $this->wiki->services->get(EntryOptionsService::class);
+            $options->clear();
+            $json = $options->json(['queries' => '', 'formsIds' => $formId, 'keywords' => '']);
+        } finally {
+            $entries->delete($tag, true);
+            $this->wiki->services->get(AclService::class)->delete($tag);
+            $forms->delete($formId);
+        }
+
+        $this->assertStringContainsString($tag, $json);
+        $this->assertStringNotContainsString('Hidden picker title', $json);
     }
 
     public function testAnAnonymousFilterCannotProbeAHiddenTranslation()

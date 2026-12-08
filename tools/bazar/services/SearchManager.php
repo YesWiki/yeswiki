@@ -804,7 +804,7 @@ class SearchManager
     /** [tag => [column => value]] of the entries a search finds the current user may read, reading only some top-level values of their bodies. */
     public function searchColumns(array $params, array $columns): array
     {
-        $request = $this->prepareSearchRequest($params, true);
+        $request = $this->prepareSearchRequest($params, true, false, !$this->wiki->UserIsAdmin());
         if ($request === '') {
             return [];
         }

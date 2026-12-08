@@ -77,11 +77,12 @@ class EntryOptionsService implements EventSubscriberInterface
     /** The rows of the options, sorted by title. */
     private function search(array $params): array
     {
-        $details = $this->readableDetailFields((string)$params['formsIds']);
+        $details = $this->readableFields((string)$params['formsIds'], (array)($this->wiki->config['BAZ_ENTRY_PICKER_DETAIL_FIELDS'] ?? []));
+        $titled = $this->readableFields((string)$params['formsIds'], ['bf_titre']) !== [];
         $rows = [];
         foreach ($this->searchManager->searchColumns($params, array_merge(['bf_titre'], $details)) as $tag => $values) {
             $detail = implode(' ', array_filter(array_map(fn ($field) => trim((string)$values[$field]), $details)));
-            $rows[] = [(string)$tag, (string)($values['bf_titre'] ?? $tag), $detail];
+            $rows[] = [(string)$tag, $titled ? (string)($values['bf_titre'] ?? $tag) : (string)$tag, $detail];
         }
         $keys = array_map(fn ($row) => $this->sortKey($row[1]), $rows);
         uksort($rows, fn ($a, $b) => strnatcasecmp($keys[$a], $keys[$b]));
@@ -95,10 +96,10 @@ class EntryOptionsService implements EventSubscriberInterface
         return preg_replace('/^[^\p{L}\p{N}]+/u', '', removeAccents($title));
     }
 
-    /** The fields of BAZ_ENTRY_PICKER_DETAIL_FIELDS a form has and the current user may read on an entry they do not own. */
-    private function readableDetailFields(string $formId): array
+    /** The fields among $names a form has and the current user may read on an entry they do not own. */
+    private function readableFields(string $formId, array $names): array
     {
-        $names = array_filter((array)($this->wiki->config['BAZ_ENTRY_PICKER_DETAIL_FIELDS'] ?? []), fn ($name) => is_string($name) && preg_match('/^\w+$/', $name));
+        $names = array_filter($names, fn ($name) => is_string($name) && preg_match('/^\w+$/', $name));
 
         return array_values(array_filter($names, function ($name) use ($formId) {
             $field = $this->formManager->findFieldFromNameOrPropertyName($name, $formId);
