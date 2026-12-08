@@ -9,7 +9,6 @@ use YesWiki\Kernel\Component\Component;
 use YesWiki\Kernel\Component\ProvidesComponents;
 use YesWiki\Kernel\Component\Setting;
 use YesWiki\Kernel\Performable\RegisteredAction;
-use YesWiki\Kernel\Service\PageContext;
 
 class QrcodeAction extends YesWikiAction implements RegisteredAction, ProvidesComponents
 {
@@ -52,7 +51,7 @@ class QrcodeAction extends YesWikiAction implements RegisteredAction, ProvidesCo
         if (empty($this->arguments['text'])) {
             return '<div class="yw-alert yw-alert--danger">' . _t('QR_CODE_ERROR_MISSING_PARAM') . '</div>' . "\n";
         }
-        $cacheImage = 'cache' . DIRECTORY_SEPARATOR . 'qrcode-' . $this->getService(PageContext::class)->getTag() . '-' . md5($this->arguments['text']) . '.svg';
+        $cacheImage = 'cache/qrcode-' . md5($this->arguments['text']) . '.svg';
         $this->getService(QrCodeService::class)->generateToFile($this->arguments['text'], $cacheImage);
 
         return '<img src="' . $cacheImage . '" alt="' . htmlspecialchars($this->arguments['text']) . '" class="qrcode-img" />' . "\n";

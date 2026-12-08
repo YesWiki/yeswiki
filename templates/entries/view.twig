@@ -94,7 +94,7 @@
           {% endif %}
           {% if canDelete %}
             <a class="yw-btn yw-btn--sm yw-btn--danger btn-entry-action modalbox"
-              href="{{ url({ tag: entryId, handler: 'deletepage', params: { incomingurl: incomingUrl|url_encode }}) }}">
+              href="{{ url({ tag: entryId, handler: 'deletepage', params: { incomingurl: incomingUrl }}) }}">
               <svg class="yw-icon icon-trash icon-white" aria-hidden="true"><use href="src/assets/icons.svg#trash"/></svg>
               <span>{{ _t('BAZ_SUPPRIMER') }}</span>
             </a>

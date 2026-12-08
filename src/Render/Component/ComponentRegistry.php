@@ -41,6 +41,17 @@ class ComponentRegistry
      */
     public function all(): array
     {
+        $isAdmin = $this->acl->isAdmin();
+
+        return array_values(array_filter(
+            $this->everyComponent(),
+            static fn (Component $c) => $isAdmin || !$c->isAdminOnly(),
+        ));
+    }
+
+    /** @return list<Component> every component of this wiki, whoever asks, palette-ordered */
+    private function everyComponent(): array
+    {
         if ($this->components !== null) {
             return $this->components;
         }
@@ -58,12 +69,6 @@ class ComponentRegistry
                 $components[] = $placed === null ? $component : $component->category($placed);
             }
         }
-
-        $isAdmin = $this->acl->isAdmin();
-        $components = array_values(array_filter(
-            $components,
-            static fn (Component $c) => $isAdmin || !$c->isAdminOnly(),
-        ));
 
         usort(
             $components,

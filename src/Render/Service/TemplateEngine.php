@@ -419,7 +419,7 @@ class TemplateEngine
         });
 
         $this->addTwigHelper('qrCode', function ($content, $prefix = 'qrcode') {
-            $cacheImage = 'cache' . DIRECTORY_SEPARATOR . $prefix . '-' . $this->container->get(\YesWiki\Kernel\Service\PageContext::class)->getTag() . '-' . md5($content) . '.svg';
+            $cacheImage = 'cache/' . preg_replace('/[^\w-]/', '', (string)$prefix) . '-' . md5((string)$content) . '.svg';
             if (!$this->storage->exists($cacheImage) || (!empty($_GET['refresh']) && $_GET['refresh'] == '1')) {
                 $this->container->get(\YesWiki\Content\Service\QrCodeService::class)->generateToFile($content, $cacheImage);
             }

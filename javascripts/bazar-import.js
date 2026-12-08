@@ -28,7 +28,7 @@ async function processEntry(entryCheckbox, counters) {
     currentEntry.title || currentEntry.bf_titre || `#${counters.processed + 1}`
 
   try {
-    const response = await fetch(`?api/entries/${formId}`, {
+    const response = await fetch(`?api/entries/${formId}/import`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

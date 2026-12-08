@@ -8,6 +8,7 @@ use YesWiki\Render\Service\ActionRunner;
 use YesWiki\Render\Service\ContentAssetScanner;
 use YesWiki\Render\Service\LinkRenderer;
 use YesWiki\Render\Service\MarkdownFormatterService;
+use YesWiki\Render\Service\RestrictedBlocks;
 use YesWiki\Test\Core\YesWikiTestCase;
 
 require_once 'tests/YesWikiTestCase.php';
@@ -27,7 +28,8 @@ class RawHtmlInPagesTest extends YesWikiTestCase
                 $services,
                 $services->get(ContentAssetScanner::class),
                 $services->get(ActionRunner::class),
-                $services->get(LinkRenderer::class)
+                $services->get(LinkRenderer::class),
+                $services->get(RestrictedBlocks::class)
             );
 
             return $formatter->format($source);

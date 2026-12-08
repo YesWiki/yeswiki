@@ -17,6 +17,7 @@ use YesWiki\Kernel\Service\PageContext;
 use YesWiki\Kernel\Service\RuntimeConfig;
 use YesWiki\Kernel\Service\UrlFormatter;
 use YesWiki\Render\Service\PresetService;
+use YesWiki\Render\Service\RestrictedBlocks;
 use YesWiki\Render\Service\TemplateHelperService;
 
 class SectionAction extends YesWikiAction implements RegisteredAction, ProvidesComponents
@@ -459,10 +460,15 @@ class SectionAction extends YesWikiAction implements RegisteredAction, ProvidesC
             $role = strval($this->arguments['visibility'] ?? '');
             $role = empty($role) ? $role : str_replace('\\n', "\n", $role);
             $visible = !$role || $this->getService(AclService::class)->check($role, null, false);
+            $marker = $this->getService(RestrictedBlocks::class)->enter($visible);
+            if (!$visible) {
+                ob_end_clean();
+
+                return $marker;
+            }
             $class = ($backgroundimg || $patternborder ? 'background-image' : '')
                 . ($patternId && !$patternborder ? ' with-bg-pattern' : '')
                 . ($patternborder ? ' pattern-border' : '')
-                . ($visible ? '' : ' remove-this-div-on-page-load ')
                 . " pattern-$patternId"
                 . (!empty($class) ? ' ' . $class : '')
                 . $this->animationClass();
@@ -534,6 +540,6 @@ class SectionAction extends YesWikiAction implements RegisteredAction, ProvidesC
 
     public function end(): string
     {
-        return '</div></section><!-- end of section -->';
+        return $this->getService(RestrictedBlocks::class)->leave() ?? '</div></section><!-- end of section -->';
     }
 }

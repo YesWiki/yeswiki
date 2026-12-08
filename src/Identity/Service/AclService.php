@@ -147,6 +147,23 @@ class AclService implements CachesTheDatabase
         return null;
     }
 
+    /** Puts one entry per line in an ACL list, splitting entries joined by commas; comment lines stay whole. */
+    public static function normalizeList(string $list): string
+    {
+        $entries = [];
+        foreach (explode("\n", str_replace(["\r\n", "\r"], "\n", $list)) as $line) {
+            $line = trim($line);
+            foreach (str_starts_with($line, '#') ? [$line] : explode(',', $line) as $entry) {
+                $entry = trim($entry);
+                if ($entry !== '') {
+                    $entries[] = $entry;
+                }
+            }
+        }
+
+        return implode("\n", $entries);
+    }
+
     /**
      * Saves several privileges in ONE metadata revision (ACLs are versioned with content, ADR-0002 -- privilege-by-privilege stamping would pile up a revision per privilege, e.g.
      *
@@ -161,10 +178,7 @@ class AclService implements CachesTheDatabase
 
         $acls = $this->readMetadataAcls($tag);
         foreach ($lists as $privilege => $list) {
-            if (strpos((string)$list, ',') !== false) {
-                $list = preg_replace('/\s*,\s*/', "\n", $list);
-            }
-            $list = trim(str_replace("\r", '', (string)$list));
+            $list = self::normalizeList((string)$list);
             $acls[$privilege] = $list;
             $this->cache[$tag][$privilege] = [
                 'page_tag' => $tag,
@@ -189,9 +203,7 @@ class AclService implements CachesTheDatabase
             throw new \Exception(_t('WIKI_IN_HIBERNATION'));
         }
 
-        if (strpos($list, ',') !== false) {
-            $list = preg_replace('/\s*,\s*/', "\n", $list) ?? $list;
-        }
+        $list = self::normalizeList((string)$list);
 
         $acl = $this->load($tag, $privilege, false);
 
@@ -449,10 +461,9 @@ class AclService implements CachesTheDatabase
             return true;
         }
 
-        $acl = is_string($acl) ? trim($acl) : '';
+        $acl = is_string($acl) ? self::normalizeList($acl) : '';
         $result = false;
 
-        $acl = str_replace(["\r\n", "\r"], "\n", $acl);
         foreach (explode("\n", $acl) as $line) {
             $line = trim($line);
 

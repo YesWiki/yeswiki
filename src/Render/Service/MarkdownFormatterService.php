@@ -30,24 +30,26 @@ class MarkdownFormatterService
     private ContentAssetScanner $assetScanner;
     private ActionRunner $actionRunner;
     private LinkRenderer $linkRenderer;
+    private RestrictedBlocks $restrictedBlocks;
     private ?EnvironmentInterface $environment = null;
     private ?EnvironmentInterface $structureEnvironment = null;
 
     protected ContainerInterface $container;
 
-    public function __construct(ContainerInterface $container, ContentAssetScanner $assetScanner, ActionRunner $actionRunner, LinkRenderer $linkRenderer)
+    public function __construct(ContainerInterface $container, ContentAssetScanner $assetScanner, ActionRunner $actionRunner, LinkRenderer $linkRenderer, RestrictedBlocks $restrictedBlocks)
     {
         $this->container = $container;
         $this->assetScanner = $assetScanner;
         $this->actionRunner = $actionRunner;
         $this->linkRenderer = $linkRenderer;
+        $this->restrictedBlocks = $restrictedBlocks;
     }
 
     public function format(string $text): string
     {
         $html = (string)(new MarkdownConverter($this->getEnvironment()))->convert($text);
 
-        return $this->assetScanner->scan($html);
+        return $this->assetScanner->scan($this->restrictedBlocks->strip($html));
     }
 
     /** Renders only the {{action ...}} tags found in $text, discarding everything else. */
@@ -55,7 +57,7 @@ class MarkdownFormatterService
     {
         $actionRunner = $this->actionRunner;
 
-        return (string)preg_replace_callback(
+        return $this->restrictedBlocks->strip((string)preg_replace_callback(
             '/\{\{(.*?)\}\}|./s',
             function (array $matches) use ($actionRunner): string {
                 if (!isset($matches[1])) {
@@ -65,7 +67,7 @@ class MarkdownFormatterService
                 return trim($matches[1]) === '' ? '' : $actionRunner->action($matches[1]);
             },
             trim($text)
-        );
+        ));
     }
 
     /** @return list<array{level: int, id: string, title: string}> */

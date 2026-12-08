@@ -3,6 +3,7 @@
 namespace YesWiki\Content\Api;
 
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Attribute\Route;
@@ -20,7 +21,9 @@ use YesWiki\Content\Service\SemanticTransformer;
 use YesWiki\Core\ApiResponse;
 use YesWiki\Core\YesWikiController;
 use YesWiki\Federation\Service\EntryOrigin;
+use YesWiki\Identity\Exception\UserFieldException;
 use YesWiki\Identity\Service\AclService;
+use YesWiki\Identity\Service\ModuleAclService;
 use YesWiki\Kernel\Asset\AssetEntry;
 use YesWiki\Kernel\Asset\AssetSet;
 use YesWiki\Kernel\Service\AssetRegistry;
@@ -266,13 +269,7 @@ class EntryApiController extends YesWikiController
             return $this->createSemanticEntry($formId);
         }
 
-        $postData = $request->request->all();
-        if (empty($postData) && strpos((string)$request->headers->get('content-type', ''), 'application/json') !== false) {
-            $jsonData = json_decode($request->getContent(), true);
-            if (is_array($jsonData)) {
-                $postData = $jsonData;
-            }
-        }
+        $postData = $this->postedEntry();
 
         try {
             if (!isset($postData['tag']) || !$this->getService(EntryManager::class)->isEntry($postData['tag'])) {
@@ -292,6 +289,50 @@ class EntryApiController extends YesWikiController
             ['success' => $this->getService(UrlFormatter::class)->href('', $entry['tag'])],
             Response::HTTP_CREATED
         );
+    }
+
+    /** Creates one line of a CSV import as a new entry, for whoever may run the import action. */
+    #[Route('/api/entries/{formId}/import', methods: ['POST'], options: ['acl' => ['+']])]
+    public function importEntry(string $formId): Response
+    {
+        $moduleAcl = $this->getService(ModuleAclService::class);
+        $acl = $moduleAcl->getModuleAcl('entryimport', 'action');
+        $mayImport = in_array($acl, ['*', '+', '', '%'], true)
+            ? $this->getService(AclService::class)->isAdmin()
+            : $moduleAcl->checkModuleAcl('entryimport', 'action');
+        if (!$mayImport) {
+            throw new AccessDeniedHttpException();
+        }
+
+        try {
+            $tag = $this->getService(CSVManager::class)->importOne($formId, $this->postedEntry());
+        } catch (EntryValidationException|TagAlreadyUsedException|UserFieldException $e) {
+            throw new BadRequestHttpException($e->getMessage());
+        }
+
+        if ($tag === null) {
+            throw new BadRequestHttpException();
+        }
+
+        return new ApiResponse(
+            ['success' => $this->getService(UrlFormatter::class)->href('', $tag)],
+            Response::HTTP_CREATED
+        );
+    }
+
+    /** @return array<string, mixed> the entry posted as form fields or as a JSON body */
+    private function postedEntry(): array
+    {
+        $request = $this->getRequest();
+        $postData = $request->request->all();
+        if (empty($postData) && strpos((string)$request->headers->get('content-type', ''), 'application/json') !== false) {
+            $jsonData = json_decode($request->getContent(), true);
+            if (is_array($jsonData)) {
+                $postData = $jsonData;
+            }
+        }
+
+        return $postData;
     }
 
     /**

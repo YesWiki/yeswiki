@@ -154,10 +154,6 @@ function checkAll(state) {
     document.body.appendChild(modal)
   })
 
-  document
-    .querySelectorAll('.remove-this-div-on-page-load')
-    .forEach((el) => el.remove())
-
   document.querySelectorAll('a[href="#search"]').forEach((trigger) => {
     trigger.addEventListener('click', (e) => {
       e.preventDefault()

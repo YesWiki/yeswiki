@@ -413,6 +413,15 @@ class CSVManager
         return $line;
     }
 
+    /** @param array<string, mixed> $entry one imported line, created as a new entry and never over the entry holding its tag, whose tag is returned */
+    public function importOne(string $formId, array $entry): ?string
+    {
+        unset($entry['tag'], $entry['id_fiche']);
+        $created = $this->container->get(ImportContext::class)->during(fn () => $this->entryManager->create($formId, $entry));
+
+        return empty($created['tag']) ? null : (string)$created['tag'];
+    }
+
     /**
      * importEntry.
      *

@@ -36,7 +36,7 @@ class ShareHandler extends YesWikiHandler implements RegisteredHandler
     private function qrCode(): string
     {
         $url = $this->getService(UrlFormatter::class)->href();
-        $cacheImage = 'cache/qrcode-' . $this->getService(PageContext::class)->getTag() . '-url.svg';
+        $cacheImage = 'cache/qrcode-' . md5($url) . '.svg';
         $this->getService(QrCodeService::class)->generateToFile($url, $cacheImage);
 
         return '<img class="right" src="' . $cacheImage . '" title="' . _t('QR_CODE_PAGE') . '" alt="' . $url . '" />' . "\n";

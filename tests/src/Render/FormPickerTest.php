@@ -2,6 +2,10 @@
 
 namespace YesWiki\Test\Render;
 
+use YesWiki\Identity\Service\AclService;
+use YesWiki\Identity\Service\AuthenticationService;
+use YesWiki\Identity\Service\UserManager;
+use YesWiki\Kernel\Component\Component;
 use YesWiki\Render\Component\ComponentRegistry;
 use YesWiki\Test\Core\YesWikiTestCase;
 
@@ -34,7 +38,23 @@ class FormPickerTest extends YesWikiTestCase
         $this->assertGreaterThan(0, $checked, 'no component asks for a form field at all');
     }
 
-    /** The form picker writes the parameter the action reads, which is `id`. */
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $services = self::getWiki()->services;
+        $acl = $services->get(AclService::class);
+        $admin = current(array_filter($services->get(UserManager::class)->getAll(), static fn ($user) => $acl->isAdmin($user['name'])));
+        $this->assertNotFalse($admin, 'needs an admin, so that the admin-only components are checked too');
+        $services->get(AuthenticationService::class)->login($admin);
+    }
+
+    protected function tearDown(): void
+    {
+        self::getWiki()->services->get(AuthenticationService::class)->logout();
+        parent::tearDown();
+    }
+
+    /** The form picker of a core component writes the parameter core actions read, which is `id`; an extension names its own. */
     public function testTheFormPickerIsTheIdParameter(): void
     {
         foreach (self::components() as $id => $component) {
@@ -46,12 +66,32 @@ class FormPickerTest extends YesWikiTestCase
         }
     }
 
-    /**
-     * @return array<string, array<string, mixed>>
-     */
+    /** @return array<string, array<string, mixed>> the components core declares, extensions left out */
     private static function components(): array
     {
-        return self::getWiki()->services->get(ComponentRegistry::class)->byId();
+        $registry = self::getWiki()->services->get(ComponentRegistry::class);
+        $core = [];
+        foreach ($registry->all() as $component) {
+            if (self::declaredByCore($registry, $component)) {
+                $core[$component->id()] = $component->toArray();
+            }
+        }
+
+        return $core;
+    }
+
+    private static function declaredByCore(ComponentRegistry $registry, Component $component): bool
+    {
+        $src = realpath('src') . DIRECTORY_SEPARATOR;
+        foreach ((new \ReflectionProperty($registry, 'providers'))->getValue($registry) as $provider) {
+            foreach ($provider->components() as $declared) {
+                if ($declared->id() === $component->id()) {
+                    return str_starts_with((string)(new \ReflectionClass($provider))->getFileName(), $src);
+                }
+            }
+        }
+
+        return false;
     }
 
     /**
