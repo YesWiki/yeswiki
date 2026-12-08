@@ -17,7 +17,7 @@ require_once 'tests/YesWikiTestCase.php';
 /** The triples API only ever reads and deletes the triples of the caller (GHSA-9j7h-ccj2-jxv6): the sql it runs is a LIKE, so the rows it comes back with still have to be checked one by one. */
 class TripleApiTest extends YesWikiTestCase
 {
-    private const PROPERTY = 'https://yeswiki.net/vocabulary/test-favorite';
+    private const PROPERTY = 'https://yeswiki.net/vocabulary/favorite';
     private const RESOURCE = 'TriplesApiTestPage';
     private const OWNER = 'TriplesApiOwner';
     private const OTHER = 'TriplesApiOther';
@@ -166,6 +166,46 @@ class TripleApiTest extends YesWikiTestCase
         $this->assertCount(1, $read);
         $this->assertCount(1, $deleted);
         $this->assertSame([], $this->ownerTriples());
+    }
+
+    public function testAUserCannotWriteASystemTriple(): void
+    {
+        $this->logIn(self::OTHER);
+        $this->request(['property' => TripleStore::SOURCE_URL_URI, 'value' => 'https://example.org/']);
+
+        $response = $this->controller->setTriple(self::RESOURCE);
+        $written = $this->tripleStore->getMatching(self::RESOURCE, TripleStore::SOURCE_URL_URI, null, '=', '=', '=');
+        $this->tripleStore->delete(self::RESOURCE, TripleStore::SOURCE_URL_URI, null, '', '');
+
+        $this->assertSame(403, $response->getStatusCode());
+        $this->assertSame([], $written);
+    }
+
+    public function testAUserCannotDeleteASystemTriple(): void
+    {
+        $this->tripleStore->create(self::RESOURCE, TripleStore::SOURCE_URL_URI, (string)json_encode(['user' => self::OTHER, 'date' => '2026-01-01 00:00:00']), '', '');
+        $this->logIn(self::OTHER);
+        $this->request(['property' => TripleStore::SOURCE_URL_URI]);
+
+        $response = $this->controller->deleteTriples(self::RESOURCE);
+        $left = $this->tripleStore->getMatching(self::RESOURCE, TripleStore::SOURCE_URL_URI, null, '=', '=', '=');
+        $this->tripleStore->delete(self::RESOURCE, TripleStore::SOURCE_URL_URI, null, '', '');
+
+        $this->assertSame(403, $response->getStatusCode());
+        $this->assertCount(1, $left);
+    }
+
+    public function testAnAdminStillWritesAnyProperty(): void
+    {
+        $this->logIn(self::adminName());
+        $this->request(['property' => TripleStore::SOURCE_URL_URI, 'value' => 'https://example.org/']);
+
+        $response = $this->controller->setTriple(self::RESOURCE);
+        $written = $this->tripleStore->getMatching(self::RESOURCE, TripleStore::SOURCE_URL_URI, null, '=', '=', '=');
+        $this->tripleStore->delete(self::RESOURCE, TripleStore::SOURCE_URL_URI, null, '', '');
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertCount(1, $written);
     }
 
     public function testAUserCannotWriteATripleOnAGroup(): void

@@ -4,6 +4,7 @@ namespace YesWiki\Content\Api;
 
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use YesWiki\Content\Service\FavoritesManager;
 use YesWiki\Content\Service\PageManager;
 use YesWiki\Core\ApiResponse;
 use YesWiki\Core\YesWikiController;
@@ -13,6 +14,8 @@ use YesWiki\Kernel\Service\TripleStore;
 
 class TripleApiController extends YesWikiController
 {
+    private const USER_WRITABLE_PROPERTIES = [FavoritesManager::TYPE_URI];
+
     /** The logged-in user's name, or '' for an anonymous visitor. */
     private function loggedUserName(): string
     {
@@ -272,6 +275,11 @@ class TripleApiController extends YesWikiController
                 $apiResponse = new ApiResponse(
                     ['error' => 'Not authorized to access a triple of another user if not admin !'],
                     Response::HTTP_UNAUTHORIZED
+                );
+            } elseif ($method === INPUT_POST && !$this->getService(AclService::class)->isAdmin() && !in_array($property, self::USER_WRITABLE_PROPERTIES, true)) {
+                $apiResponse = new ApiResponse(
+                    ['error' => 'Not authorized to change this property if not admin !'],
+                    Response::HTTP_FORBIDDEN
                 );
             }
         }

@@ -3,12 +3,14 @@
 namespace YesWiki\Test\Identity;
 
 use YesWiki\Content\Entity\PageBody;
+use YesWiki\Content\Service\FavoritesManager;
 use YesWiki\Content\Service\PageManager;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\RequestGuard;
 use YesWiki\Identity\Service\UserManager;
 use YesWiki\Kernel\Service\DbService;
 use YesWiki\Kernel\Service\RuntimeConfig;
+use YesWiki\Kernel\Service\TripleStore;
 use YesWiki\Test\Core\YesWikiTestCase;
 
 require_once 'tests/YesWikiTestCase.php';
@@ -41,6 +43,7 @@ class RequestGuardHttpTest extends YesWikiTestCase
         $services = self::getWiki()->services;
         $services->get(PageManager::class)->deleteOrphaned(self::PAGE);
         $services->get(AclService::class)->delete(self::PAGE);
+        $services->get(TripleStore::class)->delete(self::PAGE, FavoritesManager::TYPE_URI, null, '', '');
         $userManager = $services->get(UserManager::class);
         if ($user = $userManager->getOneByName(self::MEMBER)) {
             $userManager->delete($user);
@@ -133,7 +136,7 @@ class RequestGuardHttpTest extends YesWikiTestCase
         $this->signIn();
 
         [$status] = $this->request(self::PAGE . '/edit', ['body' => 'Sans jeton', 'submit' => 'Sauver']);
-        [$apiStatus] = $this->request('api/triples/' . self::PAGE, ['property' => 'x', 'value' => 'y']);
+        [$apiStatus] = $this->request('api/triples/' . self::PAGE, ['property' => FavoritesManager::TYPE_URI, 'value' => 'y']);
 
         $this->assertSame(403, $status);
         $this->assertSame(403, $apiStatus);
@@ -149,7 +152,7 @@ class RequestGuardHttpTest extends YesWikiTestCase
         $this->assertStringContainsString(RequestGuard::SCRIPT, $html);
         $this->assertSame(1, preg_match('/"antiCsrfToken":"([^"]+)"/', $html, $token));
 
-        [$status] = $this->request('api/triples/' . self::PAGE, ['property' => 'x', 'value' => 'y'], [RequestGuard::HEADER . ': ' . json_decode('"' . ($token[1] ?? '') . '"')]);
+        [$status] = $this->request('api/triples/' . self::PAGE, ['property' => FavoritesManager::TYPE_URI, 'value' => 'y'], [RequestGuard::HEADER . ': ' . json_decode('"' . ($token[1] ?? '') . '"')]);
         $this->assertNotSame(403, $status);
     }
 
