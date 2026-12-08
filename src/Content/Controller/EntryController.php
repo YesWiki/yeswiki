@@ -128,6 +128,9 @@ class EntryController extends YesWikiController
             $entry = $entryId;
             $entryId = (string)$entry['tag'];
         } elseif ($entryId) {
+            if (!$this->aclService->hasAccess('read', (string)$entryId, $userNameForRendering ?? '')) {
+                return $this->render('@core/alert-message.twig', ['type' => 'info', 'message' => _t('ERROR_NO_ACCESS')]);
+            }
             $entry = $this->entryManager->getOne($entryId, false, $time, empty($userNameForRendering), false, $userNameForRendering)
 
                 ?? $this->builtInContentAsEntry((string)$entryId, $time === '' || $time === null ? null : $time, $userNameForRendering);
