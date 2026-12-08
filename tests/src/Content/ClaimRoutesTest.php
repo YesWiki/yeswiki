@@ -5,6 +5,7 @@ namespace YesWiki\Test\Content;
 use PHPUnit\Framework\Attributes\CoversMethod;
 use Symfony\Component\HttpFoundation\Request;
 use YesWiki\Content\Api\PageApiController;
+use YesWiki\Content\Entity\PageType;
 use YesWiki\Content\Service\PageManager;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\AuthenticationService;
@@ -21,6 +22,8 @@ class ClaimRoutesTest extends YesWikiTestCase
 {
     private const UNOWNED = 'TestTicket35Unowned';
     private const OWNED = 'TestTicket35Owned';
+    private const ADMIN_ONLY = 'ClaimRoutesAdminOnlyPage';
+    private const FORM = 'ClaimRoutesFormPage';
 
     /**
      * @var list<callable>
@@ -145,6 +148,35 @@ class ClaimRoutesTest extends YesWikiTestCase
             $this->getWiki()->services->get(PageManager::class)->getOwner(self::OWNED),
             'the existing owner must be untouched'
         );
+    }
+
+    public function testAPageOnlyAdminsMayWriteCannotBeClaimed(): void
+    {
+        $this->signIn();
+        $this->page(self::ADMIN_ONLY, '');
+        $this->getWiki()->services->get(AclService::class)->save(self::ADMIN_ONLY, 'write', '@admins');
+        $this->post();
+
+        $response = $this->controller()->claimPage(self::ADMIN_ONLY);
+
+        $this->assertSame(403, $response->getStatusCode());
+        $this->assertEmpty($this->getWiki()->services->get(PageManager::class)->getOwner(self::ADMIN_ONLY));
+    }
+
+    public function testAFormCannotBeClaimed(): void
+    {
+        $this->signIn();
+        $this->page(self::FORM, '');
+        $dbService = $this->getWiki()->services->get(\YesWiki\Kernel\Service\DbService::class);
+        $dbService->query('UPDATE ' . $dbService->prefixTable('pages') . 'SET ' . $dbService->quoteIdentifier('type') . ' = ? WHERE tag = ?', [PageType::FORM, self::FORM]);
+        $pageManager = $this->getWiki()->services->get(PageManager::class);
+        $pageManager->forget(self::FORM);
+        $this->post();
+
+        $response = $this->controller()->claimPage(self::FORM);
+
+        $this->assertSame(403, $response->getStatusCode());
+        $this->assertEmpty($pageManager->getOwner(self::FORM));
     }
 
     public function testClaimingAPageThatDoesNotExistIsNotFound(): void

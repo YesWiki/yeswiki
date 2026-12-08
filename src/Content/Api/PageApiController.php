@@ -210,7 +210,7 @@ class PageApiController extends YesWikiController
             : new ApiResponse($result, $code);
     }
 
-    /** Take ownership of a page that has none (ticket 35, was `/PageName/claim`). */
+    /** Take ownership of an ownerless plain page whose write ACL already lets the caller in. */
     #[Route('/api/pages/{tag}/claim', methods: ['POST'], options: ['acl' => ['+']])]
     public function claimPage(string $tag): ApiResponse
     {
@@ -225,6 +225,11 @@ class PageApiController extends YesWikiController
         }
         if (!empty($pageManager->getOwner($tag))) {
             return new ApiResponse(['error' => _t('YW_PAGE_ALREADY_OWNED')], Response::HTTP_CONFLICT);
+        }
+        $aclService = $this->getService(AclService::class);
+        $writeAcl = $aclService->load($tag, 'write');
+        if ($pageManager->typeOf($tag) !== PageType::PAGE || $writeAcl === null || !$aclService->check($writeAcl['list'], (string)$user['name'], true, $tag)) {
+            return new ApiResponse(['error' => _t('DENY_WRITE')], Response::HTTP_FORBIDDEN);
         }
 
         $pageManager->setOwner($tag, (string)$user['name']);
