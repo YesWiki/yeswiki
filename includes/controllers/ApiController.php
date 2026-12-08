@@ -24,6 +24,7 @@ use YesWiki\Core\Service\CommentService;
 use YesWiki\Core\Service\DbService;
 use YesWiki\Core\Service\DiffService;
 use YesWiki\Core\Service\DuplicationManager;
+use YesWiki\Core\Service\FavoritesManager;
 use YesWiki\Core\Service\PageManager;
 use YesWiki\Core\Service\ReactionManager;
 use YesWiki\Core\Service\RequestGuard;
@@ -33,6 +34,8 @@ use YesWiki\Core\YesWikiController;
 
 class ApiController extends YesWikiController
 {
+    private const USER_WRITABLE_PROPERTIES = [FavoritesManager::TYPE_URI];
+
     /**
      * @Route("/api",options={"acl":{"public"}})
      */
@@ -1108,6 +1111,11 @@ class ApiController extends YesWikiController
                 $apiResponse = new ApiResponse(
                     ['error' => 'Not authorized to access a triple of another user if not admin !'],
                     Response::HTTP_UNAUTHORIZED
+                );
+            } elseif ($method === INPUT_POST && !$this->wiki->UserIsAdmin() && !in_array($property, self::USER_WRITABLE_PROPERTIES, true)) {
+                $apiResponse = new ApiResponse(
+                    ['error' => 'Not authorized to change this property if not admin !'],
+                    Response::HTTP_FORBIDDEN
                 );
             }
         }
