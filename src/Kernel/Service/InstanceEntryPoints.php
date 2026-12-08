@@ -16,6 +16,8 @@ final class InstanceEntryPoints
             <?php
 
             define('YESWIKI_PROGRAM_DIR', $exportedProgramDir);
+            define('YESWIKI_INSTANCE_DIR', __DIR__);
+            putenv('YESWIKI_INSTANCE_DIR=' . __DIR__);
             putenv('YESWIKI_CONFIG_FILE=' . __DIR__ . '/yeswiki.config.php');
             require YESWIKI_PROGRAM_DIR . '/index.php';
 
@@ -48,6 +50,30 @@ final class InstanceEntryPoints
         }
 
         return null;
+    }
+
+    /** Make an Instance index.php written before it stated its own folder state it, and say whether it was changed. */
+    public static function repair(string $path): bool
+    {
+        if (!self::isInstance($path)) {
+            return false;
+        }
+        $index = (string)file_get_contents($path . '/index.php');
+        if (str_contains($index, 'YESWIKI_INSTANCE_DIR')) {
+            return false;
+        }
+        $repaired = preg_replace(
+            "~^(define\('YESWIKI_PROGRAM_DIR',[^\n]*\n)~m",
+            "$1define('YESWIKI_INSTANCE_DIR', __DIR__);\nputenv('YESWIKI_INSTANCE_DIR=' . __DIR__);\n",
+            $index,
+            1,
+            $count
+        );
+        if ($count !== 1 || !is_string($repaired)) {
+            return false;
+        }
+
+        return file_put_contents($path . '/index.php', $repaired) !== false;
     }
 
     /** Whether $path/index.php is already an Instance entry point rather than a Program's own. */
