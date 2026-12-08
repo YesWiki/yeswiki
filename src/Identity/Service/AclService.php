@@ -33,6 +33,8 @@ class AclService implements CachesTheDatabase
      * @var array<string, array<string, string>>
      */
     private array $metadataAclsCache = [];
+    /** @var array<string, string> */
+    private array $commentedPages = [];
 
     public function __construct(
         AuthenticationService $authenticationService,
@@ -352,6 +354,10 @@ class AclService implements CachesTheDatabase
             $user = $loggedUser['name'] ?? '';
         }
 
+        if ($privilege === 'read' && !$this->mayReadWhatACommentHangsOn($tag, $user)) {
+            return false;
+        }
+
         $acl = $this->load($tag, $privilege);
 
         if ($acl === null) {
@@ -372,6 +378,35 @@ class AclService implements CachesTheDatabase
         $access = $this->check($acl['list'], $user);
 
         return $access;
+    }
+
+    /** Whether $user may read the page a comment hangs on, through all its replies; true for a page that is not a comment. */
+    private function mayReadWhatACommentHangsOn(string $tag, string $user): bool
+    {
+        $seen = [$tag => true];
+        $root = $tag;
+        while (($parent = $this->commentedPage($root)) !== '') {
+            if (isset($seen[$parent])) {
+                return false;
+            }
+            $seen[$parent] = true;
+            $root = $parent;
+        }
+
+        return $root === $tag || $this->hasAccess('read', $root, $user);
+    }
+
+    /** The page a comment is posted on, '' for a page that is not a comment. */
+    private function commentedPage(string $tag): string
+    {
+        if (!preg_match('/^comment\d+$/i', $tag)) {
+            return '';
+        }
+
+        return $this->commentedPages[$tag] ??= (string)($this->dbService->loadSingle(
+            'SELECT parent FROM ' . $this->dbService->prefixTable('pages') . " WHERE tag = ? AND latest = 'Y'",
+            [$tag]
+        )['parent'] ?? '');
     }
 
     /**

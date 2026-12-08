@@ -358,16 +358,19 @@ class CommentService implements EventSubscriberInterface, RequestScopedState
      */
     public function getRecentComments(int $limit = 0): array
     {
-        $lim = $limit > 0 ? ' limit ' . $limit : '';
         $readable = $this->aclService->readableTagFilter('parent');
+        $comments = array_values(array_filter(
+            $this->dbService->loadAll(
+                'select * from ' . $this->dbService->prefixTable('pages')
+                . " where parent != '' and latest = 'Y' "
+                . ($readable->isEmpty() ? '' : 'and ' . $readable->sql . ' ')
+                . 'order by time desc',
+                $readable->params
+            ),
+            fn (array $comment): bool => $this->aclService->hasAccess('read', (string)$comment['tag'])
+        ));
 
-        return $this->dbService->loadAll(
-            'select * from ' . $this->dbService->prefixTable('pages')
-            . " where parent != '' and latest = 'Y' "
-            . ($readable->isEmpty() ? '' : 'and ' . $readable->sql . ' ')
-            . 'order by time desc ' . $lim,
-            $readable->params
-        );
+        return $limit > 0 ? array_slice($comments, 0, $limit) : $comments;
     }
 
     /**
@@ -390,7 +393,7 @@ class CommentService implements EventSubscriberInterface, RequestScopedState
             $comments = [];
             foreach ($ids as $id) {
                 $comment = $this->dbService->loadSingle('select * from ' . $this->dbService->prefixTable('pages') . ' where id = ? limit 1', [$id['id']]);
-                if (empty($comment)) {
+                if (empty($comment) || !$this->aclService->hasAccess('read', (string)$comment['tag'])) {
                     continue;
                 }
                 if (!isset($comments[$comment['parent']]) && $num < $limit) {
