@@ -538,4 +538,7 @@ return [
     'BAZ_TRANSLATE_ATTRIBUTE_VIEW_TEXT' => 'Texte dans la fiche',
     'BAZ_TRANSLATE_ATTRIBUTE_FORM_TITLES' => 'Onglets du formulaire',
     'BAZ_TRANSLATE_ATTRIBUTE_VIEW_TITLES' => 'Onglets de la fiche',
+    'BAZ_SEE_FORM_ENTRIES' => 'Voir les fiches',
+    'BAZ_EDIT_LIST' => 'Modifier la liste',
+    'BAZ_LIST_HAS_NO_VALUE' => 'Cette liste n\'a pas encore de valeur.',
 ];

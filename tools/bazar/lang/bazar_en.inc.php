@@ -524,4 +524,7 @@ The created folder will be automatically linked to your account. Please log in t
     'BAZ_TRANSLATE_ATTRIBUTE_VIEW_TEXT' => 'Text in the entry',
     'BAZ_TRANSLATE_ATTRIBUTE_FORM_TITLES' => 'Form tabs',
     'BAZ_TRANSLATE_ATTRIBUTE_VIEW_TITLES' => 'Entry tabs',
+    'BAZ_SEE_FORM_ENTRIES' => 'See the entries',
+    'BAZ_EDIT_LIST' => 'Edit the list',
+    'BAZ_LIST_HAS_NO_VALUE' => 'This list has no value yet.',
 ];

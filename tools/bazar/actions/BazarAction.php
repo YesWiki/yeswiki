@@ -288,7 +288,9 @@ class BazarAction extends YesWikiAction
             default:
                 switch ($action) {
                     case self::ACTION_ENTRY_VIEW:
-                        return $entryController->view($req->get('id_fiche'), $req->get('time', ''));
+                        $entryId = $req->get('id_fiche');
+
+                        return $entryController->view(is_string($entryId) ? $entryId : '', $req->get('time', ''));
                     case self::MOTEUR_RECHERCHE:
                     default:
                         $this->arguments['search'] = true;

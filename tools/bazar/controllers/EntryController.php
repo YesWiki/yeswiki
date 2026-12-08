@@ -108,7 +108,7 @@ class EntryController extends YesWikiController
             }
             $entry = $this->entryManager->getOne($entryId, false, $time, empty($userNameForRendering), false, $userNameForRendering);
             if (!$entry) {
-                return '<div class="alert alert-danger">' . _t('BAZ_PAS_DE_FICHE_AVEC_CET_ID') . ' : ' . $entryId . '</div>';
+                return '<div class="alert alert-danger">' . _t('BAZ_PAS_DE_FICHE_AVEC_CET_ID') . ' : ' . htmlspecialchars((string)$entryId) . '</div>';
             }
         } else {
             return '<div class="alert alert-danger">' . _t('BAZ_PAS_D_ID_DE_FICHE_INDIQUEE') . '</div>';
@@ -169,7 +169,7 @@ class EntryController extends YesWikiController
                         '@templates/alert-message.twig',
                         [
                             'type' => 'info',
-                            'message' => str_replace('{{nb}}', $entry['id_typeannonce'], _t('BAZ_PAS_DE_FORM_AVEC_ID_DE_CETTE_FICHE')),
+                            'message' => str_replace('{{nb}}', htmlspecialchars((string)$entry['id_typeannonce']), _t('BAZ_PAS_DE_FORM_AVEC_ID_DE_CETTE_FICHE')),
                         ],
                     );
                 }

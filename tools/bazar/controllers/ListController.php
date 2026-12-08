@@ -119,6 +119,27 @@ class ListController extends YesWikiController
         ]);
     }
 
+    /** The values a list page defines, nested as they are, with a link to its editor for whoever may write the page. */
+    public function view(array $page): string
+    {
+        $list = $this->listManager->convertDataStructure(json_decode((string)($page['body'] ?? ''), true) ?? []);
+
+        return $this->render('@bazar/lists/list_page.twig', [
+            'nodes' => $list['nodes'] ?? [],
+            'editUrl' => $this->aclService->hasAccess('write', (string)$page['tag']) ? $this->wiki->href('edit', (string)$page['tag']) : null,
+        ]);
+    }
+
+    /** The list editor's address for the list page $tag, or null when $tag holds no list. */
+    public function editUrl(string $tag): ?string
+    {
+        if (!$this->listManager->isList($tag)) {
+            return null;
+        }
+
+        return $this->wiki->href('', 'BazaR', ['vue' => 'listes', 'action' => 'modif_liste', 'idliste' => $tag], false);
+    }
+
     public function translate($id)
     {
         if (!$this->getService(Guard::class)->isAllowed('saisie_formulaire') || !$this->aclService->hasAccess('write', $id)) {

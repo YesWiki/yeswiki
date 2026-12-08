@@ -264,6 +264,12 @@ class FormManager
         return $this->formTags()[(string)$id] ?? null;
     }
 
+    /** Whether the page $tag holds a form. */
+    public function isFormPage(string $tag): bool
+    {
+        return boolval($this->tripleStore->exist($tag, TripleStore::TYPE_URI, self::TRIPLE_FORM_TYPE, '', ''));
+    }
+
     /** Form ids mapped to the tags of their pages. */
     protected function formTags(): array
     {

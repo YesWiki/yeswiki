@@ -5,6 +5,7 @@ namespace YesWiki\Bazar\Controller;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\Security\Csrf\Exception\TokenNotFoundException;
 use Tamtamchik\SimpleFlash\Flash;
+use YesWiki\Bazar\Field\BazarField;
 use YesWiki\Bazar\Field\MapField;
 use YesWiki\Bazar\Service\ActivityPubInbox;
 use YesWiki\Bazar\Service\ActivityPubProfiles;
@@ -152,6 +153,39 @@ class FormController extends YesWikiController
         }
 
         return $this->wiki->redirect($this->wiki->href('', '', ['vue' => 'formulaire', 'msg' => 'BAZ_NEED_ADMIN_RIGHTS'], false));
+    }
+
+    /** What a form page defines, as its fields would appear, with links to its entries and, for a form editor, to its editor. */
+    public function view(array $page): string
+    {
+        $form = $this->formManager->getFromRawData(['body' => (string)($page['body'] ?? '')]);
+        if (empty($form)) {
+            return $this->render('@templates/alert-message.twig', ['type' => 'danger', 'message' => _t('BAZ_PAS_DE_FORM_AVEC_CET_ID')]);
+        }
+        $renderedInputs = [];
+        foreach ($form['prepared'] as $field) {
+            if ($field instanceof BazarField) {
+                $renderedInputs[] = $field->renderInputIfPermitted(null);
+            }
+        }
+
+        return $this->render('@bazar/forms/form_page.twig', [
+            'form' => $form,
+            'renderedInputs' => $renderedInputs,
+            'editUrl' => $this->getService(Guard::class)->isAllowed('saisie_formulaire') ? $this->wiki->href('edit', (string)$page['tag']) : null,
+            'entriesUrl' => $this->wiki->href('', 'BazaR', ['vue' => 'consulter', 'id' => $form['bn_id_nature']], false),
+            'createUrl' => $this->wiki->href('', 'BazaR', ['vue' => 'saisir', 'id' => $form['bn_id_nature']], false),
+        ]);
+    }
+
+    /** The form editor's address for the form page $tag, or null when $tag holds no form. */
+    public function editUrl(string $tag): ?string
+    {
+        if (!$this->formManager->isFormPage($tag) || !($id = $this->formManager->getOne($tag)['bn_id_nature'] ?? null)) {
+            return null;
+        }
+
+        return $this->wiki->href('', 'BazaR', ['vue' => 'formulaire', 'action' => 'modif', 'idformulaire' => $id], false);
     }
 
     public function translate($id)
