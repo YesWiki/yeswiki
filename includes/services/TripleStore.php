@@ -75,7 +75,7 @@ class TripleStore
         static $operators = [
             '=',
             'LIKE',
-        ]; // we might want to add other operators later
+        ];
         $res_op = strtoupper($res_op);
         if (!in_array($res_op, $operators)) {
             $res_op = '=';
@@ -104,11 +104,6 @@ class TripleStore
             $sql .= ' WHERE ' . implode(' AND ', $where);
         }
 
-        // Add a local in instance cache
-        // TODO This cache should be shared with "$this->cacheByResource[$res][$prop]"
-        //      - but $res in this cache can be with a $re_prefix
-        //      - but $prop in this cache can be with $prop_prefix
-        //      - $re_prefix and $prop_prefix are not parameters of the getMatching function
         if (!array_key_exists($sql, $this->matchingCache)) {
             $this->matchingCache[$sql] = $this->dbService->loadAll($sql);
         }
@@ -140,17 +135,15 @@ class TripleStore
         $res = empty($resource) ? '' : $re_prefix . $resource;
         $prop = $prop_prefix . $property;
         if (isset($this->cacheByResource[$res])) {
-            // All resource's properties was previously loaded.
             if (isset($this->cacheByResource[$res][$prop])) {
                 return $this->cacheByResource[$res][$prop];
             }
 
-            // LoadAll($sql) return an empty array when no result, do the same.
             return [];
         }
         $this->cacheByResource[$res] = [];
         $sql = 'SELECT * FROM ' . $this->dbService->prefixTable('triples') . ' WHERE ';
-        if (empty($res)) { // get everything if no resource given
+        if (empty($res)) {
             $sql .= '1';
         } else {
             $sql .= 'resource = "' . $this->dbService->escape($res) . '"';
@@ -211,10 +204,7 @@ class TripleStore
 
         $sql = 'DELETE FROM ' . $this->dbService->prefixTable('triples') . ' WHERE resource = "' . $this->dbService->escape($res) . '"';
 
-        // invalidate the caches
-        if (isset($this->cacheByResource[$res])) {
-            unset($this->cacheByResource[$res]);
-        }
+        unset($this->cacheByResource[$res], $this->cacheByResource['']);
         $this->matchingCache = [];
 
         return $this->dbService->query($sql) !== false;
@@ -247,10 +237,7 @@ class TripleStore
             return 3;
         }
 
-        // invalidate the caches
-        if (isset($this->cacheByResource[$res])) {
-            unset($this->cacheByResource[$res]);
-        }
+        unset($this->cacheByResource[$res], $this->cacheByResource['']);
         $this->matchingCache = [];
 
         $sql = 'INSERT INTO ' . $this->dbService->prefixTable('triples') . ' (resource, property, value)VALUES ("' . $this->dbService->escape($res) . '", "' . $this->dbService->escape($prop_prefix . $property) . '", "' . $this->dbService->escape($value) . '")';
@@ -294,10 +281,7 @@ class TripleStore
             return 3;
         }
 
-        // invalidate the caches
-        if (isset($this->cacheByResource[$res])) {
-            unset($this->cacheByResource[$res]);
-        }
+        unset($this->cacheByResource[$res], $this->cacheByResource['']);
         $this->matchingCache = [];
 
         $sql = 'UPDATE ' . $this->dbService->prefixTable('triples') . ' SET value = "' . $this->dbService->escape($newvalue) . '" WHERE id = ' . $id;
@@ -342,10 +326,7 @@ class TripleStore
         } else {
             $extraSQLQuery = '';
         }
-        // invalidate the caches
-        if (isset($this->cacheByResource[$res])) {
-            unset($this->cacheByResource[$res]);
-        }
+        unset($this->cacheByResource[$res], $this->cacheByResource['']);
         $this->matchingCache = [];
 
         try {
