@@ -2198,12 +2198,6 @@ body:has(#yw-fb-rail:not([hidden])) .yw-fb__rail-open {
   object-fit: cover;
 }
 
-.webhooks-form-submit {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: var(--yw-space-md-y);
-}
-
 .revision-page-title {
   display: flex;
   align-items: center;
@@ -3264,4 +3258,8 @@ del img {
   background: var(--yw-surface-sunken);
   border: var(--yw-border-width) solid var(--yw-border);
   border-radius: var(--yw-radius-sm);
+}
+
+.webhooks-url {
+  word-break: break-all;
 }

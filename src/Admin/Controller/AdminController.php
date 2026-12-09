@@ -431,6 +431,51 @@ class AdminController extends YesWikiController
         ]);
     }
 
+    /** The outgoing webhooks tied to no one form, the bot they post as, and a list of those set on forms. */
+    #[Route('/admin/webhooks', methods: ['GET', 'POST'], options: ['acl' => self::ADMIN_ACL])]
+    public function webhooks(): Response
+    {
+        $webhooks = $this->getService(WebhooksController::class);
+        $request = $this->getService(CurrentRequest::class)->get();
+        $rows = null;
+        $bot = null;
+
+        if ($request->isMethod('POST')) {
+            try {
+                $this->getService(CsrfTokenChecker::class)->checkToken('main', 'POST', 'csrf-token', false);
+
+                $formats = array_values((array)($request->request->all()['webhook_format'] ?? []));
+                $scopes = array_values((array)($request->request->all()['webhook_scope'] ?? []));
+                $rows = [];
+                foreach (array_values((array)($request->request->all()['webhook_url'] ?? [])) as $i => $url) {
+                    $rows[] = ['format' => (string)($formats[$i] ?? ''), 'scope' => (string)($scopes[$i] ?? ''), 'url' => trim((string)$url)];
+                }
+                $bot = ['name' => trim((string)$request->request->get('webhook_bot_name', '')), 'icon' => trim((string)$request->request->get('webhook_bot_icon', ''))];
+
+                $error = $webhooks->globalWebhookError($rows) ?? $webhooks->formBotError($bot['icon']);
+                if ($error === null) {
+                    $webhooks->saveGlobalWebhooks($rows);
+                    $webhooks->saveFormBot(0, $bot['name'], $bot['icon']);
+                    Flash::success(_t('ADMIN_WEBHOOKS_SAVED'));
+                    $rows = null;
+                    $bot = null;
+                } else {
+                    Flash::error($error);
+                }
+            } catch (TokenNotFoundException $invalidToken) {
+                Flash::error(_t('ADMIN_WEBHOOKS_NOT_SAVED') . ' ' . $invalidToken->getMessage());
+            }
+        }
+
+        return $this->page('@core/admin/webhooks.twig', 'admin/webhooks', [
+            'webhooks' => array_values(array_filter($rows ?? $webhooks->globalWebhooks(), fn (array $row): bool => $row['url'] !== '')),
+            'formats' => $webhooks->formats(),
+            'bot' => $bot ?? $webhooks->formBot(0),
+            'defaultBot' => $webhooks->defaultBot(),
+            'formWebhooks' => $webhooks->formWebhooksOverview(),
+        ]);
+    }
+
     /** The templates this instance overrides (ticket 30). */
     #[Route('/admin/custom-templates', methods: ['GET', 'POST'], options: ['acl' => self::ADMIN_ACL])]
     public function customTemplates(): Response

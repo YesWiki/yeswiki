@@ -14,14 +14,10 @@ use YesWiki\Core\YesWikiController;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\UserManager;
 use YesWiki\Kernel\Entity\Event;
-use YesWiki\Kernel\Service\EventDispatcher;
 use YesWiki\Kernel\Service\FlashMessages;
-use YesWiki\Kernel\Service\PageContext;
-use YesWiki\Kernel\Service\Redirector;
 use YesWiki\Kernel\Service\RuntimeConfig;
 use YesWiki\Kernel\Service\TripleStore;
 use YesWiki\Kernel\Service\UrlFormatter;
-use YesWiki\Kernel\Service\WikiUrls;
 
 /**
  * Outgoing webhooks on comment and bazar-entry events (ticket 20, formerly the yeswiki-extension-webhooks repo).
@@ -43,9 +39,7 @@ class WebhooksController extends YesWikiController implements EventSubscriberInt
     public const FORMAT_MATTERMOST = 'mattermost';
     public const FORMAT_SLACK = 'slack';
     public const FORMAT_YESWIKI = 'yeswiki';
-    public const VUE_TEST = 'test-webhook';
     public const VOCABULARY_WEBHOOK = 'http://yeswiki.net/_vocabulary/webhook';
-    public const VOCABULARY_TEST = 'http://yeswiki.net/_vocabulary/webhook-test';
     public const VOCABULARY_BOT = 'http://yeswiki.net/_vocabulary/webhook-bot';
     public const ACTIVITYPUB_PUBLIC_URI = 'https://www.w3.org/ns/activitystreams#Public';
 
@@ -138,24 +132,126 @@ class WebhooksController extends YesWikiController implements EventSubscriberInt
     /** @param list<array{format: string, url: string}> $rows returns why they cannot be saved for this form, null when they can */
     public function formWebhookError(int $formId, array $rows): ?string
     {
-        $formats = $this->formats();
         foreach ($rows as $row) {
-            $url = trim($row['url']);
-            if ($url === '') {
-                continue;
+            $error = $this->rowError($row['format'], $row['url']);
+            if ($error !== null) {
+                return $error;
             }
-            if (!array_key_exists($row['format'], $formats)) {
-                return _t('WEBHOOKS_ERROR_UNKNOWN_FORMAT');
-            }
-            if (!$this->is_valid_url($url)) {
-                return _t('WEBHOOKS_ERROR_INVALID_URL');
-            }
-            if ($row['format'] === self::FORMAT_ACTIVITYPUB && empty($this->formManager->getOne($formId)['sem_type'] ?? null)) {
+            if (trim($row['url']) !== '' && $row['format'] === self::FORMAT_ACTIVITYPUB && empty($this->formManager->getOne($formId)['sem_type'] ?? null)) {
                 return _t('WEBHOOKS_ERROR_FORM_NOT_SEMANTIC');
             }
         }
 
         return null;
+    }
+
+    /** @return list<array{format: string, scope: string, url: string}> the webhooks tied to no one form: scope 'all' for every entry, 'comments' for comments */
+    public function globalWebhooks(): array
+    {
+        $webhooks = [];
+        foreach ($this->webhookTriples() as $triple) {
+            $scope = $this->globalScope($triple['webhook']);
+            if ($scope !== null) {
+                $webhooks[] = ['format' => (string)$triple['webhook']['format'], 'scope' => $scope, 'url' => (string)$triple['webhook']['url']];
+            }
+        }
+
+        return $webhooks;
+    }
+
+    /** @param list<array{format: string, scope: string, url: string}> $rows replaces the webhooks tied to no one form, rows without a url dropped */
+    public function saveGlobalWebhooks(array $rows): void
+    {
+        foreach ($this->webhookTriples() as $triple) {
+            if ($this->globalScope($triple['webhook']) !== null) {
+                $this->tripleStore->delete('BazaR', self::VOCABULARY_WEBHOOK, $triple['value'], '', '');
+            }
+        }
+        foreach ($rows as $row) {
+            $url = trim($row['url']);
+            if ($url !== '') {
+                $this->tripleStore->create('BazaR', self::VOCABULARY_WEBHOOK, json_encode([
+                    'format' => $row['format'],
+                    'form' => $row['scope'] === 'comments' ? 'comments' : 0,
+                    'url' => $url,
+                ], JSON_THROW_ON_ERROR), '', '');
+            }
+        }
+    }
+
+    /** @param list<array{format: string, scope: string, url: string}> $rows returns why they cannot be saved, null when they can */
+    public function globalWebhookError(array $rows): ?string
+    {
+        foreach ($rows as $row) {
+            $error = $this->rowError($row['format'], $row['url']);
+            if ($error !== null) {
+                return $error;
+            }
+            if (trim($row['url']) === '') {
+                continue;
+            }
+            if (!in_array($row['scope'], ['all', 'comments'], true)) {
+                return _t('WEBHOOKS_ERROR_UNKNOWN_SCOPE');
+            }
+            if ($row['format'] === self::FORMAT_ACTIVITYPUB && $row['scope'] === 'comments') {
+                return _t('WEBHOOKS_ERROR_ACTIVITYPUB_COMMENTS');
+            }
+            if ($row['format'] === self::FORMAT_ACTIVITYPUB) {
+                foreach ($this->formManager->getAll() as $form) {
+                    if (empty($form['sem_type'])) {
+                        return _t('WEBHOOKS_ERROR_FORM_NOT_SEMANTIC');
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /** @return list<array{formId: int, label: string, format: string, url: string}> every webhook tied to one form, by form name */
+    public function formWebhooksOverview(): array
+    {
+        $labels = $this->formManager->getAllLabels();
+        $overview = [];
+        foreach ($this->webhookTriples() as $triple) {
+            $formId = $triple['webhook']['form'] ?? null;
+            if (is_int($formId) && $formId > 0) {
+                $overview[] = [
+                    'formId' => $formId,
+                    'label' => ($labels[$formId] ?? '') !== '' ? $labels[$formId] : (string)$formId,
+                    'format' => (string)$triple['webhook']['format'],
+                    'url' => (string)$triple['webhook']['url'],
+                ];
+            }
+        }
+        usort($overview, fn (array $a, array $b): int => strnatcasecmp($a['label'], $b['label']) ?: $a['formId'] <=> $b['formId']);
+
+        return $overview;
+    }
+
+    /** @param array<string, mixed> $webhook returns 'all' or 'comments' for a webhook tied to no one form, null for a form's own */
+    private function globalScope(array $webhook): ?string
+    {
+        $form = $webhook['form'] ?? 0;
+        if ($form === 'comments') {
+            return 'comments';
+        }
+
+        return in_array($form, [0, '0', ''], true) ? 'all' : null;
+    }
+
+    /** Why a webhook with this format and url cannot be saved, null when it can or has no url. */
+    private function rowError(string $format, string $url): ?string
+    {
+        $url = trim($url);
+        if ($url === '') {
+            return null;
+        }
+        if (!array_key_exists($format, $this->formats())) {
+            return _t('WEBHOOKS_ERROR_UNKNOWN_FORMAT');
+        }
+
+        return $this->is_valid_url($url) ? null : _t('WEBHOOKS_ERROR_INVALID_URL');
     }
 
     /** Drops a deleted form's webhooks, so a new form reusing its id does not inherit them. */
@@ -221,16 +317,35 @@ class WebhooksController extends YesWikiController implements EventSubscriberInt
         ];
     }
 
-    /** @return array{name: string, icon: string} the wiki's bot name, with the form's ActivityPub icon or else the wiki's avatar */
+    /** @return array{name: string, icon: string} what a form without its own bot posts as: its ActivityPub icon, then the wiki's bot */
     public function fallbackBot(int|string $formId): array
     {
-        $form = is_numeric($formId) ? $this->formManager->getOne($formId) : null;
+        $form = is_numeric($formId) && (int)$formId !== 0 ? $this->formManager->getOne($formId) : null;
         $icon = $form === null ? '' : $this->getService(ActivityPubProfiles::class)->get($form)['icon'];
+        $wiki = $this->wikiBot();
 
         return [
-            'name' => $this->configuredString('webhooks_bot_name'),
-            'icon' => $icon !== '' ? $icon : $this->defaultBotIcon(),
+            'name' => $wiki['name'],
+            'icon' => $icon !== '' ? $icon : $wiki['icon'],
         ];
+    }
+
+    /** @return array{name: string, icon: string} the bot set on the webhooks admin screen, else the configured or bundled one */
+    public function wikiBot(): array
+    {
+        $own = $this->formBot(0);
+        $default = $this->defaultBot();
+
+        return [
+            'name' => $own['name'] !== '' ? $own['name'] : $default['name'],
+            'icon' => $own['icon'] !== '' ? $own['icon'] : $default['icon'],
+        ];
+    }
+
+    /** @return array{name: string, icon: string} the configured bot, with the bundled avatar when none is configured */
+    public function defaultBot(): array
+    {
+        return ['name' => $this->configuredString('webhooks_bot_name'), 'icon' => $this->defaultBotIcon()];
     }
 
     /** The configured avatar, or the bundled one addressed from the wiki's base url without its query part. */
@@ -299,11 +414,6 @@ class WebhooksController extends YesWikiController implements EventSubscriberInt
         $this->securedExecution([$this, 'webhooks_post_all'], $data['data'], self::ACTION_DELETE);
     }
 
-    protected function showComments(): bool
-    {
-        return $this->container->has(EventDispatcher::class);
-    }
-
     private function getDebugMode(): bool
     {
         if (is_null($this->debugMode)) {
@@ -344,68 +454,6 @@ class WebhooksController extends YesWikiController implements EventSubscriberInt
 
             return null;
         }
-    }
-
-    public function viewWebhooksForm(): string
-    {
-        if (!empty($_POST['url']) && $this->getService(AclService::class)->isAdmin()) {
-            $this->registerWebhooks();
-        }
-
-        return $this->render('@core/webhooks/webhooks_form.twig', [
-            'url' => WikiUrls::absoluteUrl(),
-            'webhooks' => $this->get_all_webhooks(),
-
-            'forms' => $this->formManager->getAllLabels(),
-            'formats' => $this->params->get('webhooks_formats'),
-            'showComment' => $this->showComments(),
-        ]);
-    }
-
-    protected function registerWebhooks(): void
-    {
-        $this->tripleStore->delete($this->getService(PageContext::class)->getTag(), self::VOCABULARY_WEBHOOK, null, '', '');
-
-        $numFields = count($_POST['url']);
-
-        for ($i = 0; $i < $numFields; $i++) {
-            if ($_POST['url'][$i]) {
-                if (!$this->is_valid_url(trim($_POST['url'][$i]))) {
-                    $this->getService(Redirector::class)->terminate(_t('WEBHOOKS_ERROR_INVALID_URL'));
-                }
-
-                $formId = ($_POST['form'][$i] !== 'comments') ? intval($_POST['form'][$i]) : 'comments';
-
-                if ($_POST['format'][$i] === self::FORMAT_ACTIVITYPUB) {
-                    if ($formId === 0) {
-                        foreach ($this->formManager->getAll() as $form) {
-                            if (!$form['sem_type']) {
-                                $this->getService(Redirector::class)->terminate(_t('WEBHOOKS_ERROR_FORM_NOT_SEMANTIC'));
-                            }
-                        }
-                    } elseif ($formId !== 'comments') {
-                        $form = $this->formManager->getOne($formId);
-                        if (empty($form['sem_type'])) {
-                            $this->getService(Redirector::class)->terminate(_t('WEBHOOKS_ERROR_FORM_NOT_SEMANTIC'));
-                        }
-                    }
-                }
-
-                $this->tripleStore->create(
-                    $this->getService(PageContext::class)->getTag(),
-                    self::VOCABULARY_WEBHOOK,
-                    json_encode([
-                        'format' => $_POST['format'][$i],
-                        'form' => $formId,
-                        'url' => trim($_POST['url'][$i]),
-                    ], JSON_THROW_ON_ERROR),
-                    '',
-                    ''
-                );
-            }
-        }
-
-        header('Location:' . $_SERVER['REQUEST_URI']);
     }
 
     /** @return array<int, array<string, mixed>> the BazaR webhooks: all for 0, the comment ones for 'comments', else those watching that form */

@@ -1,0 +1,104 @@
+{% extends "@core/dashboard/layout.twig" %}
+
+{% block dashboard_content %}
+  <h1>{{ _t('DASHBOARD_ADMIN_WEBHOOKS') }}</h1>
+
+  <p class="yw-dashboard__intro">{{ _t('ADMIN_WEBHOOKS_INTRO') }}</p>
+
+  <form method="post" action="{{ url({ tag: 'admin/webhooks' }) }}" hx-boost="false" data-yw-unsaved-guard>
+    <input type="hidden" name="csrf-token" value="{{ csrfToken({id: 'main', refresh: false}) }}">
+
+    <section class="yw-dashboard__card">
+      <h2>{{ _t('ADMIN_WEBHOOKS_GLOBAL') }}</h2>
+      <p class="yw-form-hint">{{ _t('ADMIN_WEBHOOKS_GLOBAL_HINT') }}</p>
+
+      <div class="webhooks-form">
+        {% for webhook in webhooks|merge([{ format: 'mattermost', scope: 'all', url: '' }]) %}
+          <div class="yw-form-group">
+            <div class="webhooks-form-col">
+              <select class="yw-input" name="webhook_format[]" aria-label="{{ _t('WEBHOOKS_FORMAT_LABEL') }}">
+                {% for key, label in formats %}
+                  <option value="{{ key }}" {{ webhook.format == key ? 'selected' }}>{{ _t(label) }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="webhooks-form-col">
+              <select class="yw-input" name="webhook_scope[]" aria-label="{{ _t('ADMIN_WEBHOOKS_SCOPE') }}">
+                <option value="all" {{ webhook.scope == 'all' ? 'selected' }}>{{ _t('WEBHOOKS_FORMS_ALL') }}</option>
+                <option value="comments" {{ webhook.scope == 'comments' ? 'selected' }}>{{ _t('WEBHOOKS_COMMENTS') }}</option>
+              </select>
+            </div>
+            <div class="webhooks-form-col webhooks-form-col--url">
+              <input class="yw-input" type="url" name="webhook_url[]" value="{{ webhook.url }}"
+                placeholder="{{ _t('WEBHOOKS_URL_PLACEHOLDER') }}" aria-label="{{ _t('WEBHOOKS_URL_PLACEHOLDER') }}">
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="yw-dashboard__card">
+      <h2>{{ _t('ADMIN_WEBHOOKS_BOT') }}</h2>
+      <p class="yw-form-hint">{{ _t('ADMIN_WEBHOOKS_BOT_HINT') }}</p>
+
+      <div class="yw-form-group">
+        <label class="yw-form-label" for="webhook-bot-name">{{ _t('WEBHOOKS_BOT_NAME') }}</label>
+        <input class="yw-input" id="webhook-bot-name" name="webhook_bot_name" type="text" maxlength="64"
+          value="{{ bot.name }}" placeholder="{{ defaultBot.name }}">
+      </div>
+      <div class="yw-form-group">
+        <label class="yw-form-label" for="webhook-bot-icon">{{ _t('WEBHOOKS_BOT_ICON') }}</label>
+        <div class="input-group webhooks-bot-icon">
+          <img id="webhook-bot-preview" src="{{ bot.icon ?: defaultBot.icon }}" alt="" width="40" height="40">
+          <input class="yw-input" id="webhook-bot-icon" name="webhook_bot_icon" type="url" value="{{ bot.icon }}"
+            placeholder="https://…" data-fallback="{{ defaultBot.icon }}"
+            onchange="document.getElementById('webhook-bot-preview').src = this.value || this.dataset.fallback">
+          <button type="button" class="yw-btn" data-yw-file-picker-field="webhook-bot-icon" data-yw-file-picker-only="image">
+            {{ icon('photo') }} {{ _t('WEBHOOKS_BOT_ICON_CHOOSE') }}
+          </button>
+        </div>
+        <p class="yw-form-hint">{{ _t('ADMIN_WEBHOOKS_BOT_ICON_HINT') }}</p>
+      </div>
+    </section>
+
+    <button type="submit" class="yw-btn yw-btn--primary">{{ _t('SAVE') }}</button>
+  </form>
+
+  <section class="yw-dashboard__card">
+    <h2>{{ _t('ADMIN_WEBHOOKS_PER_FORM') }}</h2>
+    <p class="yw-form-hint">{{ _t('ADMIN_WEBHOOKS_PER_FORM_HINT') }}</p>
+
+    {% if formWebhooks is empty %}
+      <p>{{ _t('ADMIN_WEBHOOKS_PER_FORM_NONE') }}</p>
+    {% else %}
+      <table class="yw-table yw-table--striped yw-table--condensed">
+        <thead>
+          <tr>
+            <th scope="col">{{ _t('ADMIN_WEBHOOKS_FORM') }}</th>
+            <th scope="col">{{ _t('WEBHOOKS_FORMAT_LABEL') }}</th>
+            <th scope="col">{{ _t('WEBHOOKS_URL_PLACEHOLDER') }}</th>
+            <th scope="col"><span class="sr-only">{{ _t('ADMIN_WEBHOOKS_EDIT') }}</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for webhook in formWebhooks %}
+            <tr>
+              <td>{{ webhook.label }}</td>
+              <td>{{ _t(formats[webhook.format] ?? webhook.format) }}</td>
+              <td><code class="webhooks-url">{{ webhook.url }}</code></td>
+              <td>
+                <a class="yw-btn yw-btn--sm" href="{{ url({ tag: 'BazaR', params: { view: 'formulaire', action: 'modif', formid: webhook.formId }}) }}">
+                  {{ icon('pencil') }} {{ _t('ADMIN_WEBHOOKS_EDIT') }}
+                </a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+  </section>
+
+  {{ include('@core/aceditor-rails.twig') }}
+  {{ include_css('styles/yw-admin.css') }}
+  {{ include_javascript('javascripts/inputs/file-picker-field.js', false, true) }}
+{% endblock %}

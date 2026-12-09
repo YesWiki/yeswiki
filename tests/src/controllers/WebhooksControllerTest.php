@@ -25,6 +25,10 @@ require_once 'tests/YesWikiTestCase.php';
 #[CoversMethod(WebhooksController::class, 'saveFormBot')]
 #[CoversMethod(WebhooksController::class, 'botFor')]
 #[CoversMethod(WebhooksController::class, 'formBotError')]
+#[CoversMethod(WebhooksController::class, 'globalWebhooks')]
+#[CoversMethod(WebhooksController::class, 'saveGlobalWebhooks')]
+#[CoversMethod(WebhooksController::class, 'globalWebhookError')]
+#[CoversMethod(WebhooksController::class, 'formWebhooksOverview')]
 class WebhooksControllerTest extends YesWikiTestCase
 {
     public function testWikiExisting(): YesWikiRuntime
@@ -167,5 +171,69 @@ class WebhooksControllerTest extends YesWikiTestCase
         $this->assertNull($controller->formBotError('https://ectoplasme.test/?api/files/robot/download&width=128&height=128&mode=crop'));
         $this->assertNotNull($controller->formBotError('javascript:alert(1)'));
         $this->assertNotNull($controller->formBotError('/relative.png'));
+    }
+
+    #[Depends('testWikiExisting')]
+    public function testGlobalWebhooksAreSavedApartFromTheFormOnes(YesWikiRuntime $wiki): void
+    {
+        $controller = $wiki->services->get(WebhooksController::class);
+        $formId = 987658;
+
+        try {
+            $controller->saveFormWebhooks($formId, [['format' => 'slack', 'url' => 'https://hooks.example.org/form']]);
+            $controller->saveGlobalWebhooks([
+                ['format' => 'mattermost', 'scope' => 'all', 'url' => 'https://chat.example.org/hooks/all'],
+                ['format' => 'raw', 'scope' => 'comments', 'url' => 'https://example.org/comments'],
+                ['format' => 'raw', 'scope' => 'all', 'url' => ''],
+            ]);
+
+            $this->assertSame([
+                ['format' => 'mattermost', 'scope' => 'all', 'url' => 'https://chat.example.org/hooks/all'],
+                ['format' => 'raw', 'scope' => 'comments', 'url' => 'https://example.org/comments'],
+            ], $controller->globalWebhooks());
+            $this->assertCount(2, $controller->get_all_webhooks($formId), 'a form gets its own webhook and the all-entries one');
+            $this->assertCount(1, $controller->get_all_webhooks('comments'));
+
+            $controller->saveGlobalWebhooks([]);
+            $this->assertSame([], $controller->globalWebhooks());
+            $this->assertSame([['format' => 'slack', 'url' => 'https://hooks.example.org/form']], $controller->formWebhooks($formId), 'saving the global ones leaves the form ones alone');
+        } finally {
+            $controller->saveGlobalWebhooks([]);
+            $controller->saveFormWebhooks($formId, []);
+        }
+    }
+
+    #[Depends('testWikiExisting')]
+    public function testFormWebhooksOverviewListsEachFormWebhook(YesWikiRuntime $wiki): void
+    {
+        $controller = $wiki->services->get(WebhooksController::class);
+        $formId = 987659;
+
+        try {
+            $controller->saveFormWebhooks($formId, [['format' => 'mattermost', 'url' => 'https://chat.example.org/hooks/f']]);
+            $controller->saveGlobalWebhooks([['format' => 'raw', 'scope' => 'all', 'url' => 'https://example.org/all']]);
+
+            $this->assertSame([
+                ['formId' => $formId, 'label' => (string)$formId, 'format' => 'mattermost', 'url' => 'https://chat.example.org/hooks/f'],
+            ], $controller->formWebhooksOverview());
+        } finally {
+            $controller->saveGlobalWebhooks([]);
+            $controller->saveFormWebhooks($formId, []);
+        }
+    }
+
+    #[Depends('testWikiExisting')]
+    public function testGlobalWebhookError(YesWikiRuntime $wiki): void
+    {
+        $controller = $wiki->services->get(WebhooksController::class);
+
+        $this->assertNull($controller->globalWebhookError([
+            ['format' => 'mattermost', 'scope' => 'all', 'url' => 'https://chat.example.org/hooks/abc'],
+            ['format' => 'raw', 'scope' => 'comments', 'url' => ''],
+        ]));
+        $this->assertNotNull($controller->globalWebhookError([['format' => 'mattermost', 'scope' => 'all', 'url' => 'ftp://example.org']]));
+        $this->assertNotNull($controller->globalWebhookError([['format' => 'nope', 'scope' => 'all', 'url' => 'https://example.org']]));
+        $this->assertNotNull($controller->globalWebhookError([['format' => 'raw', 'scope' => '12', 'url' => 'https://example.org']]));
+        $this->assertNotNull($controller->globalWebhookError([['format' => 'activitypub', 'scope' => 'comments', 'url' => 'https://example.org/inbox']]));
     }
 }

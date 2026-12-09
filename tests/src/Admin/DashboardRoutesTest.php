@@ -112,7 +112,7 @@ class DashboardRoutesTest extends YesWikiTestCase
                 'content', 'files', 'imports', 'keywords',
 
                 'layout', 'preset', 'customCss', 'customTemplates',
-                'users', 'groups', 'reactions', 'spam', 'config', 'updates', 'backups',
+                'users', 'groups', 'reactions', 'spam', 'config', 'updates', 'backups', 'webhooks',
             ];
             foreach ($screens as $method) {
                 $body = (string)$adminController->{$method}()->getContent();
@@ -196,8 +196,8 @@ class DashboardRoutesTest extends YesWikiTestCase
             );
 
             $this->assertSame(
-                ['admin/config', 'admin/updates', 'admin/backups', 'admin/imports', 'admin/spam'],
-                $this->railOrder($rail, ['admin/spam', 'admin/imports', 'admin/backups', 'admin/updates', 'admin/config']),
+                ['admin/config', 'admin/updates', 'admin/backups', 'admin/imports', 'admin/webhooks', 'admin/spam'],
+                $this->railOrder($rail, ['admin/spam', 'admin/webhooks', 'admin/imports', 'admin/backups', 'admin/updates', 'admin/config']),
                 'System reads from the file that configures the wiki to the mess to clean up'
             );
 
