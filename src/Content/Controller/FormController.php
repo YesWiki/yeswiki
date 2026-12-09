@@ -3,6 +3,7 @@
 namespace YesWiki\Content\Controller;
 
 use Symfony\Component\Security\Csrf\Exception\TokenNotFoundException;
+use YesWiki\Admin\Controller\WebhooksController;
 use YesWiki\Content\Action\BazarAction;
 use YesWiki\Content\Entity\ContentTypeSchema;
 use YesWiki\Content\Entity\FieldRole;
@@ -415,6 +416,8 @@ class FormController extends YesWikiController
             $translating = $editing !== $source;
 
             $form = $stored;
+            $webhooks = null;
+            $bot = null;
             $post = $this->getRequest()->request;
             if ($post->has('valider')) {
                 if ($translating) {
@@ -427,12 +430,30 @@ class FormController extends YesWikiController
                 }
 
                 $form = $this->formManager->getFromRawData($post->all());
-                if ($this->formIsValid($form) && $this->entryTemplateIsValid((string)$id)) {
+                $webhooks = $this->postedWebhooks();
+                $bot = $webhooks === null ? null : ['name' => trim((string)$post->get('webhook_bot_name', '')), 'icon' => trim((string)$post->get('webhook_bot_icon', ''))];
+                if ($this->formIsValid($form) && $this->entryTemplateIsValid((string)$id) && $this->webhooksAreValid((int)$id, $webhooks, $bot['icon'] ?? '')) {
                     $this->formManager->update($this->normalizeFormPropertiesPost($post->all()));
                     $this->saveEntryTemplate((string)$id);
+                    if ($webhooks !== null && $bot !== null) {
+                        $webhooksController = $this->getService(WebhooksController::class);
+                        $webhooksController->saveFormWebhooks((int)$id, $webhooks);
+                        $webhooksController->saveFormBot((int)$id, $bot['name'], $bot['icon']);
+                    }
 
                     return $this->getService(Redirector::class)->redirect($this->getService(UrlFormatter::class)->href('', '', ['view' => 'formulaire', 'msg' => 'BAZ_FORMULAIRE_MODIFIE'], false));
                 }
+            }
+
+            $webhooksContext = [];
+            if (!$translating && $this->getService(AclService::class)->isAdmin()) {
+                $webhooksController = $this->getService(WebhooksController::class);
+                $webhooksContext = [
+                    'webhooks' => array_values(array_filter($webhooks ?? $webhooksController->formWebhooks((int)$id), fn (array $row): bool => $row['url'] !== '')),
+                    'webhookFormats' => $webhooksController->formats(),
+                    'webhookBot' => $bot ?? $webhooksController->formBot((int)$id),
+                    'webhookFallbackBot' => $webhooksController->fallbackBot((int)$id),
+                ];
             }
 
             $this->loadDesignerTranslations();
@@ -445,10 +466,39 @@ class FormController extends YesWikiController
                 'onlyOneEntryOptionAvailable' => $this->formManager->isAvailableOnlyOneEntryOption() && $this->formManager->isAvailableOnlyOneEntryMessage(),
                 'editLanguage' => $editing,
                 'editingTranslation' => $translating,
-            ]);
+            ] + $webhooksContext);
         }
 
         return $this->getService(Redirector::class)->redirect($this->getService(UrlFormatter::class)->href('', '', ['view' => 'formulaire', 'msg' => 'BAZ_NEED_ADMIN_RIGHTS'], false));
+    }
+
+    /** @return list<array{format: string, url: string}>|null the webhook rows an admin posted, null when the post carries none */
+    private function postedWebhooks(): ?array
+    {
+        $post = $this->getRequest()->request;
+        if (!$post->has('webhooks_posted') || !$this->getService(AclService::class)->isAdmin()) {
+            return null;
+        }
+        $formats = array_values((array)($post->all()['webhook_format'] ?? []));
+        $urls = array_values((array)($post->all()['webhook_url'] ?? []));
+        $rows = [];
+        foreach ($urls as $i => $url) {
+            $rows[] = ['format' => (string)($formats[$i] ?? ''), 'url' => trim((string)$url)];
+        }
+
+        return $rows;
+    }
+
+    /** @param list<array{format: string, url: string}>|null $webhooks flashes the first reason they or the bot avatar cannot be saved */
+    private function webhooksAreValid(int $formId, ?array $webhooks, string $botIcon): bool
+    {
+        $webhooksController = $this->getService(WebhooksController::class);
+        $error = $webhooks === null ? null : ($webhooksController->formWebhookError($formId, $webhooks) ?? $webhooksController->formBotError($botIcon));
+        if ($error !== null) {
+            Flash::error($error);
+        }
+
+        return $error === null;
     }
 
     /**

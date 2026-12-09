@@ -426,7 +426,7 @@ class YesWikiInit
             'webhooks_activitypub_actors_base_url' => '',
 
             'webhooks_bot_name' => 'YesWiki Bot',
-            'webhooks_bot_icon' => '%base_url%styles/webhooks/default-bot.png',
+            'webhooks_bot_icon' => '',
             'BAZ_ENVOI_MAIL_ADMIN' => false,
             'BAZ_ADRESSE_MAIL_ADMIN' => 'noreply@%mail_domain%',
 

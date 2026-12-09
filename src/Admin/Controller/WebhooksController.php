@@ -9,6 +9,7 @@ use Symfony\Component\HttpClient\HttpClient;
 use YesWiki\Content\Service\EntryManager;
 use YesWiki\Content\Service\FormManager;
 use YesWiki\Content\Service\SemanticTransformer;
+use YesWiki\Federation\Service\ActivityPubProfiles;
 use YesWiki\Core\YesWikiController;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\UserManager;
@@ -45,12 +46,12 @@ class WebhooksController extends YesWikiController implements EventSubscriberInt
     public const VUE_TEST = 'test-webhook';
     public const VOCABULARY_WEBHOOK = 'http://yeswiki.net/_vocabulary/webhook';
     public const VOCABULARY_TEST = 'http://yeswiki.net/_vocabulary/webhook-test';
+    public const VOCABULARY_BOT = 'http://yeswiki.net/_vocabulary/webhook-bot';
     public const ACTIVITYPUB_PUBLIC_URI = 'https://www.w3.org/ns/activitystreams#Public';
 
     protected AclService $aclService;
 
-    /** @var bool|null memoised on first read by getDebugMode() */
-    protected $debugMode;
+    protected ?bool $debugMode;
 
     protected EntryManager $entryManager;
     protected FormManager $formManager;
@@ -91,7 +92,171 @@ class WebhooksController extends YesWikiController implements EventSubscriberInt
             self::WEBHOOKS_ACTION_CREATED_ENTRY => 'sendEntryCreatedWebHook',
             self::WEBHOOKS_ACTION_MODIFIED_ENTRY => 'sendEntryModifiedWebHook',
             self::WEBHOOKS_ACTION_DELETED_ENTRY => 'sendEntryDeletedWebHook',
+            'form.deleted' => 'forgetFormWebhooks',
         ];
+    }
+
+    /** @return array<string, string> each format a webhook can be sent in, with its label's translation key */
+    public function formats(): array
+    {
+        return (array)$this->params->get('webhooks_formats');
+    }
+
+    /** @return list<array{format: string, url: string}> the webhooks that watch exactly this form */
+    public function formWebhooks(int $formId): array
+    {
+        $webhooks = [];
+        foreach ($this->webhookTriples() as $triple) {
+            if (($triple['webhook']['form'] ?? null) === $formId) {
+                $webhooks[] = ['format' => (string)$triple['webhook']['format'], 'url' => (string)$triple['webhook']['url']];
+            }
+        }
+
+        return $webhooks;
+    }
+
+    /** @param list<array{format: string, url: string}> $rows replaces this form's webhooks, rows without a url dropped */
+    public function saveFormWebhooks(int $formId, array $rows): void
+    {
+        foreach ($this->webhookTriples() as $triple) {
+            if (($triple['webhook']['form'] ?? null) === $formId) {
+                $this->tripleStore->delete('BazaR', self::VOCABULARY_WEBHOOK, $triple['value'], '', '');
+            }
+        }
+        foreach ($rows as $row) {
+            $url = trim($row['url']);
+            if ($url !== '') {
+                $this->tripleStore->create('BazaR', self::VOCABULARY_WEBHOOK, json_encode([
+                    'format' => $row['format'],
+                    'form' => $formId,
+                    'url' => $url,
+                ], JSON_THROW_ON_ERROR), '', '');
+            }
+        }
+    }
+
+    /** @param list<array{format: string, url: string}> $rows returns why they cannot be saved for this form, null when they can */
+    public function formWebhookError(int $formId, array $rows): ?string
+    {
+        $formats = $this->formats();
+        foreach ($rows as $row) {
+            $url = trim($row['url']);
+            if ($url === '') {
+                continue;
+            }
+            if (!array_key_exists($row['format'], $formats)) {
+                return _t('WEBHOOKS_ERROR_UNKNOWN_FORMAT');
+            }
+            if (!$this->is_valid_url($url)) {
+                return _t('WEBHOOKS_ERROR_INVALID_URL');
+            }
+            if ($row['format'] === self::FORMAT_ACTIVITYPUB && empty($this->formManager->getOne($formId)['sem_type'] ?? null)) {
+                return _t('WEBHOOKS_ERROR_FORM_NOT_SEMANTIC');
+            }
+        }
+
+        return null;
+    }
+
+    /** Drops a deleted form's webhooks, so a new form reusing its id does not inherit them. */
+    public function forgetFormWebhooks(Event $event): void
+    {
+        $formId = $event->getData()['id'] ?? null;
+        if (is_numeric($formId)) {
+            $this->saveFormWebhooks((int)$formId, []);
+            $this->saveFormBot((int)$formId, '', '');
+        }
+    }
+
+    /** @return array{name: string, icon: string} the bot name and avatar set on this form, '' where none is */
+    public function formBot(int $formId): array
+    {
+        foreach ($this->tripleStore->getAll('BazaR', self::VOCABULARY_BOT, '', '') as $triple) {
+            $bot = json_decode((string)$triple['value'], true);
+            if (is_array($bot) && ($bot['form'] ?? null) === $formId) {
+                return ['name' => (string)($bot['name'] ?? ''), 'icon' => (string)($bot['icon'] ?? '')];
+            }
+        }
+
+        return ['name' => '', 'icon' => ''];
+    }
+
+    /** Sets the name and avatar this form's chat messages are posted under, clearing them when both are empty. */
+    public function saveFormBot(int $formId, string $name, string $icon): void
+    {
+        foreach ($this->tripleStore->getAll('BazaR', self::VOCABULARY_BOT, '', '') as $triple) {
+            $bot = json_decode((string)$triple['value'], true);
+            if (is_array($bot) && ($bot['form'] ?? null) === $formId) {
+                $this->tripleStore->delete('BazaR', self::VOCABULARY_BOT, (string)$triple['value'], '', '');
+            }
+        }
+        $name = mb_substr(trim($name), 0, 64);
+        $icon = trim($icon);
+        if ($name !== '' || $icon !== '') {
+            $this->tripleStore->create('BazaR', self::VOCABULARY_BOT, json_encode([
+                'form' => $formId,
+                'name' => $name,
+                'icon' => $icon,
+            ], JSON_THROW_ON_ERROR), '', '');
+        }
+    }
+
+    /** Why this avatar address cannot be saved, null when it can (an empty one included). */
+    public function formBotError(string $icon): ?string
+    {
+        $icon = trim($icon);
+
+        return $icon === '' || $this->is_valid_url($icon) ? null : _t('WEBHOOKS_ERROR_INVALID_BOT_ICON');
+    }
+
+    /** @return array{name: string, icon: string} what a message about this form is posted as: its own bot, else fallbackBot() */
+    public function botFor(int|string $formId): array
+    {
+        $own = is_numeric($formId) ? $this->formBot((int)$formId) : ['name' => '', 'icon' => ''];
+        $fallback = $this->fallbackBot($formId);
+
+        return [
+            'name' => $own['name'] !== '' ? $own['name'] : $fallback['name'],
+            'icon' => $own['icon'] !== '' ? $own['icon'] : $fallback['icon'],
+        ];
+    }
+
+    /** @return array{name: string, icon: string} the wiki's bot name, with the form's ActivityPub icon or else the wiki's avatar */
+    public function fallbackBot(int|string $formId): array
+    {
+        $form = is_numeric($formId) ? $this->formManager->getOne($formId) : null;
+        $icon = $form === null ? '' : $this->getService(ActivityPubProfiles::class)->get($form)['icon'];
+
+        return [
+            'name' => $this->configuredString('webhooks_bot_name'),
+            'icon' => $icon !== '' ? $icon : $this->defaultBotIcon(),
+        ];
+    }
+
+    /** The configured avatar, or the bundled one addressed from the wiki's base url without its query part. */
+    private function defaultBotIcon(): string
+    {
+        $configured = $this->configuredString('webhooks_bot_icon');
+        if ($configured !== '') {
+            return $configured;
+        }
+        $base = (string)preg_replace('~(?:index\.php|wakka\.php)?\?.*$~', '', $this->configuredString('base_url'));
+
+        return rtrim($base, '/') . '/styles/webhooks/default-bot.png';
+    }
+
+    /** @return list<array{value: string, webhook: array<string, mixed>}> every stored webhook, with its triple's raw value */
+    private function webhookTriples(): array
+    {
+        $triples = [];
+        foreach ($this->tripleStore->getAll('BazaR', self::VOCABULARY_WEBHOOK, '', '') as $triple) {
+            $webhook = json_decode((string)$triple['value'], true);
+            if (is_array($webhook)) {
+                $triples[] = ['value' => (string)$triple['value'], 'webhook' => $webhook];
+            }
+        }
+
+        return $triples;
     }
 
     public function sendCommentCreatedWebHook(Event $event): void
@@ -148,14 +313,8 @@ class WebhooksController extends YesWikiController implements EventSubscriberInt
         return $this->debugMode;
     }
 
-    /**
-     * execution of $function with catch of errors.
-     *
-     * @param callable-string|array{0: object, 1: string} $function string = a function , otherwise [className, Method]
-     *
-     * @return mixed whatever $function answered, or null when it threw and the error was reported as a toast
-     */
-    public function securedExecution($function, mixed $param1 = null, mixed $param2 = null, mixed $param3 = null)
+    /** @param callable-string|array{0: object, 1: string} $function runs it, reporting a throw as a toast instead of failing */
+    public function securedExecution($function, mixed $param1 = null, mixed $param2 = null, mixed $param3 = null): mixed
     {
         try {
             if (!is_array($function)) {
@@ -182,6 +341,8 @@ class WebhooksController extends YesWikiController implements EventSubscriberInt
 
             $this->getService(RuntimeConfig::class)['toast_class'] = 'alert alert-warning';
             $this->getService(RuntimeConfig::class)['toast_duration'] = 10000;
+
+            return null;
         }
     }
 
@@ -247,14 +408,8 @@ class WebhooksController extends YesWikiController implements EventSubscriberInt
         header('Location:' . $_SERVER['REQUEST_URI']);
     }
 
-    /**
-     * The webhooks registered on the BazaR page, optionally only those watching one form.
-     *
-     * @param int|string $form_id 0 for every webhook, 'comments' for the comment ones, otherwise a form id
-     *
-     * @return array<int, array<string, mixed>> each decoded from its triple's JSON value
-     */
-    public function get_all_webhooks($form_id = 0)
+    /** @return array<int, array<string, mixed>> the BazaR webhooks: all for 0, the comment ones for 'comments', else those watching that form */
+    public function get_all_webhooks(int|string $form_id = 0): array
     {
         $all_webhooks = array_map(function ($webhook) {
             return json_decode($webhook['value'], true);
@@ -269,28 +424,16 @@ class WebhooksController extends YesWikiController implements EventSubscriberInt
         });
     }
 
-    /**
-     * @param string $url
-     *
-     * @return string|false the url itself when it is a well-formed http(s) one, false otherwise
-     */
-    protected function is_valid_url($url)
+    /** @return string|false the url itself when it is a well-formed http(s) one, false otherwise */
+    protected function is_valid_url(string $url)
     {
-        if (preg_match('/^(http|https):\\/\\/[a-z0-9_]+([\\-\\.]{1}[a-z_0-9]+)*(\\.[_a-z]{2,5})?((:[0-9]{1,5})?\\/.*)?$/i', $url)) {
-            return $url;
-        }
+        $scheme = strtolower((string)parse_url($url, PHP_URL_SCHEME));
 
-        return false;
+        return filter_var($url, FILTER_VALIDATE_URL) !== false && in_array($scheme, ['http', 'https'], true) ? $url : false;
     }
 
-    /**
-     * @param array<string, mixed> $data
-     * @param string               $action_type one of the WEBHOOKS_ACTION_* / ACTION_* constants
-     * @param string               $user_name
-     *
-     * @return string the rendered notification body
-     */
-    protected function get_notification_text($data, $action_type, $user_name)
+    /** @param array<string, mixed> $data renders the chat message for this action */
+    protected function get_notification_text(array $data, string $action_type, string $user_name): string
     {
         switch ($action_type) {
             case self::WEBHOOKS_ACTION_CREATED_COMMENT:
@@ -334,24 +477,16 @@ class WebhooksController extends YesWikiController implements EventSubscriberInt
         throw new \Exception("Webhook error: no notification template for action '{$action_type}'");
     }
 
-    /**
-     * @param string $date as stored, 'YYYY-MM-DD HH:MM:SS'
-     *
-     * @return string the same instant in the XSD dateTime spelling
-     */
-    protected function format_date_xsd($date)
+    /** Turns a stored 'YYYY-MM-DD HH:MM:SS' date into an XSD dateTime. */
+    protected function format_date_xsd(string $date): string
     {
         $date_array = explode(' ', $date);
 
         return $date_array[0] . 'T' . $date_array[1] . 'Z';
     }
 
-    /**
-     * @param string|null $actor the entry's own actor uri, empty to fall back to the logged-in user
-     *
-     * @return string the actor uri, rebased on `webhooks_activitypub_actors_base_url` when one is configured
-     */
-    protected function get_actor_uri($actor)
+    /** The actor uri for an entry, falling back to the logged-in user and rebased on webhooks_activitypub_actors_base_url. */
+    protected function get_actor_uri(?string $actor): string
     {
         $defaultActor = $this->configuredString('webhooks_activitypub_default_actor');
         if ($defaultActor !== '') {
@@ -371,10 +506,7 @@ class WebhooksController extends YesWikiController implements EventSubscriberInt
         return $actor;
     }
 
-    /**
-     * A configuration value that is only meaningful as a string: '' when it is unset, or set
-     * to something that is not one (a webmaster can put anything in the config file).
-     */
+    /** A configuration value that only makes sense as a string, '' when unset or set to something else. */
     private function configuredString(string $name): string
     {
         if (!$this->params->has($name)) {
@@ -385,13 +517,8 @@ class WebhooksController extends YesWikiController implements EventSubscriberInt
         return is_string($value) ? $value : '';
     }
 
-    /**
-     * @param string               $format one of the FORMAT_* constants
-     * @param array<string, mixed> $data
-     *
-     * @return mixed the body to POST, shaped for $format
-     */
-    protected function format_json_data($format, $data)
+    /** @param array<string, mixed> $data returns the body to POST, shaped for $format */
+    protected function format_json_data(string $format, array $data): mixed
     {
         switch ($format) {
             case self::FORMAT_RAW:
@@ -445,14 +572,14 @@ class WebhooksController extends YesWikiController implements EventSubscriberInt
                 ];
 
             case self::FORMAT_MATTERMOST:
+            case self::FORMAT_SLACK:
+                $bot = $this->botFor($data['bazar_form_id'] ?? '');
+
                 return [
-                    'username' => $this->params->get('webhooks_bot_name'),
-                    'icon_url' => $this->params->get('webhooks_bot_icon'),
+                    'username' => $bot['name'],
+                    'icon_url' => $bot['icon'],
                     'text' => $data['text'],
                 ];
-
-            case self::FORMAT_SLACK:
-                return ['text' => $data['text']];
 
             case self::FORMAT_YESWIKI:
                 foreach ($data['data'] as $key => $value) {
@@ -468,22 +595,15 @@ class WebhooksController extends YesWikiController implements EventSubscriberInt
         return $data;
     }
 
-    /**
-     * update $webhook['url'], $data and options according to $webhook['format'].
-     *
-     * @param array<string, mixed> $webhook
-     * @param array<string, mixed> $data
-     *
-     * @return array{0: string, 1: array<string, mixed>} [$url, $options (to merge to current options))]
-     */
-    protected function extract_url_options($webhook, $data)
+    /** @return array{0: string, 1: array<string, mixed>} the url to call and the request options its format needs */
+    protected function extract_url_options(string $format, string $url): array
     {
         $options = [];
+        $original = $url;
 
-        $url = $webhook['url'];
-        switch ($webhook['format']) {
+        switch ($format) {
             case self::FORMAT_YESWIKI:
-                $query = parse_url($webhook['url'], PHP_URL_QUERY);
+                $query = parse_url($original, PHP_URL_QUERY);
                 if (!empty($query)) {
                     parse_str($query, $queries);
 
@@ -504,7 +624,7 @@ class WebhooksController extends YesWikiController implements EventSubscriberInt
                             );
                     });
                     $newQuery = implode('&', $queries);
-                    $url = str_replace($query, $newQuery, $webhook['url']);
+                    $url = str_replace($query, $newQuery, $original);
                 }
                 break;
 
@@ -515,13 +635,8 @@ class WebhooksController extends YesWikiController implements EventSubscriberInt
         return [$url, $options];
     }
 
-    /**
-     * @param array<string, mixed> $data
-     * @param string               $action_type one of the WEBHOOKS_ACTION_* / ACTION_* constants
-     *
-     * @return void
-     */
-    public function webhooks_post_all($data, $action_type)
+    /** @param array<string, mixed> $data posts it to every webhook watching its form, or the comments */
+    public function webhooks_post_all(array $data, string $action_type): void
     {
         switch ($action_type) {
             case self::WEBHOOKS_ACTION_CREATED_COMMENT:
@@ -572,7 +687,7 @@ class WebhooksController extends YesWikiController implements EventSubscriberInt
 
             $responses = [];
             foreach ($webhooks as $webhook) {
-                list($url, $options) = $this->extract_url_options($webhook, $data_to_send);
+                list($url, $options) = $this->extract_url_options((string)$webhook['format'], (string)$webhook['url']);
                 try {
                     $responses[] = $client->request(
                         'POST',

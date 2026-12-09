@@ -445,6 +445,52 @@
         </div>
       {% endblock %}
     {% endembed %}
+
+    {% if webhooks is defined %}
+      {% embed '@core/_accordion-item.twig' with { summary: _t('WEBHOOKS_CONFIG_TITLE'), open: webhooks is not empty } %}
+        {% block body %}
+          <input type="hidden" name="webhooks_posted" value="1">
+          <p class="yw-form-hint">{{ _t('WEBHOOKS_FORM_HINT') }}</p>
+          <div class="yw-form-group">
+            <label class="yw-form-label" for="webhook-bot-name">{{ _t('WEBHOOKS_BOT_NAME') }}</label>
+            <input class="yw-input" id="webhook-bot-name" name="webhook_bot_name" type="text" maxlength="64"
+              value="{{ webhookBot.name }}" placeholder="{{ webhookFallbackBot.name }}">
+          </div>
+          <div class="yw-form-group">
+            <label class="yw-form-label" for="webhook-bot-icon">{{ _t('WEBHOOKS_BOT_ICON') }}</label>
+            <div class="input-group webhooks-bot-icon">
+              <img id="webhook-bot-preview" src="{{ webhookBot.icon ?: webhookFallbackBot.icon }}" alt="" width="40" height="40">
+              <input class="yw-input" id="webhook-bot-icon" name="webhook_bot_icon" type="url" value="{{ webhookBot.icon }}"
+                placeholder="https://…" data-fallback="{{ webhookFallbackBot.icon }}"
+                onchange="document.getElementById('webhook-bot-preview').src = this.value || this.dataset.fallback">
+              <button type="button" class="yw-btn" data-yw-file-picker-field="webhook-bot-icon" data-yw-file-picker-only="image">
+                <svg class="yw-icon" aria-hidden="true"><use href="src/assets/icons.svg#photo"/></svg>
+                {{ _t('WEBHOOKS_BOT_ICON_CHOOSE') }}
+              </button>
+            </div>
+            <p class="yw-form-hint">{{ _t('WEBHOOKS_BOT_ICON_HINT') }}</p>
+          </div>
+          {{ include_javascript('javascripts/inputs/file-picker-field.js', false, true) }}
+          <div class="webhooks-form">
+            {% for webhook in webhooks|merge([{ format: 'mattermost', url: '' }]) %}
+              <div class="yw-form-group">
+                <div class="webhooks-form-col">
+                  <select class="yw-input" name="webhook_format[]" aria-label="{{ _t('WEBHOOKS_FORMAT_LABEL') }}">
+                    {% for key, label in webhookFormats %}
+                      <option value="{{ key }}" {{ webhook.format == key ? 'selected' }}>{{ _t(label) }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+                <div class="webhooks-form-col webhooks-form-col--url">
+                  <input class="yw-input" type="url" name="webhook_url[]" value="{{ webhook.url }}"
+                    placeholder="{{ _t('WEBHOOKS_URL_PLACEHOLDER') }}" aria-label="{{ _t('WEBHOOKS_URL_PLACEHOLDER') }}">
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        {% endblock %}
+      {% endembed %}
+    {% endif %}
   </div>
 
   <div class="yw-form-group">

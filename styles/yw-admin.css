@@ -2186,6 +2186,18 @@ body:has(#yw-fb-rail:not([hidden])) .yw-fb__rail-open {
   flex: 3 1 300px;
 }
 
+.webhooks-bot-icon {
+  display: flex;
+  gap: var(--yw-space-md-x);
+  align-items: center;
+}
+
+.webhooks-bot-icon img {
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
 .webhooks-form-submit {
   display: flex;
   justify-content: flex-end;
