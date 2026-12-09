@@ -375,39 +375,107 @@ const ConditionsChecking = {
       )
     }
 
-    return ''
+    return null
   },
   renderConditionSecured(fieldName, condition, values) {
     switch (condition) {
       case 'match':
-        return ` this.match("${fieldName}","${values}")`
+        return this.match(fieldName, values)
       case '==':
-        return ` this.isEqual("${fieldName}","${values}")`
+        return this.isEqual(fieldName, values)
       case '!=':
-        return ` this.isUnEqual("${fieldName}","${values}")`
+        return this.isUnEqual(fieldName, values)
       case 'in':
-        return ` this.isIn("${fieldName}","${values}")`
+        return this.isIn(fieldName, values)
       case 'is empty':
-        return ` this.isEmpty("${fieldName}")`
+        return this.isEmpty(fieldName)
       case 'is not empty':
-        return ` this.isNotEmpty("${fieldName}")`
+        return this.isNotEmpty(fieldName)
       case '|length ==':
       case '|length !=':
       case '|length <':
       case '|length <=':
       case '|length >':
       case '|length >=':
-        return ` this.isLength("${fieldName}","${values}","${condition.substr('|length '.length)}")`
+        return this.isLength(
+          fieldName,
+          values,
+          condition.substr('|length '.length),
+        )
       case 'false':
-        return ' false '
+        return false
       case 'true':
-        return ' true '
+        return true
       case '':
-        return ''
+        return null
       default:
-        break
+        return false
     }
-    return ' false '
+  },
+  pushCondition(tokens, structuredCondition) {
+    const result = this.renderCondition(structuredCondition)
+    if (result !== null) {
+      tokens.push(Boolean(result))
+    }
+  },
+  /** Evaluates booleans joined by !, &&, || and parentheses; throws on anything else. */
+  evaluateTokens(tokens) {
+    if (tokens.length === 0) {
+      return false
+    }
+    const cursor = { tokens, position: 0 }
+    const value = this.evaluateOr(cursor)
+    if (cursor.position !== tokens.length) {
+      this.unexpectedToken(cursor)
+    }
+    return value
+  },
+  evaluateOr(cursorParam) {
+    const cursor = cursorParam
+    let value = this.evaluateAnd(cursor)
+    while (cursor.tokens[cursor.position] === '||') {
+      cursor.position += 1
+      const right = this.evaluateAnd(cursor)
+      value = value || right
+    }
+    return value
+  },
+  evaluateAnd(cursorParam) {
+    const cursor = cursorParam
+    let value = this.evaluatePrimary(cursor)
+    while (cursor.tokens[cursor.position] === '&&') {
+      cursor.position += 1
+      const right = this.evaluatePrimary(cursor)
+      value = value && right
+    }
+    return value
+  },
+  evaluatePrimary(cursorParam) {
+    const cursor = cursorParam
+    const token = cursor.tokens[cursor.position]
+    if (typeof token === 'boolean') {
+      cursor.position += 1
+      return token
+    }
+    if (token === '!') {
+      cursor.position += 1
+      return !this.evaluatePrimary(cursor)
+    }
+    if (token === '(') {
+      cursor.position += 1
+      const value = this.evaluateOr(cursor)
+      if (cursor.tokens[cursor.position] !== ')') {
+        this.unexpectedToken(cursor)
+      }
+      cursor.position += 1
+      return value
+    }
+    return this.unexpectedToken(cursor)
+  },
+  unexpectedToken(cursor) {
+    throw new Error(
+      `Unexpected '${cursor.tokens[cursor.position]}' in condition`,
+    )
   },
   renderBadFormatingError(structuredCondition, conditionData) {
     if (
@@ -587,7 +655,7 @@ const ConditionsChecking = {
     if (typeof this.conditionsCache[id] !== 'undefined') {
       const conditionData = this.conditionsCache[id]
       const stack = Object.values(conditionData.structuredConditions)
-      let stringToEval = ''
+      const tokens = []
       let errorFound = false
       while (stack.length > 0 && !errorFound) {
         const structuredCondition = stack[0]
@@ -595,14 +663,6 @@ const ConditionsChecking = {
         switch (structuredCondition.operation) {
           case '(':
           case '!(':
-            if (
-              this.renderBadFormatingError(structuredCondition, conditionData)
-            ) {
-              errorFound = true
-            } else {
-              stringToEval += structuredCondition.operation
-            }
-            break
           case 'not(':
           case 'not (':
             if (
@@ -610,20 +670,23 @@ const ConditionsChecking = {
             ) {
               errorFound = true
             } else {
-              stringToEval = `${stringToEval}!(`
+              if (structuredCondition.operation !== '(') {
+                tokens.push('!')
+              }
+              tokens.push('(')
             }
             break
           case ')':
-            stringToEval =
-              stringToEval +
-              this.renderCondition(structuredCondition) +
-              structuredCondition.operation
+            this.pushCondition(tokens, structuredCondition)
+            tokens.push(')')
             break
           case 'and':
-            stringToEval = `${stringToEval + this.renderCondition(structuredCondition)}&&`
+            this.pushCondition(tokens, structuredCondition)
+            tokens.push('&&')
             break
           case 'or':
-            stringToEval = `${stringToEval + this.renderCondition(structuredCondition)}||`
+            this.pushCondition(tokens, structuredCondition)
+            tokens.push('||')
             break
           default:
             if (stack.length > 0) {
@@ -632,14 +695,13 @@ const ConditionsChecking = {
                 `Unknown operation '${structuredCondition.operation}' in '${conditionData.condition}'`,
               )
             }
-            stringToEval += this.renderCondition(structuredCondition)
+            this.pushCondition(tokens, structuredCondition)
             break
         }
       }
       let display
       try {
-        // eslint-disable-next-line no-eval
-        display = errorFound ? false : eval(stringToEval)
+        display = errorFound ? false : this.evaluateTokens(tokens)
       } catch (error) {
         console.warn(error)
         display = false

@@ -12,13 +12,13 @@ use YesWiki\Social\Service\ReactionManager;
 
 class ReactionApiController extends YesWikiController
 {
-    #[Route('/api/reactions', methods: ['GET'], options: ['acl' => ['public']])]
+    #[Route('/api/reactions', methods: ['GET'], options: ['acl' => ['@admins']])]
     public function getAllReactions(): ApiResponse
     {
         return new ApiResponse($this->getService(ReactionManager::class)->getReactions('', []));
     }
 
-    #[Route('/api/reactions/{id}', methods: ['GET'], options: ['acl' => ['public']])]
+    #[Route('/api/reactions/{id}', methods: ['GET'], options: ['acl' => ['@admins']])]
     public function getReactions(string $id): ApiResponse
     {
         $id = array_map('trim', explode(',', $id));
@@ -26,23 +26,39 @@ class ReactionApiController extends YesWikiController
         return new ApiResponse($this->getService(ReactionManager::class)->getReactions('', $id));
     }
 
-    #[Route('/api/users/{userId}/reactions', options: ['acl' => ['public']])]
+    #[Route('/api/users/{userId}/reactions', options: ['acl' => ['+']])]
     public function getAllReactionsFromUser(string $userId): ApiResponse
     {
-        return new ApiResponse($this->getService(ReactionManager::class)->getReactions('', [], $userId));
+        return $this->reactionsOf($userId, []);
     }
 
-    #[Route('/api/users/{userId}/reactions/{id}', options: ['acl' => ['public']])]
+    #[Route('/api/users/{userId}/reactions/{id}', options: ['acl' => ['+']])]
     public function getReactionsFromUser(string $userId, string $id): ApiResponse
     {
-        $id = array_map('trim', explode(',', $id));
+        return $this->reactionsOf($userId, array_map('trim', explode(',', $id)));
+    }
 
-        return new ApiResponse($this->getService(ReactionManager::class)->getReactions('', $id, $userId));
+    /**
+     * The reactions of $userName, shown only to that user and to administrators.
+     *
+     * @param list<string> $ids
+     */
+    private function reactionsOf(string $userName, array $ids): ApiResponse
+    {
+        $user = $this->getService(AuthenticationService::class)->getLoggedUser();
+        if (empty($user) || ($user['name'] !== $userName && !$this->getService(AclService::class)->isAdmin())) {
+            return new ApiResponse(['error' => _t('DENY_READ')], Response::HTTP_FORBIDDEN);
+        }
+
+        return new ApiResponse($this->getService(ReactionManager::class)->getReactions('', $ids, $userName));
     }
 
     public function deleteReaction(string $idreaction, string $id, string $page, string $username): ApiResponse
     {
         if ($user = $this->getService(AuthenticationService::class)->getLoggedUser()) {
+            if (!$this->getService(AclService::class)->hasAccess('read', $page)) {
+                return new ApiResponse(['error' => _t('DENY_READ')], Response::HTTP_FORBIDDEN);
+            }
             if ($username == $user['name'] || $this->getService(AclService::class)->isAdmin()) {
                 $reactionManager = $this->getService(ReactionManager::class);
                 if ($reactionManager->deleteUserReaction($page, $idreaction, $id, $username)) {
@@ -92,6 +108,9 @@ class ReactionApiController extends YesWikiController
                 $reactionIdValue = $post->getString('id');
                 if ($reactionid) {
                     if ($pagetag) {
+                        if (!$this->getService(AclService::class)->hasAccess('read', $pagetag)) {
+                            return new ApiResponse(['error' => _t('DENY_READ')], Response::HTTP_FORBIDDEN);
+                        }
                         $userReactions = $this->getService(ReactionManager::class)->getReactions($pagetag, [$reactionid], $user['name']);
                         $params = $this->getService(ReactionManager::class)->getActionParameters($pagetag);
                         if (!empty($params[$reactionid])) {

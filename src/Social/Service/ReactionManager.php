@@ -50,6 +50,8 @@ class ReactionManager
     }
 
     /**
+     * The reactions stored on the pages and entries the connected user may read.
+     *
      * @param list<string> $ids only these reaction ids, or [] for all of them
      *
      * @return array<string, mixed> keyed by "reactionId|pageTag", or by reactionId alone when $singleEntry
@@ -57,9 +59,15 @@ class ReactionManager
     public function getReactions(string $pageTag = '', array $ids = [], string $user = '', bool $singleEntry = false): array
     {
         $res = [];
+        $readable = [];
+        $aclService = $this->container->get(AclService::class);
 
         $val = $this->tripleStore->getAll($pageTag, self::TYPE_URI, '', '');
         foreach ($val as $v) {
+            $readable[$v['resource']] ??= $aclService->hasAccess('read', (string)$v['resource']);
+            if (!$readable[$v['resource']]) {
+                continue;
+            }
             $v['value'] = json_decode($v['value'], true);
             $v['value']['idTriple'] = $v['id'];
             if (!empty($user) && $user != $v['value']['user']) {
@@ -175,7 +183,7 @@ class ReactionManager
                 foreach ($form['prepared'] as $field) {
                     if ($field instanceof TextareaField && $field->getSyntax() == TextareaField::SYNTAX_WIKI && !empty($entry[$field->getPropertyName()])) {
                         $this->appendParamsFromActionDefinition($params, $entry[$field->getPropertyName()]);
-                    } elseif ($field instanceof ReactionsField) {
+                    } elseif ($field instanceof ReactionsField && $field->canRead($entry)) {
                         $this->appendParametersFromField($params, $entryId, $field);
                     }
                 }
@@ -259,8 +267,9 @@ class ReactionManager
         }
     }
 
-    /** to ensure backward compatibility with old reactions from lms extension. */
     /**
+     * Adds the labels and images of a reactions field of the entry $tag; without $field, picks the entry's own reactions field.
+     *
      * @param array<string, mixed> $params
      */
     protected function appendParametersFromField(array &$params, string $tag, ?ReactionsField $field = null): void

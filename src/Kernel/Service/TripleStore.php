@@ -162,7 +162,7 @@ class TripleStore implements CachesTheDatabase
     /** Drops what this instance cached of that resource, for triples another process writes meanwhile. */
     public function forget(string $resource, string $re_prefix = THISWIKI_PREFIX): void
     {
-        unset($this->cacheByResource[$re_prefix . $resource]);
+        unset($this->cacheByResource[$re_prefix . $resource], $this->cacheByResource['']);
     }
 
     /** Whether this resource carries any triple at all, whatever the property. */
@@ -241,9 +241,7 @@ class TripleStore implements CachesTheDatabase
 
         $sql = 'DELETE FROM ' . $this->dbService->prefixTable('triples') . ' WHERE resource = ?';
 
-        if (isset($this->cacheByResource[$res])) {
-            unset($this->cacheByResource[$res]);
-        }
+        unset($this->cacheByResource[$res], $this->cacheByResource['']);
         $this->matchingCache = [];
 
         $this->dbService->query($sql, [$res]);
@@ -278,9 +276,7 @@ class TripleStore implements CachesTheDatabase
             return 3;
         }
 
-        if (isset($this->cacheByResource[$res])) {
-            unset($this->cacheByResource[$res]);
-        }
+        unset($this->cacheByResource[$res], $this->cacheByResource['']);
         $this->matchingCache = [];
 
         $sql = 'INSERT INTO ' . $this->dbService->prefixTable('triples') . ' (resource, property, value) VALUES (?, ?, ?)';
@@ -326,9 +322,7 @@ class TripleStore implements CachesTheDatabase
             return 3;
         }
 
-        if (isset($this->cacheByResource[$res])) {
-            unset($this->cacheByResource[$res]);
-        }
+        unset($this->cacheByResource[$res], $this->cacheByResource['']);
         $this->matchingCache = [];
 
         $sql = 'UPDATE ' . $this->dbService->prefixTable('triples') . ' SET value = ? WHERE id = ?';
@@ -381,9 +375,7 @@ class TripleStore implements CachesTheDatabase
             $params = [...$params, ...$extraSQL->params];
         }
 
-        if (isset($this->cacheByResource[$res])) {
-            unset($this->cacheByResource[$res]);
-        }
+        unset($this->cacheByResource[$res], $this->cacheByResource['']);
         $this->matchingCache = [];
 
         try {

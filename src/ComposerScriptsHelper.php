@@ -6,6 +6,32 @@ use Composer\Script\Event;
 
 class ComposerScriptsHelper
 {
+    /**
+     * SimplePie 1.9.0 indexes its normalisation table with a null scheme, which PHP 8.5 deprecates; fixed upstream in simplepie/simplepie#949 and #979.
+     *
+     * @var list<array{name: string, file: string, replacements: list<array{0: string, 1: string}>}>
+     */
+    private const VENDOR_BACKPORTS = [
+        [
+            'name' => 'SimplePie IRI null scheme on PHP 8.5',
+            'file' => 'simplepie/simplepie/src/IRI.php',
+            'replacements' => [
+                [
+                    'if ($return === null && isset($this->normalization[$this->scheme][$name])) {',
+                    'if ($return === null && isset($this->scheme, $this->normalization[$this->scheme][$name])) {',
+                ],
+                [
+                    "    protected function scheme_normalization()\n    {\n        if (isset(",
+                    "    protected function scheme_normalization()\n    {\n        if (\$this->scheme === null) {\n            return;\n        }\n\n        if (isset(",
+                ],
+                [
+                    '} elseif (!empty($this->normalization[$this->scheme][\'ipath\']) && $iauthority !== null && $iauthority !== \'\') {',
+                    '} elseif ($this->scheme !== null && !empty($this->normalization[$this->scheme][\'ipath\']) && $iauthority !== null && $iauthority !== \'\') {',
+                ],
+            ],
+        ],
+    ];
+
     public static function postInstall(Event $event): void
     {
         echo "clean test files from svg-sanitize\n";
@@ -19,6 +45,35 @@ class ComposerScriptsHelper
         array_map('unlink', glob('vendor/stefangabos/zebra_image/examples/*') ?: []);
         if (is_dir('vendor/stefangabos/zebra_image/examples')) {
             rmdir('vendor/stefangabos/zebra_image/examples');
+        }
+
+        self::backportVendorFixes();
+    }
+
+    /** Applies upstream fixes a dependency has merged but not released yet; each is skipped once the installed code already carries it. */
+    public static function backportVendorFixes(string $vendorDir = 'vendor'): void
+    {
+        foreach (self::VENDOR_BACKPORTS as $backport) {
+            $path = $vendorDir . '/' . $backport['file'];
+            $code = is_file($path) ? file_get_contents($path) : false;
+            if ($code === false) {
+                continue;
+            }
+            $patched = $code;
+            foreach ($backport['replacements'] as [$search, $replace]) {
+                if (str_contains($patched, $replace)) {
+                    continue;
+                }
+                if (substr_count($patched, $search) !== 1) {
+                    echo "!! {$backport['name']}: {$backport['file']} no longer matches, drop this backport\n";
+                    continue 2;
+                }
+                $patched = str_replace($search, $replace, $patched);
+            }
+            if ($patched !== $code) {
+                file_put_contents($path, $patched);
+                echo "backported {$backport['name']}\n";
+            }
         }
     }
 
