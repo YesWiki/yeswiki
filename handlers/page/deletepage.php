@@ -5,6 +5,7 @@ use Symfony\Component\Security\Csrf\Exception\TokenNotFoundException;
 use YesWiki\Core\Controller\CsrfTokenController;
 use YesWiki\Core\Controller\PageController;
 use YesWiki\Core\Service\DbService;
+use YesWiki\Core\Service\DeletionRedirect;
 use YesWiki\Core\Service\PageManager;
 
 $csrfTokenManager = $this->services->get(CsrfTokenManager::class);
@@ -119,12 +120,20 @@ if ($deletedByAPreHandler) {
 
 if ($hasBeenDeleted) {
     $this->SetMessage($msg);
-    if ($redirectToIncoming) {
-        $tag = $this->GetPageTag();
-        $this->Redirect(str_replace(["&action=voir_fiche&id_fiche=$tag", '&message=ajout_ok'], [''], $incomingurl));
-    } else {
-        $this->Redirect($this->href('', $this->config['root_page']));
+    $target = $this->services->get(DeletionRedirect::class)->after($this->GetPageTag(), $redirectToIncoming ? $incomingurl : '');
+    if ($target === DeletionRedirect::RELOAD_PARENT) {
+        $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES;
+        $home = json_encode($this->href('', $this->config['root_page'], null, false), $flags);
+        $homeInFrame = json_encode($this->href('iframe', $this->config['root_page'], null, false), $flags);
+        header('X-Frame-Options: SAMEORIGIN', true);
+        header("Content-Security-Policy: frame-ancestors 'self' *;", true);
+        echo '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><script>'
+            . 'if (window.parent === window) { window.location.href = ' . $home . ' }'
+            . ' else { try { window.parent.location.reload() } catch (e) { window.location.href = ' . $homeInFrame . ' } }'
+            . '</script></body></html>';
+        $this->exit();
     }
+    $this->Redirect($target);
 }
 
 echo $this->Header();
