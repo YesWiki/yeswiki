@@ -407,6 +407,16 @@ class FormManager
         return $body;
     }
 
+    /** The JSON body of a new form page holding form $data, under whichever names it comes. */
+    public function newPageBody(array $data): string
+    {
+        $translations = $data[Translations::BODY_KEY] ?? [];
+        $body = $this->toPageBody($data, is_array($translations) ? $translations : []);
+        $body['template'] = $this->withHandles($body['template'], []);
+
+        return $this->encodeBody(Translations::pruned($body));
+    }
+
     /** Saves form $data into the page $tag, carrying $stored's handles and translations onto the new fields. */
     protected function savePage(string $tag, array $data, array $stored = []): bool
     {
@@ -645,7 +655,7 @@ class FormManager
 
     protected function registerFormPage(string $tag): void
     {
-        $this->aclService->save($tag, 'read', '@admins');
+        $this->aclService->save($tag, 'read', '*');
         $this->aclService->save($tag, 'write', '@admins');
         $this->aclService->save($tag, 'comment', 'comments-closed');
         $this->tripleStore->create($tag, TripleStore::TYPE_URI, self::TRIPLE_FORM_TYPE, '', '');
@@ -681,6 +691,26 @@ class FormManager
         }
 
         return $tag;
+    }
+
+    /** Whether $body, the JSON of a form page, holds the form of this row of the `nature` table, whatever its language. */
+    public function holdsLegacyForm(string $body, array $row): bool
+    {
+        foreach ($row as $key => $value) {
+            $row[$key] = _convert($value, 'ISO-8859-15');
+        }
+        $stored = json_decode($body, true);
+
+        return is_array($stored) && $this->comparableForm($stored) === $this->comparableForm($row);
+    }
+
+    private function comparableForm(array $data): array
+    {
+        $form = $this->toPageBody($this->canonicalProperties($data));
+        unset($form['lang']);
+        $form['template'] = $this->fieldCells($this->templateRows($form['template']));
+
+        return $form;
     }
 
     /** The non-empty cells of each row that has a field type, by position. */

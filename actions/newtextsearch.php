@@ -33,6 +33,7 @@ $maxDisplayedPages = 25;
 
 $entryController = $this->services->get(EntryController::class);
 $entryManager = $this->services->get(EntryManager::class);
+$formManager = $this->services->get(FormManager::class);
 
 // se souvenir si c'était :
 // -- un paramétre de l'action : {{textsearch phrase="Test"}}
@@ -176,7 +177,9 @@ if ($phrase) {
                             $renderedEntry = $entryController->view($page['tag'], '', false);
                             $extract = displayNewSearchResult($renderedEntry, $phrase, $needles);
                         }
-                        if (empty($extract)) {
+                        if ($formManager->isFormPage($page['tag'])) {
+                            $extract = htmlspecialchars(strip_tags($formManager->getOne($page['tag'])['bn_description'] ?? ''), ENT_COMPAT, YW_CHARSET);
+                        } elseif (empty($extract)) {
                             $extract = displayNewSearchResult($this->Format($page['body'], 'wakka', $page['tag']), $phrase, $needles);
                         }
                         $counter++;

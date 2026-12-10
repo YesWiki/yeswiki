@@ -20,7 +20,7 @@ $config['wakka_version'] = WAKKA_VERSION;
 $config['yeswiki_version'] = YESWIKI_VERSION;
 $config['yeswiki_release'] = YESWIKI_RELEASE;
 // list of tableNames
-$tablesNames = ['pages', 'links', 'referrers', 'nature', 'triples', 'users', 'acls'];
+$tablesNames = ['pages', 'links', 'referrers', 'triples', 'users', 'acls'];
 
 if (!$version = trim($wakkaConfig['wikini_version'])) {
     $version = '0';
@@ -161,10 +161,10 @@ test(
 mysqli_autocommit($dblink, true);
 
 if (($config['activitypub'] ?? '0') === '1') {
-    $formIds = implode(', ', array_keys(DEFAULT_ACTIVITYPUB_PROFILES));
+    $areTheseForms = implode(' OR ', array_map(fn ($id) => "`body` LIKE '{\"id\":\"$id\",%'", array_keys(DEFAULT_ACTIVITYPUB_PROFILES)));
     test(
         _t('ACTIVATING_ACTIVITYPUB') . ' ...',
-        @mysqli_query($dblink, "UPDATE `{$config['table_prefix']}nature` SET `bn_activitypub_enable` = 1 WHERE `bn_id_nature` IN ($formIds);"),
+        @mysqli_query($dblink, "UPDATE `{$config['table_prefix']}pages` SET `body` = REPLACE(`body`, '\"activitypub_enable\":\"0\"', '\"activitypub_enable\":\"1\"') WHERE $areTheseForms;"),
         '',
         0
     );

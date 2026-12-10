@@ -10,7 +10,7 @@ require_once 'tests/YesWikiTestCase.php';
 /**
  * Regression test found while testing the {{newtextsearch}} SQL-injection fix :
  * FormManager::getMany() unconditionally cached getOne()'s result into $cachedForms,
- * including null when the form id doesn't correspond to an existing `nature` row.
+ * including null when the form id doesn't correspond to an existing form page.
  * getAll()'s own cache-population loop only overwrites entries for ids that actually
  * exist, so that cached null lingered forever ; getAll()'s return filter only checked
  * the *key* was numeric, not that the *value* was an array, so the null leaked into

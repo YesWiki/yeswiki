@@ -14,6 +14,23 @@ use YesWiki\Wiki;
 
 class YesWikiTestCase extends TestCase
 {
+    private const LEGACY_TABLE = <<<'SQL'
+        CREATE TABLE IF NOT EXISTS `%s` (
+          `bn_id_nature` int(10) UNSIGNED NOT NULL AUTO_INCREMENT,
+          `bn_label_nature` varchar(255) DEFAULT NULL,
+          `bn_description` text  DEFAULT NULL,
+          `bn_condition` text DEFAULT NULL,
+          `bn_sem_template` text DEFAULT NULL,
+          `bn_sem_reverse_template` text DEFAULT NULL,
+          `bn_activitypub_enable` tinyint(1) NOT NULL DEFAULT 0,
+          `bn_template` text NOT NULL,
+          `bn_ce_i18n` varchar(5) NOT NULL,
+          `bn_only_one_entry` enum('Y','N') NOT NULL DEFAULT 'N',
+          `bn_only_one_entry_message` text DEFAULT NULL,
+          PRIMARY KEY (`bn_id_nature`)
+        ) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci ENGINE=InnoDB
+        SQL;
+
     protected static function getWiki(): Wiki
     {
         require_once 'includes/YesWikiLoader.php';
@@ -29,6 +46,7 @@ class YesWikiTestCase extends TestCase
     {
         $dbService = $wiki->services->get(DbService::class);
         $table = $dbService->prefixTable('nature');
+        self::createLegacyTable($dbService);
         $maxLegacy = (int)($dbService->loadSingle("SELECT MAX(bn_id_nature) AS maxi FROM {$table}")['maxi'] ?? 0);
         $id = (string)max($maxLegacy + 1, (int)$wiki->services->get(FormManager::class)->findNewId());
         $row = ['bn_id_nature' => $id] + $row + ['bn_ce_i18n' => 'fr-FR', 'bn_condition' => '', 'bn_description' => '', 'bn_sem_template' => '', 'bn_sem_reverse_template' => '', 'bn_activitypub_enable' => '0', 'bn_only_one_entry' => 'N'];
@@ -40,6 +58,11 @@ class YesWikiTestCase extends TestCase
         }
 
         return $id;
+    }
+
+    private static function createLegacyTable(DbService $dbService): void
+    {
+        $dbService->query(sprintf(self::LEGACY_TABLE, trim($dbService->prefixTable('nature'))));
     }
 
     protected static function deleteLegacyForm(Wiki $wiki, string $id): void

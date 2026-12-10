@@ -117,8 +117,8 @@ class BlogActivityPubTemplatesTest extends YesWikiTestCase
         $sql = file_get_contents('setup/sql/default-content.sql');
 
         foreach (['blog-note.json.twig', 'blog-note.reverse.json.twig'] as $file) {
-            $this->assertStringContainsString(str_replace("\n", '\n', trim(file_get_contents(self::DIR . $file))), $sql);
+            $this->assertStringContainsString(addslashes(trim(json_encode(trim(file_get_contents(self::DIR . $file))), '"')), $sql);
         }
-        $this->assertStringContainsString('texte***bf_avertissement***', $sql);
+        $this->assertStringContainsString(addslashes('{"type":"texte","name":"bf_avertissement"'), $sql);
     }
 }

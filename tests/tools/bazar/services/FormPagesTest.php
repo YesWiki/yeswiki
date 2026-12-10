@@ -196,7 +196,7 @@ class FormPagesTest extends YesWikiTestCase
         $this->assertSame('Y', $form['bn_only_one_entry']);
         $this->assertSame('Only one', $form['bn_only_one_entry_message']);
         $this->assertEquals($this->describe($this->forms->getFromRawData($row)), $this->describe($form));
-        $this->assertSame('@admins', $this->wiki->services->get(AclService::class)->load($tag, 'read', false)['list']);
+        $this->assertSame('*', $this->wiki->services->get(AclService::class)->load($tag, 'read', false)['list']);
         $this->assertContains($id, $this->forms->getAllIds());
         $this->assertSame('Imported legacy form', $this->forms->getAllTitles()[$id]);
 

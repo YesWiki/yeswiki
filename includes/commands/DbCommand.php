@@ -10,6 +10,8 @@ use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use YesWiki\Core\Service\ConsoleService;
+use YesWiki\Core\Service\DbService;
+use YesWiki\Core\Service\DumpRewriter;
 use YesWiki\Wiki;
 
 class DbCommand extends Command
@@ -88,6 +90,20 @@ class DbCommand extends Command
         return compact(['hostArg', 'databasename', 'tablePrefix', 'username', 'password']);
     }
 
+    /** The wiki's tables that exist, so mysqldump never stops on one a migration removed. */
+    private function ownTables(string $tablePrefix): array
+    {
+        $existing = array_map(
+            fn ($row) => (string)array_values($row)[0],
+            $this->wiki->services->get(DbService::class)->loadAll('SHOW TABLES')
+        );
+
+        return array_values(array_intersect(
+            array_map(fn ($table) => $tablePrefix . $table, DumpRewriter::CORE_TABLES),
+            $existing
+        ));
+    }
+
     // Dumps the wiki's own tables into $filepath.
     private function export(OutputInterface $output, string $filepath): int
     {
@@ -103,14 +119,8 @@ class DbCommand extends Command
                         "--password=$password",
                         "--result-file=$realFilePath",
                         $databasename,
-                        "{$tablePrefix}users",
-                        "{$tablePrefix}pages",
-                        "{$tablePrefix}nature",
-                        "{$tablePrefix}triples",
-                        "{$tablePrefix}acls",
-                        "{$tablePrefix}links",
-                        "{$tablePrefix}referrers",
-                    ]
+                    ],
+                    $this->ownTables($tablePrefix)
                 ),
                 '',
                 $this->getExtaDirs(),

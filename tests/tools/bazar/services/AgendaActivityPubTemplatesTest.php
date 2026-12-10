@@ -214,7 +214,7 @@ class AgendaActivityPubTemplatesTest extends YesWikiTestCase
         $sql = file_get_contents('setup/sql/default-content.sql');
 
         foreach (['agenda-event.json.twig', 'agenda-event.reverse.json.twig'] as $file) {
-            $this->assertStringContainsString(str_replace("\n", '\n', trim(file_get_contents(self::DIR . $file))), $sql);
+            $this->assertStringContainsString(addslashes(trim(json_encode(trim(file_get_contents(self::DIR . $file))), '"')), $sql);
         }
     }
 }
