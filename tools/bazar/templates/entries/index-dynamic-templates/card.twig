@@ -40,7 +40,7 @@
         {% if isNewTab %}
           :href="entry.url" target="_blank" rel="noopener"
         {% else %}
-          :href="`${entry.url + (({{ isModal ? 'true' : 'false' }} || $root.isInIframe()) ? '/iframe' : '')}`"
+          :href="`${$root.orderUrl(entry.url + (({{ isModal ? 'true' : 'false' }} || $root.isInIframe()) ? '/iframe' : ''))}`"
         {% endif %}
         :title="entry.title"
         >

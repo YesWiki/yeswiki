@@ -25,6 +25,12 @@ if ($entryManager->isEntry($this->GetPageTag()) && $this->HasAccess('read')) {
         $form = $this->services->get(FormManager::class)->getOne($fiche['id_typeannonce']);
         $activityPubService = $this->services->get(ActivityPubService::class);
         if ($activityPubService->hasActor($form)) {
+            if (!$activityPubService->publishes($form, $fiche)) {
+                $this->services->get(ActivityPubLog::class)->served($fiche['id_typeannonce'], Request::createFromGlobals(), 404);
+                http_response_code(404);
+                header('Content-type: application/activity+json; charset=UTF-8');
+                $this->exit(json_encode(['error' => 'Not found']));
+            }
             $this->services->get(ActivityPubLog::class)->served($fiche['id_typeannonce'], Request::createFromGlobals(), 200);
             header('Content-type: application/activity+json; charset=UTF-8');
             header('Access-Control-Allow-Origin: *');

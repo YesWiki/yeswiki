@@ -32,7 +32,7 @@ class ActivityPubProfiles
     /**
      * The profile of a form, with every key present.
      *
-     * @return array{username:string,summary:string,icon:string,image:string,fields:array<string,string>,approve_followers:bool,accept_unfollowed:bool,accept_non_public:bool,accept_replies:bool}
+     * @return array{username:string,summary:string,icon:string,image:string,fields:array<string,string>,approve_followers:bool,accept_unfollowed:bool,accept_non_public:bool,accept_replies:bool,share_imported:bool}
      */
     public function get($formId): array
     {
@@ -48,6 +48,7 @@ class ActivityPubProfiles
             'accept_unfollowed' => !empty($profile['accept_unfollowed']),
             'accept_non_public' => !empty($profile['accept_non_public']),
             'accept_replies' => !empty($profile['accept_replies']),
+            'share_imported' => !empty($profile['share_imported']),
         ];
     }
 
@@ -149,6 +150,7 @@ class ActivityPubProfiles
             'accept_unfollowed' => !empty($profile['accept_unfollowed']),
             'accept_non_public' => !empty($profile['accept_non_public']),
             'accept_replies' => !empty($profile['accept_replies']),
+            'share_imported' => !empty($profile['share_imported']),
         ];
     }
 

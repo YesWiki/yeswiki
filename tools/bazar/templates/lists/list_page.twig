@@ -1,0 +1,24 @@
+{% macro nodes(nodes) %}
+  <ul>
+    {% for node in nodes %}
+      <li>
+        {{ node.label|raw }} <code>{{ node.id }}</code>
+        {% if node.children is not empty %}
+          {{ _self.nodes(node.children) }}
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+{% endmacro %}
+
+<div class="bazar-list-page">
+  {% if editUrl %}
+    <p><a class="btn btn-primary" href="{{ editUrl }}"><i class="fa fa-pencil-alt"></i> {{ _t('BAZ_EDIT_LIST') }}</a></p>
+  {% endif %}
+  <h3>{{ _t('BAZ_VALEURS_LISTE') }}</h3>
+  {% if nodes is empty %}
+    <p class="text-muted">{{ _t('BAZ_LIST_HAS_NO_VALUE') }}</p>
+  {% else %}
+    {{ _self.nodes(nodes) }}
+  {% endif %}
+</div>

@@ -5,6 +5,7 @@ namespace YesWiki\Bazar\Service;
 use YesWiki\Bazar\Field\BazarField;
 use YesWiki\Bazar\Field\CheckboxField;
 use YesWiki\Bazar\Field\EnumField;
+use YesWiki\Core\Controller\AuthController;
 use YesWiki\Core\Service\AclService;
 use YesWiki\Core\Service\DbService;
 use YesWiki\Core\Service\PageManager;
@@ -191,18 +192,18 @@ class SearchManager
                         switch ($vFieldDescriptor['_mode_']) {
                             case 'single':
                                 if ($vIsRegExp) {
-                                    $vORRequest = $this->column($vFieldName) . ' COLLATE ' . $this->dbService->getCollation() . ' REGEXP \'' . mysqli_real_escape_string($this->wiki->dblink, $this->extractRegExp($vOR)) . '\'';
+                                    $vORRequest = $this->collate($this->column($vFieldName)) . ' REGEXP \'' . mysqli_real_escape_string($this->wiki->dblink, $this->extractRegExp($vOR)) . '\'';
                                 } else {
-                                    $vORRequest = $this->column($vFieldName) . ' COLLATE ' . $this->dbService->getCollation() . ' LIKE \'%' . mysqli_real_escape_string($this->wiki->dblink, $vOR) . '%\'';
+                                    $vORRequest = $this->collate($this->column($vFieldName)) . ' LIKE \'%' . mysqli_real_escape_string($this->wiki->dblink, $vOR) . '%\'';
                                 }
 
                                 break;
 
                             case 'multiple':
                                 if ($vIsRegExp) {
-                                    $vORRequest = '(s.champ = \'' . mysqli_real_escape_string($this->wiki->dblink, $this->renameJSONPathVariable($vFieldName)) . '\' AND s.elt COLLATE ' . $this->dbService->getCollation() . ' REGEXP \'^' . mysqli_real_escape_string($this->wiki->dblink, $this->extractRegExp($vOR)) . '$\')';
+                                    $vORRequest = '(s.champ = \'' . mysqli_real_escape_string($this->wiki->dblink, $this->renameJSONPathVariable($vFieldName)) . '\' AND ' . $this->collate('s.elt') . ' REGEXP \'^' . mysqli_real_escape_string($this->wiki->dblink, $this->extractRegExp($vOR)) . '$\')';
                                 } else {
-                                    $vORRequest = '(s.champ = \'' . mysqli_real_escape_string($this->wiki->dblink, $this->renameJSONPathVariable($vFieldName)) . '\' AND s.elt COLLATE ' . $this->dbService->getCollation() . ' LIKE \'%' . mysqli_real_escape_string($this->wiki->dblink, $vOR) . '%\')';
+                                    $vORRequest = '(s.champ = \'' . mysqli_real_escape_string($this->wiki->dblink, $this->renameJSONPathVariable($vFieldName)) . '\' AND ' . $this->collate('s.elt') . ' LIKE \'%' . mysqli_real_escape_string($this->wiki->dblink, $vOR) . '%\')';
                                 }
 
                                 break;
@@ -238,18 +239,18 @@ class SearchManager
                     switch ($vFieldDescriptor['_mode_']) {
                         case 'single':
                             if ($vIsRegExp) {
-                                $vExcludedRequest = $this->column($vFieldName) . ' COLLATE ' . $this->dbService->getCollation() . ' NOT REGEXP \'' . mysqli_real_escape_string($this->wiki->dblink, $this->extractRegExp($vExcluded)) . '\'';
+                                $vExcludedRequest = $this->collate($this->column($vFieldName)) . ' NOT REGEXP \'' . mysqli_real_escape_string($this->wiki->dblink, $this->extractRegExp($vExcluded)) . '\'';
                             } else {
-                                $vExcludedRequest = $this->column($vFieldName) . ' COLLATE ' . $this->dbService->getCollation() . ' NOT LIKE \'%' . mysqli_real_escape_string($this->wiki->dblink, $vExcluded) . '%\'';
+                                $vExcludedRequest = $this->collate($this->column($vFieldName)) . ' NOT LIKE \'%' . mysqli_real_escape_string($this->wiki->dblink, $vExcluded) . '%\'';
                             }
 
                             break;
 
                         case 'multiple':
                             if ($vIsRegExp) {
-                                $vExcludedRequest = '(s.champ = \'' . mysqli_real_escape_string($this->wiki->dblink, $this->renameJSONPathVariable($vFieldName)) . '\' AND s.elt COLLATE ' . $this->dbService->getCollation() . ' NOT REGEXP \'^' . mysqli_real_escape_string($this->wiki->dblink, $this->extractRegExp($vExcluded)) . '$\')';
+                                $vExcludedRequest = '(s.champ = \'' . mysqli_real_escape_string($this->wiki->dblink, $this->renameJSONPathVariable($vFieldName)) . '\' AND ' . $this->collate('s.elt') . ' NOT REGEXP \'^' . mysqli_real_escape_string($this->wiki->dblink, $this->extractRegExp($vExcluded)) . '$\')';
                             } else {
-                                $vExcludedRequest = '(s.champ = \'' . mysqli_real_escape_string($this->wiki->dblink, $this->renameJSONPathVariable($vFieldName)) . '\' AND s.elt COLLATE ' . $this->dbService->getCollation() . ' NOT LIKE \'%' . mysqli_real_escape_string($this->wiki->dblink, $vExcluded) . '%\')';
+                                $vExcludedRequest = '(s.champ = \'' . mysqli_real_escape_string($this->wiki->dblink, $this->renameJSONPathVariable($vFieldName)) . '\' AND ' . $this->collate('s.elt') . ' NOT LIKE \'%' . mysqli_real_escape_string($this->wiki->dblink, $vExcluded) . '%\')';
                             }
 
                             break;
@@ -346,7 +347,7 @@ class SearchManager
                     switch ($vDescriptor['_mode_']) {
                         case 'single':
                             if ($vIsRegExp) {
-                                $vValueConditions[] = $vColumn . ' COLLATE ' . $this->dbService->getCollation() . ' ' . $vRegExpOperator . ' \'' . mysqli_real_escape_string($this->wiki->dblink, $this->extractRegExp($vValue)) . '\'';
+                                $vValueConditions[] = $this->collate($vColumn) . ' ' . $vRegExpOperator . ' \'' . mysqli_real_escape_string($this->wiki->dblink, $this->extractRegExp($vValue)) . '\'';
                             } else {
                                 if ($vDescriptor['_type_'] == 'number') {
                                     if (isset($vValue) && trim($vValue) !== '') {
@@ -356,10 +357,10 @@ class SearchManager
                                             $vValueConditions[] = 'CAST(' . $this->column($vFieldName) . ' AS DOUBLE) ' . $vComparisonOperator . ' ' . (float)trim($vValue);
                                         }
                                     } else {
-                                        $vValueConditions[] = '(' . $vColumn . ' COLLATE ' . $this->dbService->getCollation() . ' ' . $vComparisonOperator . ' \'\' )';
+                                        $vValueConditions[] = '(' . $this->collate($vColumn) . ' ' . $vComparisonOperator . ' \'\' )';
                                     }
                                 } else {
-                                    $vValueConditions[] = $vColumn . ' COLLATE ' . $this->dbService->getCollation() . ' ' . $vComparisonOperator . ' \'' . mysqli_real_escape_string($this->wiki->dblink, $vValue) . '\'';
+                                    $vValueConditions[] = $this->collate($vColumn) . ' ' . $vComparisonOperator . ' \'' . mysqli_real_escape_string($this->wiki->dblink, $vValue) . '\'';
                                 }
                             }
 
@@ -367,9 +368,9 @@ class SearchManager
 
                         case 'multiple':
                             if ($vIsRegExp) {
-                                $vValueConditions[] = '(s.champ = \'' . mysqli_real_escape_string($this->wiki->dblink, $this->renameJSONPathVariable($vFieldName)) . '\' AND s.elt COLLATE ' . $this->dbService->getCollation() . ' ' . $vRegExpOperator . ' \'' . mysqli_real_escape_string($this->wiki->dblink, $this->extractRegExp($vValue)) . '\')';
+                                $vValueConditions[] = '(s.champ = \'' . mysqli_real_escape_string($this->wiki->dblink, $this->renameJSONPathVariable($vFieldName)) . '\' AND ' . $this->collate('s.elt') . ' ' . $vRegExpOperator . ' \'' . mysqli_real_escape_string($this->wiki->dblink, $this->extractRegExp($vValue)) . '\')';
                             } else {
-                                $vValueConditions[] = $vFindInSetOperator . ' (\'' . mysqli_real_escape_string($this->wiki->dblink, $vValue) . '\' COLLATE ' . $this->dbService->getCollation() . ', ' . $vColumn . ' COLLATE ' . $this->dbService->getCollation() . ')';
+                                $vValueConditions[] = $vFindInSetOperator . ' (' . $this->collate('\'' . mysqli_real_escape_string($this->wiki->dblink, $vValue) . '\'') . ', ' . $this->collate($vColumn) . ')';
                             }
 
                             break;
@@ -416,7 +417,7 @@ class SearchManager
      *
      * @return $string
      */
-    public function prepareSearchRequest(&$params = [], bool $filterOnReadACL = false, bool $applyOnAllRevisions = false): string
+    public function prepareSearchRequest(&$params = [], bool $filterOnReadACL = false, bool $applyOnAllRevisions = false, bool $maskUnreadable = false): string
     {
         $params = array_merge(
             [
@@ -445,6 +446,11 @@ class SearchManager
                 return '';
             }
         }
+
+        $vTagsRequest = empty($params['tags']) ? '' : 'p.tag IN (' . implode(',', array_map(
+            fn ($vTag) => "'" . $this->dbService->escape((string)$vTag) . "'",
+            (array)$params['tags']
+        )) . ')';
 
         $vIDsRequest = '';
 
@@ -605,6 +611,10 @@ class SearchManager
                             $vFields[$vField]['needSplit'] = true;
                         }
 
+                        if ($maskUnreadable && !$vFieldObject->canRead(['id_fiche' => ' '])) {
+                            $vFields[$vField]['unreadableIn'][] = (string)$vFormID;
+                        }
+
                         break;
                     }
                 }
@@ -635,10 +645,17 @@ class SearchManager
             $this->bodyValue('$.id_typeannonce') . ' AS ' . $this->column('id_typeannonce'),
         ];
 
+        $translated = !empty($this->wiki->translationLanguages());
         foreach ($vFields as $vFieldName => $vField) {
             if (!$vField['isExtracted']) {
-                $vSelectRequest[] = $this->bodyValue($this->jsonPath($vFieldName)) . ' AS ' . $this->column($vFieldName);
-
+                $value = $this->bodyValue($this->jsonPath($vFieldName));
+                if ($translated) {
+                    $value = 'COALESCE(' . $this->bodyValue($this->jsonPath('__translation.' . $this->wiki->lang . '.' . $vFieldName)) . ', ' . $value . ')';
+                }
+                if (!empty($vField['unreadableIn'])) {
+                    $value = $this->maskedForNonOwners($value, $vField['unreadableIn']);
+                }
+                $vSelectRequest[] = $value . ' AS ' . $this->column($vFieldName);
                 $vField['isExtracted'] = true;
             }
         }
@@ -737,6 +754,7 @@ class SearchManager
                                         . ($vUserRequest !== '' ? ' AND ' . $vUserRequest : '')
                                         . ($vPeriodRequest !== '' ? ' AND ' . $vPeriodRequest : '')
                                         . ($vIDsRequest !== '' ? ' AND ' . $vIDsRequest : '')
+                                        . ($vTagsRequest !== '' ? ' AND ' . $vTagsRequest : '')
                                 . ')'
                                 . ($vSplittedsRequest != '' ? $vSplittedsRequest . ' ' : ' ')
                                 . 'SELECT DISTINCT f.* '
@@ -756,7 +774,7 @@ class SearchManager
      */
     public function search($params = [], bool $filterOnReadACL = false, bool $useGuard = false): array
     {
-        $requete = $this->prepareSearchRequest($params, $filterOnReadACL);
+        $requete = $this->prepareSearchRequest($params, $filterOnReadACL, false, $useGuard && !$this->wiki->UserIsAdmin());
 
         $searchResults = [];
         if ($requete === '') {
@@ -768,8 +786,10 @@ class SearchManager
         $vPageManager = $this->wiki->services->get(PageManager::class);
         $vEntryManager = $this->wiki->services->get(EntryManager::class);
 
+        $lang = empty($this->wiki->translationLanguages()) ? null : 'default';
         foreach ($results as $page) {
             $vPageManager->cacheOwner($page);
+            $page = $vPageManager->translatePage($page, $lang);
             $filteredPage = (!$this->wiki->UserIsAdmin() && $useGuard)
                 ? $this->wiki->services->get(Guard::class)->checkAcls($page, $page['tag'])
                 : $page;
@@ -779,6 +799,26 @@ class SearchManager
         }
 
         return $searchResults;
+    }
+
+    /** [tag => [column => value]] of the entries a search finds the current user may read, reading only some top-level values of their bodies. */
+    public function searchColumns(array $params, array $columns): array
+    {
+        $request = $this->prepareSearchRequest($params, true, false, !$this->wiki->UserIsAdmin());
+        if ($request === '') {
+            return [];
+        }
+        $selected = array_map(
+            fn ($column) => 'JSON_UNQUOTE(JSON_EXTRACT(f.body, \'$.' . mysqli_real_escape_string($this->wiki->dblink, $column) . '\')) AS `' . str_replace('`', '', $column) . '`',
+            $columns
+        );
+        $request = str_replace('SELECT DISTINCT f.* FROM filteredPages f', 'SELECT DISTINCT ' . implode(', ', array_merge(['f.tag'], $selected)) . ' FROM filteredPages f', $request);
+        $found = [];
+        foreach ($this->dbService->loadAll($request) as $row) {
+            $found[$row['tag']] = array_diff_key($row, ['tag' => 1]);
+        }
+
+        return $found;
     }
 
     /**
@@ -1400,17 +1440,21 @@ class SearchManager
             }
         }
 
-        $vResult = implode(
-            '|',
-            array_unique(
-                array_filter(
-                    $vQueries,
-                    function ($vValue) {
-                        return trim($vValue) != '';
-                    },
-                ),
-            ),
-        );
+        $vQueries = array_values(array_unique(array_filter(
+            $vQueries,
+            function ($vValue) {
+                return trim($vValue) != '';
+            },
+        )));
+
+        if (count($vQueries) > 1) {
+            $vQueries = array_map(
+                fn ($pQuery) => preg_match('/ OR /', $pQuery) === 1 ? '(' . $pQuery . ')' : $pQuery,
+                $vQueries,
+            );
+        }
+
+        $vResult = implode('|', $vQueries);
 
         if (isset($vResult)) {
             return $vResult;
@@ -1585,9 +1629,27 @@ class SearchManager
         return 'JSON_UNQUOTE(JSON_EXTRACT(CASE WHEN JSON_VALID(body) THEN body END, \'' . mysqli_real_escape_string($this->wiki->dblink, $path) . '\'))';
     }
 
-    /**
-     * The column a requested field is extracted into, quoted as an SQL identifier.
-     */
+    /** $value, or an empty string on an entry of $formIds the current user does not own, as Guard blanks a field they may not read. */
+    private function maskedForNonOwners(string $value, array $formIds): string
+    {
+        $inForms = $this->bodyValue('$.id_typeannonce') . ' IN (' . implode(',', array_map(
+            fn ($formId) => '\'' . mysqli_real_escape_string($this->wiki->dblink, $formId) . '\'',
+            array_unique($formIds)
+        )) . ')';
+        $userName = $this->wiki->services->get(AuthController::class)->getLoggedUserName();
+        $notOwner = empty($userName)
+            ? ''
+            : ' AND COALESCE(p.owner, \'\') <> \'' . mysqli_real_escape_string($this->wiki->dblink, $userName) . '\'';
+
+        return 'CASE WHEN ' . $inForms . $notOwner . ' THEN \'\' ELSE ' . $value . ' END';
+    }
+
+    /** Converts an SQL expression to utf8mb4 so the accent and case insensitive collation applies whatever the connection charset. */
+    private function collate(string $expression): string
+    {
+        return 'CONVERT(' . $expression . ' USING utf8mb4) COLLATE utf8mb4_unicode_ci';
+    }
+
     private function column(string $pFieldName, string $pSuffix = ''): string
     {
         return '`' . str_replace('`', '``', $this->renameJSONPathVariable($pFieldName) . $pSuffix) . '`';

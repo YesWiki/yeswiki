@@ -7,6 +7,7 @@ use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use YesWiki\Bazar\Exception\ParsingMultipleException;
 use YesWiki\Bazar\Exception\RequiredFieldsException;
 use YesWiki\Bazar\Exception\TagAlreadyUsedException;
+use YesWiki\Bazar\Field\AclField;
 use YesWiki\Bazar\Field\BazarField;
 use YesWiki\Bazar\Field\TitleField;
 use YesWiki\Core\Controller\AuthController;
@@ -125,13 +126,13 @@ class EntryManager
      *
      * @throws \Exception
      */
-    public function getOne($tag, $semantic = false, $time = null, $cache = true, $bypassAcls = false, ?string $userNameForCheckingACL = null): ?array
+    public function getOne($tag, $semantic = false, $time = null, $cache = true, $bypassAcls = false, ?string $userNameForCheckingACL = null, string $lang = 'default'): ?array
     {
         if (!$this->isEntry($tag)) {
             return null;
         }
 
-        $page = $this->pageManager->getOne($tag, empty($time) ? null : $time, $cache, $bypassAcls, $userNameForCheckingACL);
+        $page = $this->pageManager->getOne($tag, empty($time) ? null : $time, $cache, $bypassAcls, $userNameForCheckingACL, $lang);
         $debug = ($this->wiki->GetConfigValue('debug') == 'yes');
         $data = $this->getDataFromPage($page, $semantic, $debug);
 
@@ -145,7 +146,7 @@ class EntryManager
         $extraFields = [
             'id_fiche', 'id_typeannonce', 'date_creation_fiche',
             'date_maj_fiche', 'statut_fiche', 'url',
-            '-is-external-', 'external-data',
+            '-is-external-', 'external-data', 'lang', '__translation',
         ];
 
         foreach ($extraFields as $key) {
@@ -181,7 +182,7 @@ class EntryManager
             $vRegisteredData = [...$data];
             $extraFields = [
                 'id_fiche', 'id_typeannonce', 'date_creation_fiche',
-                'date_maj_fiche', 'statut_fiche', 'url',
+                'date_maj_fiche', 'statut_fiche', 'url', 'lang', '__translation',
             ];
 
             foreach ($extraFields as $key) {
@@ -275,18 +276,11 @@ class EntryManager
         $data = $this->assignRestrictedFields($data, [], $form);
 
         $data = $this->formatDataBeforeSave($data);
+        $data['lang'] = $this->wiki->lang;
 
         $this->refuseTagOfAnExistingPage($data['id_fiche'] ?? null);
 
         $this->validate($data, self::VALIDATE_FLAG_BF_TITRE | self::VALIDATE_FLAG_ID_TYPEANNONCE);
-
-        if (isset($GLOBALS['utilisateur_wikini'])) {
-            $olduser = $this->authController->getLoggedUser();
-            $this->authController->logout();
-
-            $user = $this->userManager->getOneByName($GLOBALS['utilisateur_wikini']);
-            $this->authController->login($user);
-        }
 
         $ignoreAcls = true;
         if ($this->params->has('bazarIgnoreAcls')) {
@@ -295,40 +289,15 @@ class EntryManager
 
         $sendmail = $this->removeSendmail($data);
 
-        $saved = $this->pageManager->save(
-            $data['id_fiche'],
-            json_encode($data),
-            '',
-            $ignoreAcls,
-            $data['date_maj_fiche']
-        );
-
-        if ($saved == 0) {
-            $this->tripleStore->create(
-                $data['id_fiche'],
-                TripleStore::TYPE_URI,
-                self::TRIPLES_ENTRY_ID,
-                '',
-                ''
-            );
-        }
-
-        if ($sourceUrl) {
-            $this->tripleStore->create(
-                $data['id_fiche'],
-                TripleStore::SOURCE_URL_URI,
-                $sourceUrl,
-                '',
-                ''
-            );
-        }
-
-        if (isset($GLOBALS['utilisateur_wikini']) && !empty($olduser)) {
-            $this->authController->logout();
-            $oldUserClass = $this->userManager->getOneByName($olduser['name']);
-            if (!empty($oldUserClass)) {
-                $this->authController->login($oldUserClass, $olduser['remember'] ?? 1);
+        $owner = isset($GLOBALS['utilisateur_wikini']) ? $this->userManager->getOneByName($GLOBALS['utilisateur_wikini']) : null;
+        $save = fn () => $this->saveNewEntry($data, (bool)$ignoreAcls, $sourceUrl);
+        if (!empty($owner) && !empty($this->authController->getLoggedUser())) {
+            $this->authController->actAs($owner, $save);
+        } else {
+            if (!empty($owner)) {
+                $this->authController->login($owner);
             }
+            $save();
         }
 
         $this->cachedEntriestags[$data['id_fiche']] = true;
@@ -339,11 +308,23 @@ class EntryManager
             $this->mailer->notifyAdmins($data, true);
         }
 
-        if ($this->activityPubService->hasActor($form) && !$sourceUrl) {
+        if ($this->activityPubService->publishes($form, $data)) {
             $this->activityPubService->notifyFollowers($form, $data, 'Create');
         }
 
         return $data;
+    }
+
+    /** Stores a new entry's page and the triples that type it and name its source. */
+    private function saveNewEntry(array $data, bool $ignoreAcls, ?string $sourceUrl): void
+    {
+        $saved = $this->pageManager->save($data['id_fiche'], json_encode($data), '', $ignoreAcls, $data['date_maj_fiche']);
+        if ($saved == 0) {
+            $this->tripleStore->create($data['id_fiche'], TripleStore::TYPE_URI, self::TRIPLES_ENTRY_ID, '', '');
+        }
+        if ($sourceUrl) {
+            $this->tripleStore->create($data['id_fiche'], TripleStore::SOURCE_URL_URI, $sourceUrl, '', '');
+        }
     }
 
     /**
@@ -386,7 +367,7 @@ class EntryManager
         }
 
         $data['id_fiche'] = $tag;
-        $previousData = $this->getOne($data['id_fiche'], false, null, false, true);
+        $previousData = $this->getOne($data['id_fiche'], false, null, false, true, null, 'all');
         $data['id_typeannonce'] = $previousData['id_typeannonce'];
 
         $form = $this->wiki->services->get(FormManager::class)->getOne($data['id_typeannonce']);
@@ -394,6 +375,9 @@ class EntryManager
 
         $data = $this->assignRestrictedFields($data, $previousData, $form);
 
+        if (empty($data['__translation']) and !empty($previousData['__translation'])) {
+            $data['__translation'] = $previousData['__translation'];
+        }
         if (!$replace) {
             $data = $this->mergeFields($previousData, $data, $form);
         }
@@ -415,8 +399,7 @@ class EntryManager
             $this->mailer->notifyAdmins($data, false);
         }
 
-        $isExternalEntry = !empty($this->tripleStore->getMatching($data['id_fiche'], TripleStore::SOURCE_URL_URI, null, '=', '=', ''));
-        if ($this->activityPubService->hasActor($form) && !$isExternalEntry) {
+        if ($this->activityPubService->publishes($form, $data)) {
             $this->activityPubService->notifyFollowers($form, $data, 'Update');
         }
 
@@ -513,20 +496,25 @@ class EntryManager
         }
 
         $fiche = $this->getOne($tag, false, null, true, $forceEvenIfNotOwner);
-        if (empty($fiche)) {
+        if (empty($fiche) && empty($this->pageManager->getOne($tag, null, false, true))) {
             throw new \Exception("Not existing entry : $tag");
         }
 
-        $form = $this->wiki->services->get(FormManager::class)->getOne($fiche['id_typeannonce']);
+        $form = empty($fiche) ? null : $this->wiki->services->get(FormManager::class)->getOne($fiche['id_typeannonce']);
 
-        $isExternalEntry = !empty($this->tripleStore->getMatching($tag, TripleStore::SOURCE_URL_URI, null, '=', '=', ''));
+        $wasPublished = !empty($fiche) && $this->activityPubService->publishes($form, $fiche);
 
+        foreach ($form['prepared'] ?? [] as $field) {
+            if ($field instanceof AclField) {
+                $field->removeManagedGroups($tag);
+            }
+        }
         $this->pageManager->deleteOrphaned($tag);
         $this->wiki->LogAdministrativeAction(
             $this->authController->getLoggedUserName(),
             'Suppression de la page ->""' . $tag . '""'
         );
-        if ($this->activityPubService->hasActor($form) && !$isExternalEntry) {
+        if ($wasPublished) {
             $this->activityPubService->notifyFollowers($form, $fiche, 'Delete');
         }
 

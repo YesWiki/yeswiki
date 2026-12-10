@@ -1,16 +1,6 @@
 <?php
 
-/** afficher_image_attach() - genere une image en cache (gestion taille et vignettes) et l'affiche comme il faut.
- * @param   string  nom du fichier image
- * @param   string  label pour l'image
- * @param   string  classes html supplementaires
- * @param   int    largeur en pixel de la vignette
- * @param   int    hauteur en pixel de la vignette
- * @param   int    largeur en pixel de l'image redimensionnee
- * @param   int    hauteur en pixel de l'image redimensionnee
- *
- * @return html affichage a l'ecran
- */
+/** Caches an attached image at thumbnail size and returns its HTML. */
 function afficher_image_attach($idfiche, $nom_image, $label, $class, $largeur_vignette, $hauteur_vignette)
 {
     $oldpage = $GLOBALS['wiki']->GetPageTag();
@@ -75,7 +65,6 @@ function get_filtertags_parameters_recursive($nb = 1, $tab = [])
     }
     $explodelabel = explode(':', $filter);
 
-    // on decoupe le choix pour recuperer le titre
     if (count($explodelabel) > 2) {
         return '<div class="alert alert-danger"><strong>' . _t('TAGS_ACTION_FILTERTAGS') . '</strong> : ' . _t('TAGS_ONLY_ONE_DOUBLEPOINT') . '</div>' . "\n";
     } elseif (count($explodelabel) == 2) {
@@ -140,11 +129,9 @@ function utf8_special_decode($matches)
 
 function get_title_from_body($page)
 {
-    // on recupere les bf_titre ou les titres de niveau 1 et de niveau 2, on met la PageWiki sinon
     preg_match_all('/"bf_titre":"(.*)"/U', $page['body'], $titles);
     if (is_array($titles[1]) && isset($titles[1][0]) && $titles[1][0] != '') {
         $title = _convert(preg_replace_callback('/\\\\u([a-f0-9]{4})/', 'utf8_special_decode', $titles[1][0]), 'UTF-8');
-    // preg_replace("/\\\\u([a-f0-9]{4})/e", "iconv('UCS-4LE','UTF-8',pack('V', hexdec('U$1')))", $titles[1][0]));
     } else {
         preg_match_all("/\={6}(.*)\={6}/U", $page['body'], $titles);
         if (is_array($titles[1]) && isset($titles[1][0]) && $titles[1][0] != '') {
@@ -169,7 +156,6 @@ function encodingFromUTF8($matches)
 
 function get_image_from_body($page)
 {
-    // on cherche les actions attach avec image, puis les images bazar
     preg_match_all("/\{\{attach.*file=\".*\.(?i)(jpg|png|gif|bmp).*\}\}/U", $page['body'], $images);
     if (is_array($images[0]) && isset($images[0][0]) && $images[0][0] != '') {
         preg_match_all("/.*file=\"(.*\.(?i)(jpg|png|gif|bmp))\".*desc=\"(.*)\".*\}\}/U", $images[0][0], $attachimg);
@@ -205,60 +191,41 @@ function get_image_from_body($page)
     return $image;
 }
 
-/** generatePageName() Prends une chaine de caracteres, et la tranforme en NomWiki unique, en la limitant a 50 caracteres et en mettant 2 majuscules
- *  Si le NomWiki existe deja, on propose recursivement NomWiki2, NomWiki3, etc..
- *
- *   @param  string  chaine de caracteres avec de potentiels accents a enlever
- *   @param  int  nombre d'iteration pour la fonction recursive (1 par defaut)
- *
- *   return  string  chaine de caracteres, en NomWiki unique
- */
+/** Turns a string into a unique WikiName of at most 50 characters, suffixed 2, 3... when taken. */
 function generatePageName($nom, $occurence = 1)
 {
-    // si la fonction est appelee pour la premiere fois, on nettoie le nom passe en parametre
     if ($occurence == 1) {
-        // les noms wiki ne doivent pas depasser les 50 caracteres, on coupe a 48, histoire de pouvoir ajouter un chiffre derriere si nom wiki deja existant
-        // plus traitement des accents
-        // plus on met des majuscules au debut de chaque mot et on fait sauter les espaces
         $str = htmlentities(mb_substr($nom, 0, 47, YW_CHARSET), ENT_QUOTES, YW_CHARSET);
         $str = preg_replace('#&([A-za-z])(?:acute|cedil|circ|grave|orn|ring|slash|th|tilde|uml);#', '\1', $str);
-        $str = preg_replace('#&([A-za-z]{2})(?:lig);#', '\1', $str); // pour les ligatures e.g. '&oelig;'
-        $str = preg_replace('#&[^;]+;#', '', $str); // supprime les autres caractéres
+        $str = preg_replace('#&([A-za-z]{2})(?:lig);#', '\1', $str);
+        $str = preg_replace('#&[^;]+;#', '', $str);
         $temp = explode(' ', ucwords(strtolower($str)));
         $nom = '';
         foreach ($temp as $mot) {
-            // on vire d'eventuels autres caracteres speciaux
             $nom .= preg_replace('/[^a-zA-Z0-9]/', '', trim($mot));
         }
 
-        // on verifie qu'il y a au moins 2 majuscules, sinon on en rajoute une a la fin
         $var = preg_replace('/[^A-Z]/', '', $nom);
         if (strlen($var) < 2) {
             $last = ucfirst(substr($nom, strlen($nom) - 1));
             $nom = substr($nom, 0, -1) . $last;
         }
     } elseif ($occurence > 2) {
-        // si on en est a plus de 2 occurences, on supprime le chiffre precedent et on ajoute la nouvelle occurence
         $nb = -1 * strlen(strval($occurence - 1));
         $nom = substr($nom, 0, $nb) . $occurence;
     } else {
-        // cas ou l'occurence est la deuxieme : on reprend le NomWiki en y ajoutant le chiffre 2
         $nom = $nom . $occurence;
     }
 
-    // on verifie que la page n'existe pas deja : si c'est le cas on le retourne
     if (!is_array($GLOBALS['wiki']->LoadPage($nom))) {
         return $nom;
     }
-    // sinon, on rappele recursivement la fonction jusqu'a ce que le nom aille bien
     $occurence++;
 
     return genere_nom_wiki($nom, $occurence);
 }
 
-/*
- * filtering an array
- */
+/** Keeps the rows of an array whose given index holds the given value. */
 function filter_by_value($array, $index, $value)
 {
     if (is_array($array) && count($array) > 0) {
@@ -272,6 +239,18 @@ function filter_by_value($array, $index, $value)
     }
 
     return $newarray;
+}
+
+/** Sends a GET for a keyword handler on any page but the root page to the root page's copy, so a keyword has one address. */
+function redirect_keyword_handler_to_root_page($wiki, string $handler, array $kept): void
+{
+    $root = $wiki->config['root_page'];
+    if ($wiki->GetPageTag() === $root || ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
+        return;
+    }
+    $params = array_intersect_key($_GET, array_flip($kept));
+    header('Location: ' . $wiki->href($handler, $root, $params, false), true, 301);
+    exit;
 }
 
 /** Reads an ebook cover from a public http(s) URL or a file under files/, and returns it only if it is an image. */

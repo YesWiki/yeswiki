@@ -39,9 +39,11 @@ if ($this->page && !$this->services->get(RequestGuard::class)->linkIsSigned($thi
         }
     }
 
-    if (!$this->GetPageOwner() && $this->GetUser()) {
+    if ($this->services->get(AclService::class)->mayClaim($tag)) {
         $this->SetPageOwner($tag, $this->GetUserName());
         $this->SetMessage(_t('YW_YOU_ARE_NOW_OWNER_OF_PAGE'));
+    } elseif (!$this->GetPageOwner() && $this->GetUser()) {
+        $this->SetMessage(_t('DENY_WRITE'));
     }
 }
 

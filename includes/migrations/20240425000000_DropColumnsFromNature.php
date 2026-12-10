@@ -7,6 +7,9 @@ class DropColumnsFromNature extends YesWikiMigration
 {
     public function run()
     {
+        if (!$this->dbService->columnExists('nature', 'bn_id_nature')) {
+            return;
+        }
         // drop old nature table fields
         $this->dbService->dropColumn('nature', 'bn_ce_id_menu');
         $this->dbService->dropColumn('nature', 'bn_commentaire');

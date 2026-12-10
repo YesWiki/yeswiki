@@ -4,15 +4,15 @@ namespace YesWiki\Test\Core;
 
 use YesWiki\Core\Service\AclService;
 use YesWiki\Core\Service\DbService;
+use YesWiki\Core\Service\FavoritesManager;
 use YesWiki\Core\Service\PageManager;
 use YesWiki\Core\Service\RequestGuard;
+use YesWiki\Core\Service\TripleStore;
 use YesWiki\Core\Service\UserManager;
 
 require_once 'tests/YesWikiTestCase.php';
 
-/**
- * Sends forged and genuine requests to a real PHP server and checks which ones the request guard lets through.
- */
+// Sends forged and genuine requests to a real PHP server and checks which ones the request guard lets through.
 class RequestGuardHttpTest extends YesWikiTestCase
 {
     private const PORT = 8772;
@@ -47,6 +47,7 @@ class RequestGuardHttpTest extends YesWikiTestCase
         proc_terminate(self::$server);
         $wiki = self::getWiki();
         $wiki->services->get(PageManager::class)->deleteOrphaned(self::PAGE);
+        $wiki->services->get(TripleStore::class)->delete(self::PAGE, FavoritesManager::TYPE_URI, null, '', '');
         $db = $wiki->services->get(DbService::class);
         $db->query('DELETE FROM' . $db->prefixTable('users') . "WHERE name = '" . self::MEMBER . "'");
     }
@@ -110,7 +111,7 @@ class RequestGuardHttpTest extends YesWikiTestCase
         $this->signIn();
 
         [$status] = $this->request(self::PAGE . '/edit', ['body' => 'Sans jeton', 'submit' => 'Sauver']);
-        [$apiStatus] = $this->request('api/triples/' . self::PAGE, ['property' => 'x', 'value' => 'y']);
+        [$apiStatus] = $this->request('api/triples/' . self::PAGE, ['property' => FavoritesManager::TYPE_URI, 'value' => 'y']);
 
         $this->assertSame(403, $status);
         $this->assertSame(403, $apiStatus);
@@ -126,7 +127,19 @@ class RequestGuardHttpTest extends YesWikiTestCase
         $this->assertStringContainsString('javascripts/csrf-guard.js', $html);
         $this->assertSame(1, preg_match('/"antiCsrfToken":"([^"]+)"/', $html, $token));
 
-        [$status] = $this->request('api/triples/' . self::PAGE, ['property' => 'x', 'value' => 'y'], [RequestGuard::HEADER . ': ' . json_decode('"' . $token[1] . '"')]);
+        [$status] = $this->request('api/triples/' . self::PAGE, ['property' => FavoritesManager::TYPE_URI, 'value' => 'y'], [RequestGuard::HEADER . ': ' . json_decode('"' . $token[1] . '"')]);
         $this->assertNotSame(403, $status);
+    }
+
+    public function testSigningInThroughTheApiHandsOverTheTokenItsPostsNeed()
+    {
+        [$status, $body] = $this->request('api/login', ['username' => self::MEMBER, 'password' => self::MEMBER_PASSWORD]);
+        $token = json_decode($body, true)['csrfToken'] ?? '';
+
+        [$apiStatus] = $this->request('api/triples/' . self::PAGE, ['property' => FavoritesManager::TYPE_URI, 'value' => 'y'], [RequestGuard::HEADER . ': ' . $token]);
+
+        $this->assertSame(200, $status);
+        $this->assertNotEmpty($token);
+        $this->assertNotSame(403, $apiStatus);
     }
 }

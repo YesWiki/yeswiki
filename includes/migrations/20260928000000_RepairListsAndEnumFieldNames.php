@@ -41,7 +41,7 @@ class RepairListsAndEnumFieldNames extends YesWikiMigration
     {
         $formManager = $this->getService(FormManager::class);
         $fieldFactory = $this->getService(FieldFactory::class);
-        foreach ($formManager->getAll() as $form) {
+        foreach ($this->legacyForms() as $form) {
             $storedKeys = $this->storedEntryKeys($form['bn_id_nature']);
             $changed = false;
             $newTemplate = [];
@@ -64,7 +64,6 @@ class RepairListsAndEnumFieldNames extends YesWikiMigration
                     . " SET `bn_template` = '" . $this->dbService->escape($form['bn_template']) . "'"
                     . ' WHERE `bn_id_nature` = ' . intval($form['bn_id_nature'])
                 );
-                $formManager->cacheForm($form['bn_id_nature'], $formManager->getFromRawData(array_diff_key($form, ['template' => 0, 'prepared' => 0])));
             }
         }
     }

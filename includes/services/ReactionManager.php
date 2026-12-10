@@ -15,11 +15,11 @@ class ReactionManager
     protected $entryManager;
     protected $formManager;
     protected $tripleStore;
+    protected $aclService;
 
     public const TYPE_URI = 'https://yeswiki.net/vocabulary/reaction';
     public const DEFAULT_TITLE_T = 'REACTION_SHARE_YOUR_REACTION';
     public const DEFAULT_LABELS_T = ['REACTION_LIKE', 'REACTION_DISLIKE', 'REACTION_ANGRY', 'REACTION_SURPRISED', 'REACTION_THINKING'];
-    // TODO make a migration script to move from old labels translation to english ones (like, dislike,angry,surprised,thinking)
     public const DEFAULT_IDS = ['japprouve', 'je-napprouve-pas', 'fachee', 'surprise', 'dubitatifve'];
     public const DEFAULT_IMAGES = ['👍', '👎', '😡', '😮', '🤔'];
     public const DEFAULT_MAX_REACTIONS = 1;
@@ -31,8 +31,10 @@ class ReactionManager
         TripleStore $tripleStore,
         DbService $dbService,
         EntryManager $entryManager,
-        FormManager $formManager
+        FormManager $formManager,
+        AclService $aclService
     ) {
+        $this->aclService = $aclService;
         $this->wiki = $wiki;
         $this->dbService = $dbService;
         $this->entryManager = $entryManager;
@@ -40,12 +42,17 @@ class ReactionManager
         $this->tripleStore = $tripleStore;
     }
 
+    /** The reactions stored on the pages and entries the connected user may read. */
     public function getReactions($pageTag = '', $ids = [], $user = '', $singleEntry = false)
     {
         $res = [];
-        // get reactions in db
+        $readable = [];
         $val = $this->tripleStore->getAll($pageTag, self::TYPE_URI, '', '');
         foreach ($val as $v) {
+            $readable[$v['resource']] ??= $this->aclService->hasAccess('read', (string)$v['resource']);
+            if (!$readable[$v['resource']]) {
+                continue;
+            }
             $v['value'] = json_decode($v['value'], true);
             $v['value']['idTriple'] = $v['id'];
             if (!empty($user) && $user != $v['value']['user']) {
@@ -63,8 +70,6 @@ class ReactionManager
                 $v['value']['date'] = _t('REACTION_DATE_UNKNOWN');
             }
             if (!isset($v['value']['idReaction']) || !isset($v['value']['date'])) {
-                // old format form lms extension
-                // @todo remove this for ectoplasme
                 $idReaction = 'reactionField';
                 $resKey = "$idReaction|{$v['value']['pageTag']}";
                 if (!isset($res[$resKey])) {
@@ -81,13 +86,11 @@ class ReactionManager
                 ], $v['value']);
             } else {
                 $key = $singleEntry ? $v['value']['idReaction'] : $v['value']['idReaction'] . '|' . $v['value']['pageTag'];
-                // get title and reaction labels for choosen reaction id in choosen page page
                 if (!isset($res[$key]['parameters'])) {
                     $params = $this->getActionParameters($v['value']['pageTag'], $v['value']['idReaction']);
                     $res[$key]['parameters'] = $params[$v['value']['idReaction']] ?? [];
                     $res[$key]['parameters']['pageTag'] = $v['value']['pageTag'];
                 }
-                // count reactions
                 if (!isset($res[$key]['nb_reactions'])) {
                     $res[$key]['nb_reactions'] = [];
                 }
@@ -154,7 +157,7 @@ class ReactionManager
                 foreach ($form['prepared'] as $field) {
                     if ($field instanceof TextareaField && $field->getSyntax() == TextareaField::SYNTAX_WIKI && !empty($entry[$field->getPropertyName()])) {
                         $this->appendParamsFromActionDefinition($params, $entry[$field->getPropertyName()]);
-                    } elseif ($field instanceof ReactionsField) {
+                    } elseif ($field instanceof ReactionsField && $field->canRead($entry)) {
                         $this->appendParametersFromField($params, $entryId, $field);
                     }
                 }
@@ -196,7 +199,7 @@ class ReactionManager
                     $labels = array_map('trim', explode(',', $paramMatches[2][$k]));
                     $labelsWithId = [];
                     foreach ($labels as $lab) {
-                        $id = \URLify::slug($lab); // generate the id from the label
+                        $id = \URLify::slug($lab);
                         $labelsWithId[$id] = $lab;
                     }
                     $paramMatches[2][$k] = $labelsWithId;
@@ -210,7 +213,7 @@ class ReactionManager
                     }
                     $images = array_map('trim', explode(',', $paramMatches[2][$k]));
                     $htmlImages = [];
-                    foreach ($images as $i => $img) {
+                    foreach (array_slice($images, 0, count($ids)) as $i => $img) {
                         $image = empty($img)
                             ? ''
                             : trim($this->wiki->render('@core/_reactions_images.twig', [
@@ -221,7 +224,7 @@ class ReactionManager
                     }
                     $paramMatches[2][$k] = $htmlImages;
 
-                    $reactionId = \URLify::slug($title); // generate the id from the title
+                    $reactionId = \URLify::slug($title);
                     foreach ($paramMatches[0] as $idM => $paramMatch) {
                         $params[$reactionId][$paramMatches[1][$idM]] = $paramMatches[2][$idM];
                     }
@@ -230,9 +233,7 @@ class ReactionManager
         }
     }
 
-    /**
-     * to ensure backward compatibility with old reactions from lms extension.
-     */
+    /** Adds the labels and images of a reactions field of the entry $tag; without $field, picks the entry's own reactions field. */
     protected function appendParametersFromField(array &$params, string $tag, ?ReactionsField $field = null)
     {
         $labels = [];
@@ -246,7 +247,6 @@ class ReactionManager
                         return $intField instanceof ReactionsField;
                     });
                     if (!empty($reactionsFields)) {
-                        // first with name equal to 'reactions'
                         foreach ($reactionsFields as $intField) {
                             if ($intField->getName() === 'reactions') {
                                 $field = $intField;
@@ -254,7 +254,6 @@ class ReactionManager
                             }
                         }
                         if (empty($field)) {
-                            // or first with empty name
                             foreach ($reactionsFields as $intField) {
                                 if (empty($intField->getName()) || trim($intField->getName()) === '') {
                                     $field = $intField;
@@ -263,7 +262,6 @@ class ReactionManager
                             }
                         }
                         if (empty($field)) {
-                            // or first
                             $field = $reactionsFields[array_key_first($reactionsFields)];
                         }
                     }

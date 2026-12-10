@@ -5,6 +5,7 @@ namespace YesWiki\Test\Core\Controller;
 use Symfony\Component\HttpFoundation\Request;
 use YesWiki\Core\Controller\ApiController;
 use YesWiki\Core\Controller\AuthController;
+use YesWiki\Core\Controller\UserController;
 use YesWiki\Core\Service\PageManager;
 use YesWiki\Core\Service\TripleStore;
 use YesWiki\Core\Service\UserManager;
@@ -17,7 +18,8 @@ require_once 'tests/YesWikiTestCase.php';
  */
 class TriplesApiTest extends YesWikiTestCase
 {
-    private const PROPERTY = 'https://yeswiki.net/vocabulary/test-favorite';
+    private const PROPERTY = 'https://yeswiki.net/vocabulary/favorite';
+    private const METADATA = 'http://outils-reseaux.org/_vocabulary/metadata';
     private const RESOURCE = 'TriplesApiTestPage';
     private const OWNER = 'TriplesApiOwner';
     private const OTHER = 'TriplesApiOther';
@@ -154,6 +156,46 @@ class TriplesApiTest extends YesWikiTestCase
 
         $this->assertSame(200, $response->getStatusCode(), 'the property was not read from the posted body');
         $this->tripleStore->delete('TriplesApiTestOtherPage', self::PROPERTY, null, '', '');
+    }
+
+    public function testAUserCannotSetTheMetadataOfAPage()
+    {
+        $this->logIn(self::OTHER);
+        $this->request(['property' => self::METADATA, 'value' => ['PageHeader' => 'TriplesApiBanner']]);
+
+        $response = $this->controller->setTriple(self::RESOURCE);
+        $written = $this->tripleStore->getMatching(self::RESOURCE, self::METADATA, null, '=', '=', '=');
+        $this->tripleStore->delete(self::RESOURCE, self::METADATA, null, '', '');
+
+        $this->assertSame(403, $response->getStatusCode());
+        $this->assertSame([], $written);
+    }
+
+    public function testAUserCannotDeleteASystemTriple()
+    {
+        $this->tripleStore->create(self::RESOURCE, TripleStore::SOURCE_URL_URI, json_encode(['user' => self::OTHER, 'date' => '2026-01-01 00:00:00']), '', '');
+        $this->logIn(self::OTHER);
+        $this->request(['property' => TripleStore::SOURCE_URL_URI]);
+
+        $response = $this->controller->deleteTriples(self::RESOURCE);
+        $left = $this->tripleStore->getMatching(self::RESOURCE, TripleStore::SOURCE_URL_URI, null, '=', '=', '=');
+        $this->tripleStore->delete(self::RESOURCE, TripleStore::SOURCE_URL_URI, null, '', '');
+
+        $this->assertSame(403, $response->getStatusCode());
+        $this->assertCount(1, $left);
+    }
+
+    public function testAnAdminStillWritesAnyProperty()
+    {
+        $this->wiki->services->get(AuthController::class)->login($this->userManager->getOneByName($this->wiki->services->get(UserController::class)->getFirstAdmin()));
+        $this->request(['property' => self::METADATA, 'value' => ['PageHeader' => 'TriplesApiBanner']]);
+
+        $response = $this->controller->setTriple(self::RESOURCE);
+        $written = $this->tripleStore->getMatching(self::RESOURCE, self::METADATA, null, '=', '=', '=');
+        $this->tripleStore->delete(self::RESOURCE, self::METADATA, null, '', '');
+
+        $this->assertSame(200, $response->getStatusCode());
+        $this->assertCount(1, $written);
     }
 
     public function testAUserCannotWriteATripleOnAGroup()

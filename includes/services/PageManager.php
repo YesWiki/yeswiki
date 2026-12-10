@@ -6,6 +6,7 @@ use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use YesWiki\Bazar\Service\EntryManager;
 use YesWiki\Bazar\Service\Guard;
 use YesWiki\Core\Controller\AuthController;
+use YesWiki\Core\Entity\Translations;
 use YesWiki\Security\Controller\SecurityController;
 use YesWiki\Tags\Service\TagsManager;
 use YesWiki\Wiki;
@@ -59,8 +60,9 @@ class PageManager
      * @param bool        $cache                  : use cache ?
      * @param bool        $bypassAcls             : do not check acl
      * @param string|null $userNameForCheckingACL userName used to check ACL, if empty uses the connected user
+     * @param string|null $lang                   for a JSON page, the language whose `__translation` overlays the body ('default' = current, 'all' or null = untouched)
      */
-    public function getOne($tag, $time = null, $cache = true, $bypassAcls = false, ?string $userNameForCheckingACL = null): ?array
+    public function getOne($tag, $time = null, $cache = true, $bypassAcls = false, ?string $userNameForCheckingACL = null, ?string $lang = null): ?array
     {
         // retrieve from cache
         if (!$bypassAcls && !$time && $cache && empty($userNameForCheckingACL) && (($cachedPage = $this->getCached($tag)) !== false)) {
@@ -98,6 +100,26 @@ class PageManager
                 $this->unsetCacheOwner($page);
             }
         }
+
+        return $this->translatePage($page, $lang);
+    }
+
+    /**
+     * A JSON page body as a reader of $lang sees it ('default' = the current language, 'all' or null = untouched);
+     * the translation store stays in the body for the code that edits or exports it.
+     */
+    public function translatePage(?array $page, ?string $lang): ?array
+    {
+        if (empty($page['body']) || $lang === null || $lang === 'all' || !str_contains($page['body'], '"' . Translations::BODY_KEY . '"')) {
+            return $page;
+        }
+        $body = json_decode($page['body'], true);
+        if (!is_array($body) || !Translations::carries($body)) {
+            return $page;
+        }
+        $translated = Translations::apply($body, $lang === 'default' ? $this->wiki->lang : $lang);
+        $translated[Translations::BODY_KEY] = $body[Translations::BODY_KEY];
+        $page['body'] = json_encode($translated);
 
         return $page;
     }
@@ -211,6 +233,21 @@ class PageManager
         return $this->dbService->loadAll($sql) ?: null;
     }
 
+    /**
+     * Latest revision of every page typed `$type` in the triples, translated like getOne() does.
+     */
+    public function getManyFromTriple(string $type, ?string $lang = null): array
+    {
+        $pages = $this->dbService->loadAll(<<<SQL
+            SELECT * FROM {$this->dbService->prefixTable('pages')} WHERE latest = 'Y' AND tag IN
+                (SELECT resource FROM {$this->dbService->prefixTable('triples')}
+                WHERE property = '{$this->dbService->escape(TripleStore::TYPE_URI)}' AND value = '{$this->dbService->escape($type)}')
+            SQL);
+        $pages = $this->checkEntriesACL($pages);
+
+        return array_map(fn ($page) => $this->translatePage($page, $lang), $pages);
+    }
+
     public function getAll(): array
     {
         $pages = $this->dbService->loadAll(<<<SQL
@@ -292,7 +329,7 @@ class PageManager
         }
         unset($this->ownersCache[$tag]);
         unset($this->pageCache[$tag]);
-        $this->dbService->query("DELETE FROM {$this->dbService->prefixTable('pages')} WHERE tag='{$this->dbService->escape($tag)}' OR comment_on='{$this->dbService->escape($tag)}'");
+        $this->dbService->query("DELETE FROM {$this->dbService->prefixTable('pages')} WHERE tag='{$this->dbService->escape($tag)}' OR (comment_on='{$this->dbService->escape($tag)}' AND comment_on <> '')");
         $this->dbService->query("DELETE FROM {$this->dbService->prefixTable('links')} WHERE from_tag='{$this->dbService->escape($tag)}' ");
         $this->dbService->query("DELETE FROM {$this->dbService->prefixTable('acls')} WHERE page_tag='{$this->dbService->escape($tag)}' ");
         if (stripos((string)$tag, GROUP_PREFIX) !== 0) {
@@ -304,6 +341,14 @@ class PageManager
         $errors = $this->eventDispatcher->yesWikiDispatch('page.deleted', [
             'id' => $tag,
         ]);
+    }
+
+    /** Deletes each page of $tags with its links, acls, triples, referrers and tags. */
+    public function deleteManyOrphaned(array $tags): void
+    {
+        foreach ($tags as $tag) {
+            $this->deleteOrphaned($tag);
+        }
     }
 
     /**
@@ -327,6 +372,9 @@ class PageManager
     {
         if ($this->securityController->isWikiHibernated()) {
             throw new \Exception(_t('WIKI_IN_HIBERNATION'));
+        }
+        if (trim((string)$tag) === '') {
+            throw new \InvalidArgumentException(_t('INCORRECT_PAGENAME'));
         }
         if (stripos((string)$tag, GROUP_PREFIX) === 0) {
             return 1;

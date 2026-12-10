@@ -22,6 +22,18 @@ function _t(message, replacements = {}) {
 var wiki = {
   ...(typeof wiki !== 'undefined' ? wiki : null),
   ...{
+    /** Moves handler segments such as /iframe before the query parameters, e.g. ?Tag&lang=en/iframe becomes ?Tag/iframe&lang=en. */
+    reorderUrl(url) {
+      const cut = url.search(/[&#]/)
+      if (cut === -1) return url
+      const parts = url.slice(cut).split(/([&#/][^&#/]*)/).filter(Boolean)
+      return (
+        url.slice(0, cut) +
+        parts.filter((part) => part.startsWith('/')).join('') +
+        parts.filter((part) => part.startsWith('&')).join('') +
+        parts.filter((part) => part.startsWith('#')).join('')
+      )
+    },
     url(url, params = {}) {
       let result = wiki.baseUrl + url
       result = result.replace('??', '?')

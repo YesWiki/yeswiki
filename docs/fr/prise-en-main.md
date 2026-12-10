@@ -49,7 +49,7 @@ Vous pouvez utiliser les syntaxes mardown suivante
 ```yeswiki preview
 **Gras**
 *Italique*
-~~Souligné~~
+~~Barré~~
 # Titre 1
 ## Titre 2
 ### Titre 3

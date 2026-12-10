@@ -3,6 +3,7 @@
 namespace YesWiki\Bazar\Service;
 
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
+use YesWiki\Core\Entity\Translations;
 use YesWiki\Core\Service\DbService;
 use YesWiki\Core\Service\HtmlPurifierService;
 use YesWiki\Core\Service\PageManager;
@@ -49,26 +50,27 @@ class ListManager
         return boolval($this->tripleStore->exist($id, TripleStore::TYPE_URI, self::TRIPLES_LIST_ID, '', ''));
     }
 
-    public function getOne($id, $parent = null): ?array
+    /** The list $id, with its `__translation` for $lang applied ('default' = current language, 'all' = untranslated). */
+    public function getOne($id, $parent = null, string $lang = 'default'): ?array
     {
-        if (isset($this->cachedLists[$id]) && $parent === null) { // we cache all information, not just a level
-            return $this->cachedLists[$id];
+        $cacheKey = $lang === 'default' ? $id : "{$id}|{$lang}";
+        if (isset($this->cachedLists[$cacheKey]) && $parent === null) {
+            return $this->cachedLists[$cacheKey];
         }
 
-        // Ensure a list exist with this ID
         if (!$this->tripleStore->exist($id, TripleStore::TYPE_URI, self::TRIPLES_LIST_ID, '', '')) {
             return null;
         }
 
-        $page = $this->pageManager->getOne($id);
+        $page = $this->pageManager->getOne($id, null, true, false, null, $lang);
         if (empty($page)) {
-            echo '<div class="alert alert-danger">List id not found: ' . $id . '</div>';
+            echo '<div class="alert alert-danger">List id not found: ' . htmlspecialchars((string)$id) . '</div>';
 
             return null;
         }
         $data = $this->loadJson($page['body'], $id);
         if ($parent != null) {
-            $this->cachedLists[$id] = $data;
+            $this->cachedLists[$cacheKey] = $data;
         }
 
         if ($parent === 'root') {
@@ -166,6 +168,7 @@ class ListManager
         return $this->create($title, $nodes);
     }
 
+    /** Saves the title and nodes of list $id, keeping its translations. */
     public function update($id, $title, $nodes)
     {
         if ($this->securityController->isWikiHibernated()) {
@@ -173,14 +176,89 @@ class ListManager
         }
         $nodes = $nodes ?? [];
         $this->trimRecursiveInPlace($nodes);
-        $json = json_encode([
+        $list = [
             'title' => $title,
             'nodes' => $this->sanitizeHMTL($nodes),
-        ]);
-        $this->pageManager->save($id, $json);
+        ];
+        $this->save($id, Translations::pruned(Translations::carriedOver($this->storedBody($id), $list)));
+    }
 
-        $data = $this->loadJson($json, $id);
-        $this->cachedLists[$id] = $data;
+    /**
+     * Replaces the translations of list $id with $translations: per translation language, a `title`
+     * and `nodes` holding a `label` and `children` per node position. Only the translation targets are replaced; anything else,
+     * and a position no node holds, is dropped, and with no target nothing is saved.
+     */
+    public function updateTranslations($id, array $translations): void
+    {
+        if ($this->securityController->isWikiHibernated()) {
+            throw new \Exception(_t('WIKI_IN_HIBERNATION'));
+        }
+        $targets = $this->wiki->translationTargets(null);
+        if ($targets === []) {
+            return;
+        }
+        $list = $this->storedBody($id);
+        $store = is_array($list[Translations::BODY_KEY] ?? null) ? $list[Translations::BODY_KEY] : [];
+        foreach ($targets as $lang) {
+            $values = is_array($translations[$lang] ?? null) ? $translations[$lang] : [];
+            $sanitized = [];
+            if (is_scalar($values['title'] ?? null) && trim((string)$values['title']) !== '') {
+                $sanitized['title'] = $this->htmlPurifierService->cleanHTML((string)$values['title']);
+            }
+            $nodes = $this->sanitizeTranslatedNodes($values['nodes'] ?? []);
+            if (!empty($nodes)) {
+                $sanitized['nodes'] = $nodes;
+            }
+            if ($sanitized === []) {
+                unset($store[$lang]);
+            } else {
+                $store[$lang] = $sanitized;
+            }
+        }
+        unset($list[Translations::BODY_KEY]);
+        if ($store !== []) {
+            $list[Translations::BODY_KEY] = $store;
+        }
+        $this->save($id, Translations::pruned($list));
+    }
+
+    private function sanitizeTranslatedNodes($nodes): array
+    {
+        $result = [];
+        foreach (is_array($nodes) ? $nodes : [] as $index => $node) {
+            if (!is_array($node)) {
+                continue;
+            }
+            $clean = [];
+            if (is_scalar($node['label'] ?? null) && trim((string)$node['label']) !== '') {
+                $clean['label'] = $this->htmlPurifierService->cleanHTML((string)$node['label']);
+            }
+            $children = $this->sanitizeTranslatedNodes($node['children'] ?? []);
+            if (!empty($children)) {
+                $clean['children'] = $children;
+            }
+            if (!empty($clean)) {
+                $result[$index] = $clean;
+            }
+        }
+
+        return $result;
+    }
+
+    private function storedBody($id): array
+    {
+        $page = $this->pageManager->getOne($id, null, false, true);
+        $body = json_decode($page['body'] ?? '', true);
+
+        return is_array($body) ? $this->convertDataStructure($body) : [];
+    }
+
+    private function save($id, array $list): void
+    {
+        $json = json_encode((object)Translations::forEncoding($list));
+        $this->pageManager->save($id, $json);
+        $this->cachedLists = array_filter($this->cachedLists, fn ($key) => $key !== $id && !str_starts_with((string)$key, "{$id}|"), ARRAY_FILTER_USE_KEY);
+        $this->cachedLists[$id] = $this->loadJson($json, $id);
     }
 
     public function delete($id)

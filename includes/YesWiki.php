@@ -72,6 +72,70 @@ class Wiki
     public $pageCacheFormatted = [];
     public $_groupsCache = [];
     public $_actionsAclsCache = [];
+    public $lang;
+    protected $installedLanguages;
+
+    /** The wiki's own language: `default_language` when it names one, else French. */
+    public function defaultLanguage(): string
+    {
+        return self::sanitizeLang($this->config['default_language'] ?? '', 'fr');
+    }
+
+    /** The languages with an installed catalogue, as Ectoplasme counts them. */
+    public function installedLanguages(): array
+    {
+        if ($this->installedLanguages === null) {
+            if (!function_exists('detectAvailableLanguages')) {
+                require_once 'includes/i18n.inc.php';
+            }
+            $this->installedLanguages = detectAvailableLanguages();
+        }
+
+        return $this->installedLanguages;
+    }
+
+    /** The installed languages Content may be translated into besides the default one: `other_languages`, or the older `supported_langs`. */
+    public function translationLanguages(): array
+    {
+        $configured = $this->config['other_languages'] ?? $this->config['supported_langs'] ?? [];
+        if (is_string($configured)) {
+            $configured = preg_split('/[\s,\[\]\'"]+/', $configured, -1, PREG_SPLIT_NO_EMPTY);
+        }
+        $languages = [];
+        foreach ((array)$configured as $language) {
+            $language = self::sanitizeLang($language, '');
+            if ($language !== '' && $language !== $this->defaultLanguage() && in_array($language, $this->installedLanguages(), true) && !in_array($language, $languages, true)) {
+                $languages[] = $language;
+            }
+        }
+
+        return $languages;
+    }
+
+    /** The default language followed by the translation languages. */
+    public function availableLanguages(): array
+    {
+        return array_merge([$this->defaultLanguage()], $this->translationLanguages());
+    }
+
+    /** The languages a Content written in $sourceLanguage may be translated into; none while no translation language is turned on. */
+    public function translationTargets(?string $sourceLanguage): array
+    {
+        if ($this->translationLanguages() === []) {
+            return [];
+        }
+        $sourceLanguage = self::sanitizeLang($sourceLanguage, $this->defaultLanguage());
+
+        return array_values(array_filter($this->availableLanguages(), fn ($language) => $language !== $sourceLanguage));
+    }
+
+    /** The ISO 639 code of $lang without its region (`fr` for `fr-FR`), else $default. */
+    public static function sanitizeLang($lang, string $default): string
+    {
+        $lang = explode('#', (string)$lang)[0];
+
+        return preg_match('/^([a-z]{2,3})(?:[-_][A-Za-z0-9]{2,8})?$/i', $lang, $matches) === 1 ? strtolower($matches[1]) : $default;
+    }
 
     /**
      * Constructor.
@@ -85,6 +149,7 @@ class Wiki
         $this->method = $init->method;
 
         $this->request = Request::createFromGlobals();
+        $this->lang = self::sanitizeLang($this->request->get('lang'), $this->defaultLanguage());
         $this->services = $init->initCoreServices($this);
         $this->loadExtensions();
 
@@ -563,14 +628,11 @@ class Wiki
 
             $options['data-tag'] = $tag;
             $options['data-method'] = $method ?? 'show';
-            unset($options['method']);
-            unset($options['params']);
 
-            if (!empty($options['track']) && $options['track']) {
+            if (!empty($options['track'])) {
                 $this->services->get(LinkTracker::class)->add(explode('?', $tag)[0]);
                 $options['data-tracked'] = true;
             }
-            unset($options['track']);
 
             $link = $this->Href($method, $tag, $params, false);
         } elseif ((!isset($options['data-iframe'])
@@ -589,20 +651,20 @@ class Wiki
             $link = 'mailto:' . $link;
         }
 
-        $stringAttrs = implode(
-            ' ',
-            array_map(
-                function ($key) use ($options) {
-                    $value = $options[$key];
-                    $encodedValue = is_string($value)
-                        ? $value
-                        : json_encode($value);
+        if (preg_match('/^(javascript|vbscript|data):/i', preg_replace('/[\x00-\x20]+/', '', $link))) {
+            return htmlspecialchars($text, ENT_COMPAT, YW_CHARSET);
+        }
 
-                    return "$key=\"$encodedValue\"";
-                },
-                array_keys($options)
-            )
-        );
+        unset($options['method'], $options['params'], $options['track'], $options['href']);
+        $attrs = [];
+        foreach ($options as $key => $value) {
+            if (!is_string($key) || !preg_match('/^[a-zA-Z_:][a-zA-Z0-9_:.-]*$/', $key) || stripos($key, 'on') === 0) {
+                continue;
+            }
+            $value = is_string($value) ? $value : json_encode($value);
+            $attrs[] = $key . '="' . htmlspecialchars($value, ENT_QUOTES, YW_CHARSET, false) . '"';
+        }
+        $stringAttrs = implode(' ', $attrs);
 
         $link = htmlspecialchars($link, ENT_COMPAT, YW_CHARSET);
         $text = htmlspecialchars($text, ENT_COMPAT, YW_CHARSET);

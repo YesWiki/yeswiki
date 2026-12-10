@@ -1,0 +1,94 @@
+/* Entry picker input: chips of the chosen entries, a search box and a scrolling list drawn by entry-picker.js. */
+.entry-picker-chosen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0 0 0.5rem;
+  padding: 0;
+}
+.entry-picker-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.15rem 0.25rem 0.15rem 0.6rem;
+  border-radius: 1rem;
+  background: var(--primary-color, #1a89a0);
+  color: #fff;
+  font-size: 0.9em;
+}
+.entry-picker-remove {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 1.1em;
+  line-height: 1;
+  padding: 0 0.3rem;
+  cursor: pointer;
+}
+.entry-picker-count {
+  margin: 0.35rem 0;
+  font-size: 0.85em;
+  color: var(--neutral-soft-color, #57575c);
+}
+.entry-picker-viewport {
+  position: relative;
+  height: 300px;
+  overflow-y: auto;
+  border: 1px solid var(--bs-border-color, #ccc);
+  border-radius: 4px;
+}
+.entry-picker-rows {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+}
+.entry-picker-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.6rem;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.entry-picker-option:hover,
+.entry-picker-option.active {
+  background: var(--neutral-light-color, #f2f2f2);
+}
+.entry-picker-chip input {
+  display: none;
+}
+.entry-picker-mark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1rem;
+  height: 1rem;
+  border: 1px solid var(--neutral-soft-color, #57575c);
+  border-radius: 3px;
+  font-size: 0.75rem;
+  line-height: 1;
+}
+.entry-picker[data-multiple='0'] .entry-picker-mark {
+  border-radius: 50%;
+}
+.entry-picker-option[aria-selected='true'] .entry-picker-mark {
+  background: var(--primary-color, #1a89a0);
+  border-color: var(--primary-color, #1a89a0);
+  color: #fff;
+}
+.entry-picker-option[aria-selected='true'] .entry-picker-mark::after {
+  content: '✓';
+}
+.entry-picker-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.entry-picker-detail {
+  margin-left: auto;
+  padding-left: 0.5rem;
+  font-size: 0.85em;
+  color: var(--neutral-soft-color, #57575c);
+}

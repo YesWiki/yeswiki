@@ -1,7 +1,11 @@
 <?php
 
 use YesWiki\Bazar\Controller\EntryController;
+use YesWiki\Bazar\Controller\FormController;
+use YesWiki\Bazar\Controller\ListController;
 use YesWiki\Bazar\Service\EntryManager;
+use YesWiki\Bazar\Service\FormManager;
+use YesWiki\Bazar\Service\ListManager;
 // V?rification de s?curit?
 
 use YesWiki\Core\Service\CommentService;
@@ -61,6 +65,10 @@ if ($HasAccessRead = $this->HasAccess('read')) {
         if ($entryManager->isEntry($this->page['tag'])) {
             $entryController = $this->services->get(EntryController::class);
             echo $entryController->view($this->GetPageTag(), $this->page['time'] ?? null);
+        } elseif ($this->services->get(FormManager::class)->isFormPage($this->page['tag'])) {
+            echo $this->services->get(FormController::class)->view($this->page);
+        } elseif ($this->services->get(ListManager::class)->isList($this->page['tag'])) {
+            echo $this->services->get(ListController::class)->view($this->page);
         } else {
             echo $this->Format($this->page['body'], 'wakka', $this->GetPageTag());
         }

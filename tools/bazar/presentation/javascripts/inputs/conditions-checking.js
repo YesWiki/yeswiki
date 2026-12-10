@@ -1,5 +1,5 @@
 const ConditionsChecking = {
-  checkDelay: 500, // delay between 2 wysiwig editor content condition checking
+  checkDelay: 500,
   conditionsCache: [],
   fieldNamesCache: {},
   triggersCache: {},
@@ -165,10 +165,8 @@ const ConditionsChecking = {
   getImageSrc(field) {
     let src = ''
     if ($(field).is('output')) {
-      // image affichée
       src = this.getFilename($(field).find('img').attr('src'))
     } else {
-      // formulaire affiché avec onglets Téléverser / URL
       const upload = $(field).children('#imagebf_image-upload.tab-pane.active')
       if (upload.length) {
         src = this.getFilename($(upload).find('input').val())
@@ -184,14 +182,11 @@ const ConditionsChecking = {
   getFileSrc(field) {
     let src = ''
     if ($(field).is('a')) {
-      // lien du fichier affiché
       src = field.attr('download')
       if (!src) {
-        // si fichier chargé depuis internet
         src = this.getFilename(field.attr('href'))
       }
     } else {
-      // formulaire affiché avec onglets Téléverser / URL
       const upload = $(field).children('[id$="-upload"].tab-pane.active')
       if (upload.length) {
         src = this.getFilename($(upload).find('input').val())
@@ -386,39 +381,98 @@ const ConditionsChecking = {
       )
     }
 
-    return ''
+    return null
   },
   renderConditionSecured(fieldName, condition, values) {
     switch (condition) {
       case 'match':
-        return ` this.match("${fieldName}","${values}")`
+        return this.match(fieldName, values)
       case '==':
-        return ` this.isEqual("${fieldName}","${values}")`
+        return this.isEqual(fieldName, values)
       case '!=':
-        return ` this.isUnEqual("${fieldName}","${values}")`
+        return this.isUnEqual(fieldName, values)
       case 'in':
-        return ` this.isIn("${fieldName}","${values}")`
+        return this.isIn(fieldName, values)
       case 'is empty':
-        return ` this.isEmpty("${fieldName}")`
+        return this.isEmpty(fieldName)
       case 'is not empty':
-        return ` this.isNotEmpty("${fieldName}")`
+        return this.isNotEmpty(fieldName)
       case '|length ==':
       case '|length !=':
       case '|length <':
       case '|length <=':
       case '|length >':
       case '|length >=':
-        return ` this.isLength("${fieldName}","${values}","${condition.substr('|length '.length)}")`
+        return this.isLength(
+          fieldName,
+          values,
+          condition.substr('|length '.length),
+        )
       case 'false':
-        return ' false '
+        return false
       case 'true':
-        return ' true '
+        return true
       case '':
-        return ''
+        return null
       default:
-        break
+        return false
     }
-    return ' false '
+  },
+  pushCondition(tokens, structuredCondition) {
+    const result = this.renderCondition(structuredCondition)
+    if (result !== null) {
+      tokens.push(Boolean(result))
+    }
+  },
+  /** Evaluates booleans joined by !, &&, || and parentheses; throws on anything else. */
+  evaluateTokens(tokens) {
+    if (tokens.length === 0) {
+      return false
+    }
+    let position = 0
+    const unexpected = () => {
+      throw new Error(`Unexpected '${tokens[position]}' in condition`)
+    }
+    const primary = () => {
+      const token = tokens[position]
+      if (typeof token === 'boolean') {
+        position++
+        return token
+      }
+      if (token === '!') {
+        position++
+        return !primary()
+      }
+      if (token === '(') {
+        position++
+        const value = or()
+        if (tokens[position] !== ')') unexpected()
+        position++
+        return value
+      }
+      return unexpected()
+    }
+    const and = () => {
+      let value = primary()
+      while (tokens[position] === '&&') {
+        position++
+        const right = primary()
+        value = value && right
+      }
+      return value
+    }
+    const or = () => {
+      let value = and()
+      while (tokens[position] === '||') {
+        position++
+        const right = and()
+        value = value || right
+      }
+      return value
+    }
+    const value = or()
+    if (position !== tokens.length) unexpected()
+    return value
   },
   renderBadFormatingError(structuredCondition, conditionData) {
     if (
@@ -477,8 +531,6 @@ const ConditionsChecking = {
       })
   },
   emptyRadio(element) {
-    // warning it unselect the radio button but this will not erase previous saved value
-    // it is needed to have a new value to erase it
     $(element)
       .find('input[type=radio]')
       .each(function () {
@@ -517,19 +569,6 @@ const ConditionsChecking = {
       .each(function () {
         $(this).val('')
         $(this).trigger('change')
-      })
-  },
-  emptyImage(element) {
-    $(element)
-      .find('div[class*="bazar-entry-edit-image"]')
-      .each(() => {
-        // currently not activated because ImageField is not safe
-        // TODO activate and TEST (prefer usage of ajax)
-        // $(this).find('output').html("");
-        // $(this).find('input[id^=data-][type=hidden]').val("");
-        // $(this).find('input[id^=filename-][type=hidden]').val("");
-        // $(this).find('input[id^=oldimage-][type=hidden]').val("");
-        // $(this).find('input[type=file]').val(" "); // works only if after this.emptyOthersInputs
       })
   },
   hasTagsInput(element) {
@@ -595,8 +634,6 @@ const ConditionsChecking = {
     this.emptyGeocode(element)
     this.emptyByTags(element)
     this.emptyOthersInputs(element)
-    // this.emptyImage(element);
-    // do not work for FileField also
   },
   setDefaultChildren(element) {
     this.setDefaultSelect(element)
@@ -611,7 +648,7 @@ const ConditionsChecking = {
       for (const key in conditionData.structuredConditions) {
         stack.push(conditionData.structuredConditions[key])
       }
-      let stringToEval = ''
+      const tokens = []
       let errorFound = false
       while (stack.length > 0 && !errorFound) {
         const structuredCondition = stack[0]
@@ -619,14 +656,6 @@ const ConditionsChecking = {
         switch (structuredCondition.operation) {
           case '(':
           case '!(':
-            if (
-              this.renderBadFormatingError(structuredCondition, conditionData)
-            ) {
-              errorFound = true
-            } else {
-              stringToEval += structuredCondition.operation
-            }
-            break
           case 'not(':
           case 'not (':
             if (
@@ -634,20 +663,23 @@ const ConditionsChecking = {
             ) {
               errorFound = true
             } else {
-              stringToEval = `${stringToEval}!(`
+              if (structuredCondition.operation !== '(') {
+                tokens.push('!')
+              }
+              tokens.push('(')
             }
             break
           case ')':
-            stringToEval =
-              stringToEval +
-              this.renderCondition(structuredCondition) +
-              structuredCondition.operation
+            this.pushCondition(tokens, structuredCondition)
+            tokens.push(')')
             break
           case 'and':
-            stringToEval = `${stringToEval + this.renderCondition(structuredCondition)}&&`
+            this.pushCondition(tokens, structuredCondition)
+            tokens.push('&&')
             break
           case 'or':
-            stringToEval = `${stringToEval + this.renderCondition(structuredCondition)}||`
+            this.pushCondition(tokens, structuredCondition)
+            tokens.push('||')
             break
           default:
             if (stack.length > 0) {
@@ -656,25 +688,23 @@ const ConditionsChecking = {
                 `Unknown operation '${structuredCondition.operation}' in '${conditionData.condition}'`,
               )
             }
-            stringToEval += this.renderCondition(structuredCondition)
+            this.pushCondition(tokens, structuredCondition)
             break
         }
       }
       let display = false
       try {
-        display = errorFound ? false : eval(stringToEval)
+        display = errorFound ? false : this.evaluateTokens(tokens)
       } catch (error) {
         console.warn(error)
         display = false
       }
-      // for debug console.log(stringToEval+" => "+display)
-      // extract no clean param
       const clean = Number($(conditionData.node).data('noclean')) !== 1
       if (display) {
         const previousStateVisible =
           $(conditionData.node).filter(':visible').length > 0
         $(conditionData.node).show()
-        window.dispatchEvent(new Event('resize')) // needed to refresh map for geolocalization
+        window.dispatchEvent(new Event('resize'))
         if (clean && !previousStateVisible) {
           if (cleanSubelements) {
             this.setDefaultChildren(conditionData.node)
@@ -751,7 +781,6 @@ const ConditionsChecking = {
       if (inputs.length > 0) {
         result.type = 'checkbox'
         result.node = node
-        // register triggers
         $(inputs).each(function () {
           ConditionsChecking.registerTrigger(this, fieldName)
         })
@@ -767,7 +796,6 @@ const ConditionsChecking = {
     if (node.length > 0) {
       result.type = 'checkboxtag'
       result.node = node
-      // register triggers
       ConditionsChecking.registerTrigger(node, fieldName)
     }
     return result
@@ -780,7 +808,6 @@ const ConditionsChecking = {
     if (node.length > 0) {
       result.type = 'select'
       result.node = node
-      // register triggers
       ConditionsChecking.registerTrigger(node, fieldName)
     }
     return result
@@ -793,7 +820,6 @@ const ConditionsChecking = {
     if (inputs.length > 0) {
       result.type = 'radio'
       result.node = inputs
-      // register triggers
       $(inputs).each(function () {
         ConditionsChecking.registerTrigger(this, fieldName)
       })
@@ -809,7 +835,6 @@ const ConditionsChecking = {
       result.type = 'text'
       result.isArray = false
       result.node = inputs
-      // register triggers
       $(inputs).each(function () {
         ConditionsChecking.registerTrigger(this, fieldName)
       })
@@ -825,9 +850,7 @@ const ConditionsChecking = {
       result.type = 'textarea'
       result.isArray = false
       result.node = inputs
-      // register triggers
       $(inputs).each(function () {
-        // Gestion de la mise à jour des textareas pour les editeurs Wiki et Wysiwyg
         const vTextArea = $(this)
 
         if (
@@ -932,9 +955,7 @@ const ConditionsChecking = {
   },
   parseCondition(element) {
     const condition = $(element).data('conditionschecking')
-    // index = internal id
     const id = this.conditionsCache.length
-    // save cache
     this.conditionsCache.push({
       condition,
       node: element,
@@ -948,11 +969,9 @@ const ConditionsChecking = {
     }
     while (parsingObject.restOfCondition.length > 0) {
       parsingObject = this.getFirstOperation(parsingObject)
-      // check condition
       const indexForStructuredCondition = Object.keys(
         this.conditionsCache[id].structuredConditions,
       ).length
-      // save in cache
       this.conditionsCache[id].structuredConditions[
         indexForStructuredCondition
       ] = { operation: parsingObject.operation }
@@ -967,7 +986,6 @@ const ConditionsChecking = {
         structuredCondition.rightPart = ''
         structuredCondition.typeOfCondition = ''
       }
-      // activate trigger
       if (
         typeof structuredCondition.leftPart !== 'undefined' &&
         structuredCondition.leftPart.length > 0
@@ -988,7 +1006,6 @@ const ConditionsChecking = {
       const element = $(this)
       conditionschecking.parseCondition(element)
     })
-    // init conditions
     const elemsToClean = {}
     for (let index = 0; index < this.conditionsCache.length; index++) {
       this.resolveCondition(index, false, elemsToClean)

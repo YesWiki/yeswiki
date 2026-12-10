@@ -1,5 +1,6 @@
 <?php
 
+use YesWiki\Core\Service\RestrictedBlocks;
 use YesWiki\Core\YesWikiAction;
 
 class SectionAction extends YesWikiAction
@@ -72,6 +73,7 @@ class SectionAction extends YesWikiAction
 
         ob_start();
         $file = $this->arguments['file'] ?? '';
+        $height = $this->cssHeight($this->arguments['height'] ?? '');
         $backgroundimg = true;
         if (empty($file) && empty($bgcolor)) {
             $bgcolor = false;
@@ -90,7 +92,6 @@ class SectionAction extends YesWikiAction
 
                 return;
             }
-            $height = $this->arguments['height'] ?? '';
             $width = $this->arguments['width'] ?? '';
             if (empty($width)) {
                 $width = 1920;
@@ -98,7 +99,7 @@ class SectionAction extends YesWikiAction
 
             $att->file = $file;
             $att->desc = 'background image ' . $file;
-            $att->height = $height;
+            $att->height = preg_match('/^(\d+)(px)?$/', $height ?? '', $pixels) ? $pixels[1] : '';
             $att->width = $width;
             $fullFilename = $att->GetFullFilename();
         }
@@ -114,18 +115,23 @@ class SectionAction extends YesWikiAction
         if ($this->check_end_elem('section')) {
             $role = $this->arguments['visibility'] ?? '';
             $role = empty($role) ? $role : str_replace('\\n', "\n", $role);
-            $visible = !$role || $GLOBALS['wiki']->CheckACL($role, null, false);
+            $visible = !$role || $this->wiki->CheckACL($role, null, false);
+            $marker = $this->getService(RestrictedBlocks::class)->enter($visible);
+            if (!$visible) {
+                ob_end_clean();
+
+                return $marker;
+            }
             $class = ($backgroundimg || $patternborder ? 'background-image' : '')
                 . ($patternId && !$patternborder ? ' with-bg-pattern' : '')
                 . ($patternborder ? ' pattern-border' : '')
-                . ($visible ? '' : ' remove-this-div-on-page-load ')
                 . " pattern-$patternId"
                 . (!empty($class) ? ' ' . $class : '');
 
             echo '<!-- start of section -->
     <section' . (!empty($id) ? ' id="' . $id . '"' : '') . ' class="' . $class . '" data-file="' . $file . '" style="'
-                . (!empty($bgcolor) ? 'background-color:' . $bgcolor . '; ' : '')
-                . (!empty($height) ? 'height:' . $height . 'px; ' : '')
+                . (!empty($bgcolor) && !$patternborder ? 'background-color:' . $bgcolor . '; ' : '')
+                . ($height !== null ? 'height:' . $height . '; ' : '')
                 . (!empty($pattern) ? $pattern : '')
                 . (isset($fullFilename) ? 'background-image:url(' . $fullFilename . ');' : '') . '"'
             ;
@@ -154,8 +160,23 @@ class SectionAction extends YesWikiAction
         return $section;
     }
 
+    /** A CSS length from the height parameter, pixels when no unit is given, null when it is not a length. */
+    private function cssHeight(string $height): ?string
+    {
+        $height = strtolower(str_replace(' ', '', $height));
+        if (!preg_match('/^(\d+(?:\.\d+)?)(px|r?em|[sdl]?vh|%)?$/', $height, $parts)) {
+            return null;
+        }
+
+        return $parts[1] . (($parts[2] ?? '') ?: 'px');
+    }
+
     public function end(): string
     {
-        return '</div></section><!-- end of section -->';
+        if (!$this->check_end_elem('section')) {
+            return '</div></section><!-- end of section -->';
+        }
+
+        return $this->getService(RestrictedBlocks::class)->leave() ?? '</div></section><!-- end of section -->';
     }
 }

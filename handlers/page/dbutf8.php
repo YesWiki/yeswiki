@@ -27,7 +27,6 @@ if (isset($this)) {
         $tables = [
             $this->config['table_prefix'] . 'acls',
             $this->config['table_prefix'] . 'links',
-            $this->config['table_prefix'] . 'nature',
             $this->config['table_prefix'] . 'pages',
             $this->config['table_prefix'] . 'referrers',
             $this->config['table_prefix'] . 'triples',
@@ -62,26 +61,6 @@ if (isset($this)) {
                             $transform = ForceUTF8\Encoding::fixUTF8($transform);
                             $transform = mysqli_real_escape_string($this->dblink, $transform);
                             $updateQuery = 'UPDATE ' . $table . ' SET `' . $row['Field'] . '` = "' . $transform . '" WHERE `id`="' . $line['id'] . '";';
-                            $output .= '<hr>' . $updateQuery . '<br>';
-                            $this->query($updateQuery);
-                        }
-                    }
-                }
-            }
-            if (false and $table == $this->config['table_prefix'] . 'nature') {
-                $cols = $this->LoadAll('SHOW COLUMNS FROM ' . $table);
-                $dataQuery = 'SELECT * FROM ' . $table . ';';
-                $data = $this->LoadAll($dataQuery);
-                foreach ($cols as $row) {
-                    if (strstr($row['Type'], 'varchar') or $row['Type'] == 'mediumtext' or $row['Type'] == 'text' or $row['Type'] == 'longtext' or $row['Type'] == 'blob') {
-                        foreach ($data as $line) {
-                            $transform = $line[$row['Field']];
-                            if (@iconv('utf-8', 'utf-8//IGNORE', $transform) != $transform) {
-                                $transform = ForceUTF8\Encoding::toUTF8($transform);
-                            }
-                            $transform = ForceUTF8\Encoding::fixUTF8($transform);
-                            $transform = mysqli_real_escape_string($this->dblink, $transform);
-                            $updateQuery = 'UPDATE ' . $table . ' SET `' . $row['Field'] . '` = "' . $transform . '" WHERE `bn_id_nature`="' . $line['bn_id_nature'] . '";';
                             $output .= '<hr>' . $updateQuery . '<br>';
                             $this->query($updateQuery);
                         }
@@ -170,7 +149,6 @@ if (php_sapi_name() === 'cli') {
     $tables = [
         $wakkaConfig['table_prefix'] . 'acls',
         $wakkaConfig['table_prefix'] . 'links',
-        $wakkaConfig['table_prefix'] . 'nature',
         $wakkaConfig['table_prefix'] . 'pages',
         $wakkaConfig['table_prefix'] . 'referrers',
         $wakkaConfig['table_prefix'] . 'triples',
@@ -205,26 +183,6 @@ if (php_sapi_name() === 'cli') {
                         $transform = ForceUTF8\Encoding::fixUTF8($transform);
                         $transform = mysqli_real_escape_string($GLOBALS['dblink'], $transform);
                         $updateQuery = 'UPDATE ' . $table . ' SET `' . $row['Field'] . '` = "' . $transform . '" WHERE `id`="' . $line['id'] . '";';
-                        echo '<hr>' . $updateQuery . '<br>';
-                        sqlQuery($updateQuery);
-                    }
-                }
-            }
-        }
-        if (false and $table == $wakkaConfig['table_prefix'] . 'nature') {
-            $cols = loadAll('SHOW COLUMNS FROM ' . $table);
-            $dataQuery = 'SELECT * FROM ' . $table . ';';
-            $data = loadAll($dataQuery);
-            foreach ($cols as $row) {
-                if (strstr($row['Type'], 'varchar') or $row['Type'] == 'mediumtext' or $row['Type'] == 'text' or $row['Type'] == 'longtext' or $row['Type'] == 'blob') {
-                    foreach ($data as $line) {
-                        $transform = $line[$row['Field']];
-                        if (@iconv('utf-8', 'utf-8//IGNORE', $transform) != $transform) {
-                            $transform = ForceUTF8\Encoding::toUTF8($transform);
-                        }
-                        $transform = ForceUTF8\Encoding::fixUTF8($transform);
-                        $transform = mysqli_real_escape_string($GLOBALS['dblink'], $transform);
-                        $updateQuery = 'UPDATE ' . $table . ' SET `' . $row['Field'] . '` = "' . $transform . '" WHERE `bn_id_nature`="' . $line['bn_id_nature'] . '";';
                         echo '<hr>' . $updateQuery . '<br>';
                         sqlQuery($updateQuery);
                     }

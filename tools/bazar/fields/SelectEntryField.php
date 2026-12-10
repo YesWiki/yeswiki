@@ -34,6 +34,13 @@ class SelectEntryField extends EnumField
 
     protected function renderInput($entry)
     {
+        $url = $this->entryPickerUrl();
+        if ($url !== null) {
+            $value = (string)$this->getValue($entry);
+
+            return $this->renderEntryPicker($url, $value === '' ? [] : [$value], false);
+        }
+
         return $this->render('@bazar/inputs/select.twig', [
             'value' => $this->getValue($entry),
             'options' => $this->getOptions(),
@@ -67,8 +74,7 @@ class SelectEntryField extends EnumField
             $entryUrl = $this->services->get(Wiki::class)->Href('', $value);
         }
 
-        $options = $this->getOptions();
-        $label = isset($options[$value]) ? $options[$value] : $value;
+        $label = $this->optionsAmong([$value])[$value] ?? $value;
 
         return $this->render('@bazar/fields/select_entry.twig', [
             'value' => $value,

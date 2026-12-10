@@ -238,6 +238,9 @@ qui rend 1 si bf_type == premiere_cle sinon 0).',
     'BAZ_FORM_EDIT_COMMENTS_FIELD_ACTIVATE_LABEL' => 'Texte pour édition',
     'BAZ_FORM_EDIT_COMMENTS_FIELD_ACTIVATE_HINT' => 'Laisser vide pour utiliser le texte par défaut',
     'BAZ_FORM_EDIT_ACL_ASK_IF_ACTIVATE_COMMENT_LABEL' => 'Demander d\'activer les commentaires ?',
+    'BAZ_FORM_EDIT_ACL_MANAGED_GROUPS_LABEL' => 'Groupes tenus à jour (préfixe=champ, ou préfixe=champ|owner pour le créateur si le champ est vide)',
+    'BAZ_FORM_EDIT_ACL_LINKED_READ_LABEL' => 'Droits de lecture selon les fiches liées',
+    'BAZ_FORM_EDIT_ACL_LINKED_WRITE_LABEL' => 'Droits d\'écriture selon les fiches liées',
     'BAZ_FORM_EDIT_CONDITIONS_CHECKING_HINT' => 'La condition doit respecter le format suivant (sans les `):{br}
  - ` and ` : donne ET{br}
  - ` or ` : donne OU{br}
@@ -298,6 +301,7 @@ qui rend 1 si bf_type == premiere_cle sinon 0).',
     'BAZ_OPENING_HOURS_REMOVE_DAY' => 'Supprimer le jour',
     'BAZ_OPENING_HOURS_ADD_DAY' => 'Ajouter un nouveau jour',
     'BAZ_OPENING_HOURS_CLOSED' => 'Fermé',
+    'BAZ_OPENING_HOURS_NEXT' => 'Prochaine ouverture :',
     'BAZ_OPENING_HOURS_HELP_DAY' => 'Maintenir CTRL pour sélectionner plusieurs jours',
     'BAZ_FORM_EDIT_USE_WIKI_SYNTAX_DETAILS' => 'Utiliser la syntaxe wiki plutot que du HTML',
     'CANCEL_DRAWING_TITLE' => 'Annuler cette forme',
@@ -338,4 +342,5 @@ qui rend 1 si bf_type == premiere_cle sinon 0).',
     'EDIT_TOOLTIP_TEXT' => 'Déplacer les points ou carrés pour modifier les formes.',
     'EDIT_TOOLTIP_SUBTEXT' => 'Cliquer sur "Annuler" pour abandonner les changements.',
     'REMOVE_TOOLTIP_TEXT' => 'Cliquer sur une forme pour la supprimer.',
+    'BAZ_TRANSLATION' => 'Traduction',
 ];

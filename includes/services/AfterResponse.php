@@ -10,6 +10,8 @@ class AfterResponse
     /** @var callable[] */
     protected array $tasks = [];
 
+    protected ?string $directory = null;
+
     /**
      * Queues a task for after the response, or runs it now when the response cannot be finished early.
      */
@@ -21,16 +23,20 @@ class AfterResponse
             return;
         }
         if (empty($this->tasks)) {
+            $this->directory = getcwd() ?: null;
             register_shutdown_function([$this, 'run']);
         }
         $this->tasks[] = $task;
     }
 
     /**
-     * Hands the response to the browser, releases the session, then runs every queued task; one failing task does not stop the others.
+     * Hands the response to the browser, releases the session, then runs every queued task from the wiki's directory; one failing task does not stop the others.
      */
     public function run(): void
     {
+        if ($this->directory !== null) {
+            chdir($this->directory);
+        }
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_write_close();
         }

@@ -4,6 +4,7 @@ namespace YesWiki\Bazar\Field;
 
 use Psr\Container\ContainerInterface;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
+use YesWiki\Bazar\Service\EntryOptionsService;
 use YesWiki\Bazar\Service\ExternalBazarService;
 use YesWiki\Bazar\Service\ListManager;
 use YesWiki\Bazar\Service\SearchManager;
@@ -19,6 +20,7 @@ abstract class EnumField extends BazarField
     protected $linkedObjectName;
     protected $keywords;
     protected $queries;
+    protected $ignoredDefault = [];
 
     protected const FIELD_LINKED_OBJECT = 1;
     public const FIELD_NAME = 6;
@@ -52,7 +54,34 @@ abstract class EnumField extends BazarField
                     $this->optionsTree = $list['nodes'];
                 }
             }
+            $this->dropDefaultOutsideOptions();
         }
+    }
+
+    /** Removes from the default every value the options do not offer, remembering them in ignoredDefault(). */
+    protected function dropDefaultOutsideOptions(): void
+    {
+        if ($this->isEmpty($this->default)) {
+            return;
+        }
+        $values = $this->defaultValues();
+        $kept = array_values(array_filter($values, fn ($value) => array_key_exists($value, $this->options)));
+        $this->ignoredDefault = array_values(array_diff($values, $kept));
+        if (!empty($this->ignoredDefault)) {
+            $this->default = empty($kept) ? null : implode(',', $kept);
+        }
+    }
+
+    /** The values the default names. */
+    protected function defaultValues(): array
+    {
+        return [trim((string)$this->default)];
+    }
+
+    /** Default values the form declares but the options do not offer. */
+    public function ignoredDefault(): array
+    {
+        return $this->ignoredDefault;
     }
 
     // Recursively load options from list, in case the list is a tree (with children)
@@ -128,28 +157,71 @@ abstract class EnumField extends BazarField
         }
     }
 
-    /**
-     * Search the entries of the linked form, the ones the options are built from.
-     */
+    /** The search parameters of the entries of the linked form the options are built from. */
+    public function optionsSearchParams(): array
+    {
+        return [
+            'queries' => $this->queries ?? '',
+            'formsIds' => $this->getLinkedObjectName(),
+            'keywords' => (!empty($this->keywords)) ? $this->keywords : '',
+        ];
+    }
+
+    /** Search the entries of the linked form, the ones the options are built from. */
     protected function searchEntries(): array
     {
-        $vSearchManager = $this->getService(SearchManager::class);
+        return $this->getService(SearchManager::class)->search($this->optionsSearchParams(), true, true);
+    }
 
-        if (!empty($this->queries)) {
-            $vQueries = $vSearchManager->parseQuery($this->queries);
-        } else {
-            $vQueries = [];
+    /** The address of the options of an entry picker, when the field offers more local entries than an input should list at once; null otherwise. */
+    protected function entryPickerUrl(): ?string
+    {
+        $wiki = $this->getService(Wiki::class);
+        $minimum = (int)($wiki->config['BAZ_ENTRY_PICKER_MIN_OPTIONS'] ?? 0);
+        if ($this->isDistantJson || $minimum <= 0 || !is_numeric($this->getLinkedObjectName())) {
+            return null;
+        }
+        $params = $this->optionsSearchParams();
+        if (count($this->getService(EntryOptionsService::class)->options($params)) <= $minimum) {
+            return null;
         }
 
-        return $vSearchManager->search(
-            [
-                'queries' => $vQueries,
-                'formsIds' => $this->getLinkedObjectName(),
-                'keywords' => (!empty($this->keywords)) ? $this->keywords : '',
-            ],
-            true, // filter on read ACL
-            true  // use Guard
+        return $wiki->Href('', 'api/entries/options', array_filter([
+            'form' => $params['formsIds'],
+            'queries' => is_string($params['queries']) ? $params['queries'] : '',
+            'keywords' => $params['keywords'],
+        ], fn ($value) => $value !== ''), false);
+    }
+
+    /** The entry picker input: the chosen entries are in the page, the options come from entryPickerUrl(). */
+    protected function renderEntryPicker(string $url, array $values, bool $multiple, array $extra = []): string
+    {
+        $chosen = $this->optionsAmong($values);
+
+        return $this->render('@bazar/inputs/entry_picker.twig', array_merge([
+            'url' => $url,
+            'multiple' => $multiple,
+            'chosen' => array_map(fn ($tag) => ['id' => $tag, 'title' => $chosen[$tag] ?? $tag], $values),
+        ], $extra));
+    }
+
+    /** [tag => title] of the given entries among the options, searched alone while the options of a local form are not loaded. */
+    protected function optionsAmong(array $tags): array
+    {
+        $tags = array_values(array_unique(array_filter(array_map('strval', $tags), fn ($tag) => $tag !== '')));
+        if (!$tags) {
+            return [];
+        }
+        if ($this->options !== null || $this->isDistantJson || !empty($this->keywords)) {
+            return array_intersect_key($this->getOptions() ?? [], array_flip($tags));
+        }
+        $found = $this->getService(SearchManager::class)->search(
+            ['queries' => $this->queries ?? '', 'formsIds' => $this->getLinkedObjectName(), 'tags' => $tags],
+            true,
+            true
         );
+
+        return array_map(fn ($entry) => $entry['bf_titre'] ?? $entry['id_fiche'], $found);
     }
 
     /**

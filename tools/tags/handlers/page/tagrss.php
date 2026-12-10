@@ -2,6 +2,10 @@
 
 use YesWiki\Core\Service\AclService;
 
+include_once 'tools/tags/libs/tags.functions.php';
+redirect_keyword_handler_to_root_page($this, 'tagrss', ['tags', 'type']);
+header('X-Robots-Tag: noindex, nofollow');
+
 $oldpagetag = $this->GetPageTag();
 $oldpage = $this->LoadPage($oldpagetag);
 $tags = trim((isset($_GET['tags'])) ? $_GET['tags'] : '');
@@ -11,9 +15,7 @@ $req_from = '';
 $req_group = '';
 $textetitre = _t('LATEST_CHANGES_ON') . ' ' . $this->config['wakka_name'];
 
-// on fait les tableaux pour les tags, puis on met des virgules et des guillemets
 if (!empty($tags)) {
-    // texte utilisé pour la description du flux RSS
     $textetitre .= ', contenant les tags ' . $tags;
 
     $results = $this->PageList($tags, $type, 20, 'date');
@@ -47,7 +49,6 @@ if (!empty($tags)) {
             $items .= '<description><![CDATA[';
 
             if ($readAcl) {
-                // on enleve les actions recentchangesrssplus pour eviter les boucles infinies
                 $page['body'] = preg_replace("/\{\{recentchangesrss(.*?)\}\}/s", '', $page['body']);
                 $page['body'] = preg_replace("/\{\{rss(.*?)\}\}/s", '', $page['body']);
                 $texteformat = $this->Format($page['body'], 'wakka', $page['tag']);

@@ -52,13 +52,23 @@ class CheckboxEntryField extends CheckboxField
         }
     }
 
+    protected function renderInput($entry)
+    {
+        $url = $this->displayMethod === 'dragndrop' ? null : $this->entryPickerUrl();
+
+        return $url === null ? parent::renderInput($entry) : $this->renderEntryPicker($url, $this->getValues($entry), true, [
+            'oldValue' => implode(',', $this->getValues($entry)),
+        ]);
+    }
+
     protected function renderStatic($entry)
     {
         $keys = $this->getValues($entry);
         $values = [];
+        $options = $this->optionsAmong($keys);
         foreach ($keys as $key) {
-            if (in_array($key, array_keys($this->getOptions()))) {
-                $values[$key]['value'] = $this->options[$key];
+            if (isset($options[$key])) {
+                $values[$key]['value'] = $options[$key];
                 if ($this->isDistantJson) {
                     if (!empty($this->optionsUrls[$key])) {
                         $values[$key]['href'] = $this->optionsUrls[$key];

@@ -19,7 +19,11 @@ use YesWiki\Security\Controller\SecurityController;
 
 class FormController extends YesWikiController
 {
+    private const TRANSLATION_CAPTIONS = ['label', 'helper', 'default', 'form_text', 'view_text', 'form_titles', 'view_titles'];
+
     protected $csrfTokenController;
+    private const SCREEN_MESSAGES = ['BAZ_FORMULAIRE_MODIFIE', 'BAZ_NEED_ADMIN_RIGHTS'];
+
     protected $formManager;
     protected $securityController;
     protected $activityPubService;
@@ -51,7 +55,12 @@ class FormController extends YesWikiController
                     Flash::error(htmlspecialchars($value['bn_label_nature'] ?? '') . ' : ' . _t('BAZ_FORM_INVALID_FIELD_NAMES', ['names' => htmlspecialchars(implode(', ', $invalidNames))]));
                     continue;
                 }
-                $existingForms = multiArraySearch($forms, 'bn_label_nature', $value['bn_label_nature']);
+                $invalidDefaults = $this->formManager->invalidListDefaults($this->formManager->getFromRawData($value));
+                if (!empty($invalidDefaults)) {
+                    Flash::error(htmlspecialchars($value['bn_label_nature'] ?? '') . ' : ' . _t('BAZ_FORM_INVALID_LIST_DEFAULTS', ['fields' => htmlspecialchars(implode(' ; ', $invalidDefaults))]));
+                    continue;
+                }
+                $existingForms = multiArraySearch($forms, 'bn_label_nature', $value['bn_label_nature'] ?? $value['title'] ?? '');
                 // If a form with the same name exist, replace it
                 if (count($existingForms) > 0) {
                     // Replace with ID of existing formulaire
@@ -86,6 +95,7 @@ class FormController extends YesWikiController
             'message' => $message,
             'forms' => $values,
             'userIsAdmin' => $this->wiki->UserIsAdmin(),
+            'isMultilang' => !empty($this->wiki->translationLanguages()),
             'isWikiHibernated' => $this->securityController->isWikiHibernated(),
         ]);
     }
@@ -123,8 +133,9 @@ class FormController extends YesWikiController
     public function update($id)
     {
         if ($this->getService(Guard::class)->isAllowed('saisie_formulaire')) {
-            $form = $this->formManager->getOne($id);
+            $form = $this->formManager->getOne($id, 'all');
             $post = $this->getRequest()->request;
+
             if ($post->has('valider')) {
                 $form = $this->formManager->getFromRawData($post->all());
                 if ($this->formIsValid($form)) {
@@ -145,6 +156,76 @@ class FormController extends YesWikiController
         return $this->wiki->redirect($this->wiki->href('', '', ['vue' => 'formulaire', 'msg' => 'BAZ_NEED_ADMIN_RIGHTS'], false));
     }
 
+    /** A form's own screen, at its tag: its entries in an accordion, or the entry form when a new entry is asked for. */
+    public function view(array $page): string
+    {
+        $form = $this->formManager->getFromRawData(['body' => (string)($page['body'] ?? '')]);
+        if (empty($form)) {
+            return $this->render('@templates/alert-message.twig', ['type' => 'danger', 'message' => _t('BAZ_PAS_DE_FORM_AVEC_CET_ID')]);
+        }
+        $query = $this->getRequest()->query;
+        $id = $form['bn_id_nature'];
+        $creating = $query->get('vue') === 'saisir';
+        $message = $query->get('msg');
+
+        return $this->render('@bazar/forms/form_page.twig', [
+            'form' => $form,
+            'message' => in_array($message, self::SCREEN_MESSAGES, true) ? $message : null,
+            'listUrl' => $creating ? $this->wiki->href('', (string)$page['tag']) : null,
+            'createUrl' => $creating ? null : $this->wiki->href('', (string)$page['tag'], ['vue' => 'saisir'], false),
+            'editUrl' => $this->getService(Guard::class)->isAllowed('saisie_formulaire') ? $this->wiki->href('edit', (string)$page['tag']) : null,
+            'body' => $creating
+                ? $this->wiki->Action('bazar', 0, ['vue' => 'saisir', 'action' => 'saisir_fiche', 'id' => $id, 'voirmenu' => '0'])
+                : $this->wiki->Action('bazarliste', 0, ['id' => $id, 'template' => 'liste_accordeon']),
+        ]);
+    }
+
+    /** The form editor for the form page $tag, or null when $tag holds no form. */
+    public function editor(string $tag): ?string
+    {
+        if (!$this->formManager->isFormPage($tag) || !($id = $this->formManager->getOne($tag)['bn_id_nature'] ?? null)) {
+            return null;
+        }
+
+        return $this->update($id);
+    }
+
+    public function translate($id)
+    {
+        if (!$this->getService(Guard::class)->isAllowed('saisie_formulaire')) {
+            return $this->wiki->redirect($this->wiki->href('', '', ['vue' => 'formulaire', 'msg' => 'BAZ_NEED_ADMIN_RIGHTS'], false));
+        }
+        if (empty($this->wiki->translationLanguages())) {
+            return $this->render('@templates/alert-message.twig', ['type' => 'danger', 'message' => _t('TRANSLATE_MISSING_EXTRA_LANG')]);
+        }
+        $form = $this->formManager->getOne($id, 'all');
+        if (empty($form)) {
+            return $this->wiki->redirect($this->wiki->href('', '', ['vue' => 'formulaire'], false));
+        }
+
+        if ($this->getRequest()->getMethod() === 'POST') {
+            $translations = json_decode((string)$this->getRequest()->request->get('extraLangs'), true);
+            $this->formManager->updateTranslations($form['bn_id_nature'], is_array($translations) ? $translations : []);
+
+            return $this->wiki->redirect($this->wiki->href('', '', [BAZ_VARIABLE_VOIR => BAZ_VOIR_FORMULAIRE, 'msg' => 'BAZ_FORMULAIRE_MODIFIE'], false));
+        }
+
+        $sourceLanguage = $form['lang'] ?: $this->wiki->defaultLanguage();
+        $fields = $this->formManager->translatableFields($form['bn_id_nature']);
+
+        return $this->render('@bazar/forms/form_translate.twig', [
+            'form' => [
+                'title' => $form['bn_label_nature'],
+                'description' => $form['bn_description'],
+                'fields' => $fields ?: new \stdClass(),
+                '__translation' => $form['__translation'] ?: new \stdClass(),
+            ],
+            'defaultLanguage' => $sourceLanguage,
+            'langs' => $this->wiki->translationTargets($sourceLanguage),
+            'attributeCaptions' => array_map(fn ($attribute) => _t('BAZ_TRANSLATE_ATTRIBUTE_' . strtoupper($attribute)), array_combine(self::TRANSLATION_CAPTIONS, self::TRANSLATION_CAPTIONS)),
+        ]);
+    }
+
     private function formIsValid($form)
     {
         $titleFields = array_filter($form['prepared'], function ($field) {
@@ -161,6 +242,12 @@ class FormController extends YesWikiController
 
             return false;
         }
+        $invalidDefaults = $this->formManager->invalidListDefaults($form);
+        if (!empty($invalidDefaults)) {
+            Flash::error(_t('BAZ_FORM_INVALID_LIST_DEFAULTS', ['fields' => htmlspecialchars(implode(' ; ', $invalidDefaults))]));
+
+            return false;
+        }
 
         return true;
     }
@@ -170,7 +257,6 @@ class FormController extends YesWikiController
         if ($this->wiki->UserIsAdmin()) {
             try {
                 $this->csrfTokenController->checkToken('main', 'POST', 'confirmDeleteToken', false);
-                $this->formManager->clear($id);
                 $this->formManager->delete($id);
 
                 return $this->wiki->redirect($this->wiki->href('', '', ['vue' => 'formulaire', 'msg' => 'BAZ_FORMULAIRE_ET_FICHES_SUPPRIMES'], false));
@@ -285,6 +371,7 @@ class FormController extends YesWikiController
             'accept_unfollowed' => $post->has('activitypub_accept_unfollowed'),
             'accept_non_public' => $post->has('activitypub_accept_non_public'),
             'accept_replies' => $post->has('activitypub_accept_replies'),
+            'share_imported' => $post->has('activitypub_share_imported'),
             'fields' => [],
         ];
         $names = $post->all('activitypub_field_name');

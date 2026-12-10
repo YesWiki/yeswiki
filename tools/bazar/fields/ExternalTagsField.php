@@ -34,7 +34,6 @@ class ExternalTagsField extends TagsField
 
     public function getOptions()
     {
-        // load options only when needed but not at construct to prevent infinite loops
         if (is_null($this->options)) {
             $this->loadOptionsFromJSONForm($this->JSONFormAddress);
         }
@@ -50,7 +49,6 @@ class ExternalTagsField extends TagsField
 
     protected function renderStatic($entry)
     {
-        // copy from parent but with different href
 
         $value = $this->getValue($entry);
 
@@ -59,7 +57,7 @@ class ExternalTagsField extends TagsField
         if (count($tags) > 0 && !empty($tags[0])) {
             sort($tags);
             $tags = array_map(function ($tag) use ($entry) {
-                return '<a class="tag-label label label-info" href="'
+                return '<a class="tag-label label label-info" rel="nofollow" href="'
                     . $entry['external-data']['baseUrl'] . '?' . $GLOBALS['wiki']->GetPageTag() . '/listpages&tags=' . urlencode(trim($tag)) . '" title="' . _t('TAGS_SEE_ALL_PAGES_WITH_THIS_TAGS') . '">' . $tag . '</a>';
             }, $tags);
 

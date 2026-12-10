@@ -234,16 +234,13 @@ function toastMessage(
       try {
         const url = document.createElement('a')
         url.href = link
-        const queryString = url.search
-        let separator
-        if (!queryString || queryString.length === 0) {
-          separator = '?'
-        } else {
-          separator = '&'
+        const params = new URLSearchParams(url.search)
+        if (!params.has('incomingurl')) {
+          const separator = url.search.length > 0 ? '&' : '?'
+          link += `${separator}incomingurl=${encodeURIComponent(
+            window.location.toString(),
+          )}`
         }
-        link += `${separator}incomingurl=${encodeURIComponent(
-          window.location.toString(),
-        )}`
       } catch (er) {
         console.error(er)
       }
@@ -342,8 +339,6 @@ function toastMessage(
   )
 
   $('.modal').appendTo(document.body)
-
-  $('.remove-this-div-on-page-load').remove()
 
   $("[data-toggle='tooltip']").tooltip()
   $("[data-tooltip='tooltip']").tooltip()

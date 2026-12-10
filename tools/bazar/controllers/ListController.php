@@ -3,6 +3,7 @@
 namespace YesWiki\Bazar\Controller;
 
 use YesWiki\Bazar\Service\FieldFactory;
+use YesWiki\Bazar\Service\Guard;
 use YesWiki\Bazar\Service\ListManager;
 use YesWiki\Core\Controller\AuthController;
 use YesWiki\Core\Service\AclService;
@@ -58,6 +59,7 @@ class ListController extends YesWikiController
             'lists' => $lists,
             'loggedUser' => $this->authController->getLoggedUser(),
             'canCreate' => !$this->securityController->isWikiHibernated(),
+            'isMultilang' => !empty($this->wiki->translationLanguages()),
         ]);
     }
 
@@ -114,6 +116,53 @@ class ListController extends YesWikiController
 
         return $this->render('@bazar/lists/list_form.twig', [
             'list' => $list,
+        ]);
+    }
+
+    /** The values a list page defines, nested as they are, with a link to its editor for whoever may write the page. */
+    public function view(array $page): string
+    {
+        $list = $this->listManager->convertDataStructure(json_decode((string)($page['body'] ?? ''), true) ?? []);
+
+        return $this->render('@bazar/lists/list_page.twig', [
+            'nodes' => $list['nodes'] ?? [],
+            'editUrl' => $this->aclService->hasAccess('write', (string)$page['tag']) ? $this->wiki->href('edit', (string)$page['tag']) : null,
+        ]);
+    }
+
+    /** The list editor for the list page $tag, or null when $tag holds no list the user may write. */
+    public function editor(string $tag): ?string
+    {
+        if (!$this->listManager->isList($tag) || !$this->aclService->hasAccess('write', $tag)) {
+            return null;
+        }
+
+        return $this->update($tag);
+    }
+
+    public function translate($id)
+    {
+        if (!$this->getService(Guard::class)->isAllowed('saisie_formulaire') || !$this->aclService->hasAccess('write', $id)) {
+            return $this->wiki->redirect($this->wiki->href('', '', ['vue' => 'formulaire', 'msg' => 'BAZ_NEED_ADMIN_RIGHTS'], false));
+        }
+        if (empty($this->wiki->translationLanguages())) {
+            return $this->render('@templates/alert-message.twig', ['type' => 'danger', 'message' => _t('TRANSLATE_MISSING_EXTRA_LANG')]);
+        }
+        $list = $this->listManager->getOne($id, null, 'all');
+        if (empty($list)) {
+            return $this->wiki->redirect($this->wiki->Href('', '', [BAZ_VARIABLE_VOIR => BAZ_VOIR_LISTES], false));
+        }
+        if ($this->getRequest()->getMethod() === 'POST') {
+            $posted = json_decode((string)$this->getRequest()->request->get('jsonlist'), true);
+            $this->listManager->updateTranslations($id, is_array($posted['__translation'] ?? null) ? $posted['__translation'] : []);
+
+            return $this->wiki->redirect($this->wiki->Href('', '', [BAZ_VARIABLE_VOIR => BAZ_VOIR_LISTES], false));
+        }
+
+        return $this->render('@bazar/forms/list_translate.twig', [
+            'list' => $list,
+            'default_language' => $this->wiki->defaultLanguage(),
+            'langs' => $this->wiki->translationTargets(null),
         ]);
     }
 

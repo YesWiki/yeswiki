@@ -55,6 +55,7 @@ class ActivityPubProfilesTest extends TestCase
             'accept_unfollowed' => false,
             'accept_non_public' => false,
             'accept_replies' => false,
+            'share_imported' => false,
         ], $profiles->get('1'));
         $this->assertSame('blog', $profiles->username(2));
         $this->assertSame('1', $profiles->formIdForUsername('AGENDA'));

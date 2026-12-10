@@ -103,9 +103,12 @@ class EntryController extends YesWikiController
             $entry = $entryId;
             $entryId = $entry['id_fiche'];
         } elseif ($entryId) {
+            if (!$this->aclService->hasAccess('read', (string)$entryId, $userNameForRendering ?? '')) {
+                return '<div class="alert alert-danger">' . _t('ERROR_NO_ACCESS') . '</div>';
+            }
             $entry = $this->entryManager->getOne($entryId, false, $time, empty($userNameForRendering), false, $userNameForRendering);
             if (!$entry) {
-                return '<div class="alert alert-danger">' . _t('BAZ_PAS_DE_FICHE_AVEC_CET_ID') . ' : ' . $entryId . '</div>';
+                return '<div class="alert alert-danger">' . _t('BAZ_PAS_DE_FICHE_AVEC_CET_ID') . ' : ' . htmlspecialchars((string)$entryId) . '</div>';
             }
         } else {
             return '<div class="alert alert-danger">' . _t('BAZ_PAS_D_ID_DE_FICHE_INDIQUEE') . '</div>';
@@ -166,7 +169,7 @@ class EntryController extends YesWikiController
                         '@templates/alert-message.twig',
                         [
                             'type' => 'info',
-                            'message' => str_replace('{{nb}}', $entry['id_typeannonce'], _t('BAZ_PAS_DE_FORM_AVEC_ID_DE_CETTE_FICHE')),
+                            'message' => str_replace('{{nb}}', htmlspecialchars((string)$entry['id_typeannonce']), _t('BAZ_PAS_DE_FORM_AVEC_ID_DE_CETTE_FICHE')),
                         ],
                     );
                 }
@@ -217,6 +220,7 @@ class EntryController extends YesWikiController
             'isAdmin' => $this->wiki->UserIsAdmin($userNameForRendering),
             'renderedEntry' => $renderedEntry,
             'origin' => $origin,
+            'isMultilang' => !empty($this->wiki->translationLanguages()),
             'incomingUrl' => $this->getRequest()->query->get('incomingurl', getAbsoluteUrl()),
             'editContextUrl' => $this->getEditContextUrl($entryId),
         ]);
@@ -342,7 +346,7 @@ class EntryController extends YesWikiController
 
     public function update($entryId)
     {
-        $entry = $this->entryManager->getOne($entryId);
+        $entry = $this->entryManager->getOne($entryId, false, null, true, false, null, 'all');
         $form = $this->formManager->getOne($entry['id_typeannonce']);
 
         $state = true;
@@ -806,7 +810,7 @@ class EntryController extends YesWikiController
                 if (!empty($entries)) {
                     $firstEntry = $entries[array_keys($entries)[0]];
                     $message = !empty($form['bn_only_one_entry_message']) ? $form['bn_only_one_entry_message'] : _t('BAZ_FORM_DEFAULT_MESSAGE_FOR_OTHER_ENTRY_IN_FORM');
-                    $message = str_replace('{formName}', $form['bn_label_nature'], $message);
+                    $message = str_replace('{formName}', $form['title'], $message);
                     $results['output'] = $this->render('@templates/alert-message.twig', [
                         'type' => 'info',
                         'message' => $message,

@@ -1,0 +1,28 @@
+{% if message %}
+  <div class="alert alert-{{ message == 'BAZ_NEED_ADMIN_RIGHTS' ? 'danger' : 'success' }}">
+    <a data-dismiss="alert" class="close" type="button">&times;</a>
+    {{ _t(message) }}
+  </div>
+{% endif %}
+
+<div class="bazar-form-page">
+  <h1>
+    {% if listUrl %}
+      <a href="{{ listUrl }}">{{ form.bn_label_nature }}</a>
+    {% else %}
+      {{ form.bn_label_nature }}
+    {% endif %}
+  </h1>
+  {% if form.bn_description %}
+    <p class="lead">{{ form.bn_description }}</p>
+  {% endif %}
+  <p>
+    {% if createUrl %}
+      <a class="btn btn-primary" href="{{ createUrl }}"><i class="fa fa-plus"></i> {{ _t('BAZ_SAISIR_UNE_NOUVELLE_FICHE') }}</a>
+    {% endif %}
+    {% if editUrl %}
+      <a class="btn btn-default" href="{{ editUrl }}"><i class="fa fa-pencil-alt"></i> {{ _t('BAZ_MODIFIER_FORMULAIRE') }}</a>
+    {% endif %}
+  </p>
+  {{ body|raw }}
+</div>

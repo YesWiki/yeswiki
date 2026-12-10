@@ -164,7 +164,9 @@ class DbService
 
     public function count($query): int
     {
-        return mysqli_num_rows($this->query($query));
+        $result = $this->query($query);
+
+        return $result instanceof \mysqli_result ? mysqli_num_rows($result) : 0;
     }
 
     public function columnExists($table, $column)

@@ -5,6 +5,7 @@ const createOpeningHoursComponent = (openingHoursData) => ({
     return {
       intervals: [],
       today: [],
+      nextOpening: [],
       locale:
         new URLSearchParams(document.URL).get('lang') || navigator.language,
       todayName: '',
@@ -21,11 +22,18 @@ const createOpeningHoursComponent = (openingHoursData) => ({
       {},
       { locale: this.locale },
     )
-    this.intervals = this.groupBy(oh.getOpenIntervals(currentDay, endWeek))
+    const openIntervals = oh.getOpenIntervals(currentDay, endWeek)
+    this.intervals = this.groupBy(openIntervals)
     this.todayName = new Date().toLocaleDateString(this.locale, {
       weekday: 'long',
     })
     this.today = this.intervals[now.getDay()] || []
+    const next = openIntervals.find(
+      ([start]) => start.getDay() !== now.getDay(),
+    )
+    if (!this.today.length && next) {
+      this.nextOpening = this.intervals[next[0].getDay()]
+    }
     if (
       this.intervals[0] &&
       this.intervals[0][0] &&
@@ -64,12 +72,16 @@ const createOpeningHoursComponent = (openingHoursData) => ({
         <span>{{ todayName }} </span>
         <ul style="list-style: none; margin-bottom: 0px;">
        <li v-if="!today.length"> ${_t('BAZ_OPENING_HOURS_CLOSED')}  </li>
+        <li v-if="nextOpening.length" class="opening-hours-next">
+          ${_t('BAZ_OPENING_HOURS_NEXT')} {{ nextOpening[0].day }}
+          <template v-for="(interval, index) in nextOpening">{{ index ? ', ' : ' ' }}{{ interval.start }} - {{ interval.end }}</template>
+        </li>
         <li v-for="interval in today"> {{ interval.start }} - {{ interval.end }} </li>
         </ul>
         <i class="fas fa-angle-down" style="margin-left: 10px;font-size: 2em;"></i>
         </summary>
         <div style="background: white;padding: 1em;box-shadow: rgba(0, 0, 0, 0.35) 0px 5px 15px;
-        z-index: 1;position: absolute;border-radius: 10px;">
+        z-index: 10;position: absolute;border-radius: 10px;">
           <table>
               <template v-for="day in intervals">
               <tr v-if="day !== undefined">

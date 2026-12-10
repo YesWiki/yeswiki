@@ -1,0 +1,78 @@
+{{ include_javascript('javascripts/vendor/vue/vue.js') }}
+
+{{ include_javascript('tools/bazar/presentation/javascripts/form-translate.js', false, true) }}
+{{ include_css('tools/bazar/presentation/styles/list-form.css') }}
+
+<form method="post" @submit="onSubmit" id="translate-form" class="translate-form form-horizontal" data-__translation="{{ langs | json_encode }}" data-jsonform="{{ form|json_encode }}" data-defaultLanguage="{{ defaultLanguage }}">
+    <div class="control-group form-group">
+        <label class="control-label col-sm-3">
+			{{ _t('BAZ_TRANSLATE_IN') }}
+		</label>
+          <select v-model="selectedLanguage" class="form-control input-sm" id="lang">
+            <option value="{{ defaultLanguage }}" selected> {{ defaultLanguage }} </option>
+              {% for lang in langs %}
+            <option  value="{{ lang }}"> {{ lang }} </option>
+            {% endfor %}
+          </select>
+    </div>
+
+    <div class="control-group form-group">
+		<label class="control-label col-sm-3">
+			<span class="required_symbol">*&nbsp;</span>
+			{{ _t('BAZ_NOM_FORMULAIRE') }}
+		</label>
+		<div class="controls input-group col-sm-9">
+			<input id="formTitle" type="text" name="title" v-model="form.title"
+			       placeholder="{{ _t('BAZ_NOM_FORMULAIRE') }}" class="form-control" disable />
+			<template v-for="lang in extraLangsList">
+			<input type="text" v-model="extraLangsValues[lang]['title']" class="form-control extra_lang_input" placeholder="{{ _t('BAZ_TRANSLATION') }}" v-if="selectedLanguage === lang"/>
+			</template>
+		</div>
+    </div>
+	<div class="control-group form-group">
+		<label class="control-label col-sm-3">
+			<span class="required_symbol">*&nbsp;</span>
+			{{ _t('BAZ_DESCRIPTION') }}
+		</label>
+		<div class="controls input-group col-sm-9">
+			<textarea id="formDesc" type="text" name="Description" v-model="form.description"
+			       placeholder="{{ _t('BAZ_DESCRIPTION') }}" class="form-control" disabled>
+
+										</textarea>
+			<template v-for="lang in extraLangsList">
+    			<textarea  v-model="extraLangsValues[lang]['description']"  type="text" class="form-control extra_lang_input" placeholder="{{ _t('BAZ_TRANSLATION') }}" v-if="selectedLanguage === lang">
+    			</textarea>
+			</template>
+		</div>
+	</div>
+	<div class="nodes-container" data-captions="{{ attributeCaptions|json_encode }}">
+	   <div class="form-entry" v-for="(entry, key) in form.fields">
+				<label class="control-label"> {{ "{{ entry.caption }}" }} </label>
+				<div class="control-group form-group" v-for="(source, attribute) in entry.attributes">
+				    <label class="control-label col-sm-3">
+                        {{ "{{ captions[attribute] ?? attribute }}" }}
+				    </label>
+				    <div class="controls input-group col-sm-9">
+    				    <textarea :value="source" class="form-control" disabled v-if="multiline(attribute)"></textarea>
+    				    <input type="text" :value="source" class="form-control" disabled v-else/>
+                <template v-for="lang in extraLangsList">
+                <textarea v-model="extraLangsValues[lang]['fields'][key][attribute]" class="form-control extra_lang_input" placeholder="{{ _t('BAZ_TRANSLATION') }}" v-if="selectedLanguage === lang && multiline(attribute)"></textarea>
+                <input v-model="extraLangsValues[lang]['fields'][key][attribute]" type="text" class="form-control extra_lang_input" placeholder="{{ _t('BAZ_TRANSLATION') }}" v-if="selectedLanguage === lang && !multiline(attribute)"/>
+                </template>
+					</div>
+				</div>
+	   </div>
+	</div>
+
+	<input type="hidden" name="extraLangs" :value="jsonExtraLangs" />
+	<div class="form-actions form-group">
+		<div class="col-sm-9 col-sm-offset-3">
+			<button class="btn btn-primary" type="submit" name="submit">
+				{{ _t('BAZ_SAVE') }}
+			</button>
+			<a class="btn btn-default" href="{{ url({ params: { vue: 'formulaire' }})|raw }}">
+				{{ _t('BAZ_ANNULER') }}
+			</a>
+		</div>
+	</div>
+</form>

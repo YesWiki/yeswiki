@@ -194,7 +194,7 @@ Tab "{tabName}" content
     'TEMPLATE_ELEM_ACORDION_NOT_CLOSED' => 'action {{accordion …}} must be closed by an action {{end elem="accordion"}}',
     'TEMPLATE_CONFIRM_DELETE_PAGE' => 'Are you sure you want to delete this page permanently ?',
     'TEMPLATE_ACTION_FOR_ADMINS_ONLY' => 'action for admins only',
-    'AB_templates_section_height_label' => 'Height (in pixels)',
+    'AB_templates_section_height_label' => 'Height (in pixels, or with a unit: 50vh, 20rem, 80%)',
     'AB_templates_section_shape_blob4' => 'Blob 4',
     'AB_templates_section_shape_blob5' => 'Blob 5',
     'AB_templates_section_height_one_third' => 'one third',

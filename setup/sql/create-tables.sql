@@ -13,21 +13,6 @@ CREATE TABLE IF NOT EXISTS `{{prefix}}links` (
   UNIQUE KEY `from_tag` (`from_tag`,`to_tag`)
 ) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci ENGINE=InnoDB;
 
-CREATE TABLE IF NOT EXISTS `{{prefix}}nature` (
-  `bn_id_nature` int(10) UNSIGNED NOT NULL AUTO_INCREMENT,
-  `bn_label_nature` varchar(255) DEFAULT NULL,
-  `bn_description` text  DEFAULT NULL,
-  `bn_condition` text DEFAULT NULL,
-  `bn_sem_template` text DEFAULT NULL,
-  `bn_sem_reverse_template` text DEFAULT NULL,
-  `bn_activitypub_enable` tinyint(1) NOT NULL DEFAULT 0,
-  `bn_template` text NOT NULL,
-  `bn_ce_i18n` varchar(5) NOT NULL,
-  `bn_only_one_entry` enum('Y','N') NOT NULL DEFAULT 'N',
-  `bn_only_one_entry_message` text DEFAULT NULL,
-  PRIMARY KEY (`bn_id_nature`)
-) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci ENGINE=InnoDB;
-
 CREATE TABLE IF NOT EXISTS `{{prefix}}pages` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `tag` varchar(191) NOT NULL,

@@ -9,6 +9,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Annotation\Route;
 use YesWiki\Bazar\Exception\RequiredFieldsException;
 use YesWiki\Bazar\Exception\TagAlreadyUsedException;
+use YesWiki\Bazar\Exception\UserFieldException;
+use YesWiki\Bazar\Field\BazarField;
 use YesWiki\Bazar\Field\TextareaField;
 use YesWiki\Bazar\Service\ActivityPubInbox;
 use YesWiki\Bazar\Service\ActivityPubLog;
@@ -18,6 +20,8 @@ use YesWiki\Bazar\Service\BazarListService;
 use YesWiki\Bazar\Service\CSVManager;
 use YesWiki\Bazar\Service\EntryExtraFieldsService;
 use YesWiki\Bazar\Service\EntryManager;
+use YesWiki\Bazar\Service\EntryOptionsService;
+use YesWiki\Bazar\Service\EntryOrigin;
 use YesWiki\Bazar\Service\FormManager;
 use YesWiki\Bazar\Service\HttpSignatureService;
 use YesWiki\Bazar\Service\SearchManager;
@@ -189,11 +193,11 @@ class ApiController extends YesWikiController
 
         if ($activityPubService->hasActor($form)) {
             $this->getService(ActivityPubLog::class)->served($formId, $request, Response::HTTP_OK);
-            $entries = $bazarListService->getEntries([
+            $entries = $activityPubService->publishedEntries($form, $bazarListService->getEntries([
                 'idtypeannonce' => $formId,
                 'ordre' => 'asc',
                 'queries' => '',
-            ]);
+            ]));
 
             return new ApiResponse([
                 '@context' => 'https://www.w3.org/ns/activitystreams',
@@ -213,7 +217,7 @@ class ApiController extends YesWikiController
                         'to' => [ActivityPubService::PUBLIC],
                         'cc' => [$activityPubService->getFormCollectionUri($form, 'followers')],
                     ];
-                }, array_values($entries)),
+                }, $entries),
             ], Response::HTTP_OK, ['Content-Type' => 'application/activity+json']);
         }
         throw new NotFoundHttpException();
@@ -302,6 +306,7 @@ class ApiController extends YesWikiController
                 'champ' => $vChamp,
                 'nb' => $vNb,
                 'minDate' => $vMinDate,
+                'excludeSource' => $get->has('excludeSource') ? urldecode($get->get('excludeSource')) : null,
             ]);
 
             $acceptHeader = $this->getRequest()->headers->get('accept', '');
@@ -333,6 +338,8 @@ class ApiController extends YesWikiController
                 }
 
                 return new ApiResponse(empty($lightEntries) ? null : $lightEntries);
+            } else {
+                $entries = $this->getService(EntryOrigin::class)->withOriginUrls($entries);
             }
         }
 
@@ -471,13 +478,7 @@ class ApiController extends YesWikiController
             $this->createSemanticEntry($formId);
         }
 
-        $postData = $request->request->all();
-        if (empty($postData) && strpos($request->headers->get('content-type', ''), 'application/json') !== false) {
-            $jsonData = json_decode($request->getContent(), true);
-            if (is_array($jsonData)) {
-                $postData = $jsonData;
-            }
-        }
+        $postData = $this->postedEntry();
 
         try {
             if (!isset($postData['id_fiche']) || !$this->getService(EntryManager::class)->isEntry($postData['id_fiche'])) {
@@ -500,6 +501,46 @@ class ApiController extends YesWikiController
     }
 
     /**
+     * Create a new entry from one line of a CSV import.
+     *
+     * @Route("/api/entries/{formId}/import", methods={"POST"}, options={"acl":{"+"}})
+     */
+    public function importEntry($formId)
+    {
+        try {
+            $entry = $this->getService(CSVManager::class)->importOne((string)$formId, $this->postedEntry());
+        } catch (RequiredFieldsException|TagAlreadyUsedException|UserFieldException $e) {
+            throw new BadRequestHttpException($e->getMessage());
+        }
+
+        if (!$entry) {
+            throw new BadRequestHttpException();
+        }
+
+        return new ApiResponse(
+            ['success' => $this->wiki->Href('', $entry['id_fiche'])],
+            Response::HTTP_CREATED
+        );
+    }
+
+    /**
+     * The entry posted as form fields or as a JSON body.
+     */
+    private function postedEntry(): array
+    {
+        $request = $this->getRequest();
+        $postData = $request->request->all();
+        if (empty($postData) && strpos($request->headers->get('content-type', ''), 'application/json') !== false) {
+            $jsonData = json_decode($request->getContent(), true);
+            if (is_array($jsonData)) {
+                $postData = $jsonData;
+            }
+        }
+
+        return $postData;
+    }
+
+    /**
      * @Route("/api/entries/{formId}/json-ld", methods={"POST"}, options={"acl":{"+"}})
      */
     public function createSemanticEntry($formId)
@@ -515,6 +556,27 @@ class ApiController extends YesWikiController
             'Link: <http://www.w3.org/ns/ldp#Resource>; rel="type"',
             'Location: ' . $this->wiki->Href('', $entry['id_fiche']),
         ]);
+    }
+
+    /**
+     * @Route("/api/entries/options", methods={"GET"}, options={"acl":{"public"}},priority=2)
+     */
+    public function getEntryOptions(Request $request)
+    {
+        $form = (string)$request->query->get('form', '');
+        if (!ctype_digit($form) || empty($this->getService(FormManager::class)->getOne($form))) {
+            throw new NotFoundHttpException();
+        }
+        $json = $this->getService(EntryOptionsService::class)->json([
+            'queries' => (string)$request->query->get('queries', ''),
+            'formsIds' => $form,
+            'keywords' => (string)$request->query->get('keywords', ''),
+        ]);
+        $response = new Response($json, Response::HTTP_OK, ['Content-Type' => 'application/json; charset=utf-8', 'Cache-Control' => 'private, no-cache']);
+        $response->setEtag(md5($json));
+        $response->isNotModified($request);
+
+        return $response;
     }
 
     /**
@@ -535,7 +597,7 @@ class ApiController extends YesWikiController
         $searchfields = $searchfields == null ? [] : $searchfields;
 
         $vKeywords = $get->has('keywords') ? urldecode($get->get('keywords')) : '';
-
+        $formattedGet['lang'] = \YesWiki\Wiki::sanitizeLang($get->get('lang'), 'default');
         $formattedGet['keywords'] = $vKeywords;
         $formattedGet['searchfields'] = $searchfields;
         $formattedGet['idtypeannonce'] = $get->get('idtypeannonce') ?? $get->get('id') ?? null;
@@ -553,10 +615,6 @@ class ApiController extends YesWikiController
         $usedForms = array_filter($forms, function ($form) use ($formIds) {
             return in_array($form['bn_id_nature'], $formIds);
         });
-        $usedForms = array_map(function ($f) {
-            return $f['prepared'];
-        }, $usedForms);
-
         $fieldList = ['id_fiche', 'bf_titre', 'url', '-is-external-', 'external-data'];
         if (!$get->has('id')) {
             $fieldList[] = 'id_typeannonce';
@@ -575,6 +633,10 @@ class ApiController extends YesWikiController
         }
 
         $fieldList = array_values(array_unique(array_filter($fieldList)));
+        $usedForms = array_map(fn ($f) => array_values(array_filter(
+            $f['prepared'],
+            fn ($field) => $field instanceof BazarField && (in_array($field->getPropertyName(), $fieldList, true) || in_array($field->getName(), $fieldList, true))
+        )), $usedForms);
 
         $entryFieldsService = $this->getService(EntryExtraFieldsService::class);
 
