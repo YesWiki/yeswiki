@@ -204,7 +204,7 @@ class AclService
         return $access;
     }
 
-    /** Whether the logged-in user may take an ownerless page: never a form, list or entry, and only when its write ACL itself lets them in. */
+    /** Whether the logged-in user may take an ownerless page: never a form, list or entry, and only when they may already read and write it. */
     public function mayClaim(string $tag): bool
     {
         $user = $this->authController->getLoggedUser();
@@ -216,7 +216,7 @@ class AclService
         }
         $acl = $this->load($tag, 'write');
 
-        return $acl !== null && $this->check($acl['list'], $user['name'], true, $tag);
+        return $acl !== null && $this->check($acl['list'], $user['name'], true, $tag) && $this->hasAccess('read', $tag, $user['name']);
     }
 
     /** Whether $user may read the page a comment hangs on, through all its replies; true for a page that is not a comment. */

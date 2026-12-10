@@ -12,7 +12,7 @@ use YesWiki\Test\Core\YesWikiTestCase;
 require_once 'tests/YesWikiTestCase.php';
 
 /**
- * An ownerless page goes to a member only when its own write ACL already lets them in, and never when it is a form, a list or an entry.
+ * An ownerless page goes to a member only when its own read and write ACLs already let them in, and never when it is a form, a list or an entry.
  */
 class PageClaimTest extends YesWikiTestCase
 {
@@ -64,6 +64,13 @@ class PageClaimTest extends YesWikiTestCase
     public function testAMemberCannotClaimAPageOnlyAdminsMayWrite()
     {
         $this->assertFalse($this->aclService->mayClaim(self::ADMIN_ONLY));
+    }
+
+    public function testAMemberCannotClaimAPageTheyMayWriteButNotRead()
+    {
+        $this->aclService->save(self::OPEN, 'read', '@admins');
+
+        $this->assertFalse($this->aclService->mayClaim(self::OPEN));
     }
 
     public function testAMemberCannotClaimAForm()
