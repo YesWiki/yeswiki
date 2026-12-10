@@ -36,7 +36,7 @@
     "enshrined/svg-sanitize": "^1.0.0",
     "ezyang/htmlpurifier": "^4.19",
     "jbroadway/urlify": "^1.2",
-    "nesbot/carbon": "^2.66.0",
+    "nesbot/carbon": "^3.15.2",
     "oomphinc/composer-installers-extender": "^2.0",
     "phpmailer/phpmailer": "^6.2",
     "stefangabos/zebra_image": "^3.0",
