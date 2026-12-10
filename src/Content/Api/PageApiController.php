@@ -210,7 +210,7 @@ class PageApiController extends YesWikiController
             : new ApiResponse($result, $code);
     }
 
-    /** Take ownership of an ownerless plain page whose write ACL already lets the caller in. */
+    /** Take ownership of an ownerless plain page the caller may already read and write. */
     #[Route('/api/pages/{tag}/claim', methods: ['POST'], options: ['acl' => ['+']])]
     public function claimPage(string $tag): ApiResponse
     {
@@ -228,7 +228,7 @@ class PageApiController extends YesWikiController
         }
         $aclService = $this->getService(AclService::class);
         $writeAcl = $aclService->load($tag, 'write');
-        if ($pageManager->typeOf($tag) !== PageType::PAGE || $writeAcl === null || !$aclService->check($writeAcl['list'], (string)$user['name'], true, $tag)) {
+        if ($pageManager->typeOf($tag) !== PageType::PAGE || $writeAcl === null || !$aclService->check($writeAcl['list'], (string)$user['name'], true, $tag) || !$aclService->hasAccess('read', $tag, (string)$user['name'])) {
             return new ApiResponse(['error' => _t('DENY_WRITE')], Response::HTTP_FORBIDDEN);
         }
 

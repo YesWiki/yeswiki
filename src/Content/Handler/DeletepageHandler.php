@@ -4,6 +4,7 @@ namespace YesWiki\Content\Handler;
 
 use Symfony\Component\Security\Csrf\CsrfTokenManager;
 use Symfony\Component\Security\Csrf\Exception\TokenNotFoundException;
+use YesWiki\Content\Service\DeletionRedirect;
 use YesWiki\Content\Service\PageOperationsService;
 use YesWiki\Core\YesWikiHandler;
 use YesWiki\Identity\Service\AclService;
@@ -12,14 +13,11 @@ use YesWiki\Kernel\Performable\RegisteredHandler;
 use YesWiki\Kernel\Service\FlashMessageService;
 use YesWiki\Kernel\Service\PageContext;
 use YesWiki\Kernel\Service\Redirector;
-use YesWiki\Kernel\Service\RuntimeConfig;
 use YesWiki\Kernel\Service\UrlFormatter;
 use YesWiki\Render\Service\LinkRenderer;
 use YesWiki\Render\Service\TemplateEngine;
 
-/**
- * `/PageName/deletepage` -- converted from the procedural handlers/page/deletepage.php by ticket 06.
- */
+/** `/PageName/deletepage`: asks to confirm, deletes the page, then sends the visitor back where they came from. */
 class DeletepageHandler extends YesWikiHandler implements RegisteredHandler
 {
     public static function performableName(): string
@@ -39,6 +37,17 @@ class DeletepageHandler extends YesWikiHandler implements RegisteredHandler
         }
 
         return (string)ob_get_clean();
+    }
+
+    /** A page that reloads the page framing it, or opens $home when it is not framed and $homeInFrame when the frame's parent cannot be reached. */
+    public static function reloadParentPage(string $home, string $homeInFrame): string
+    {
+        $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES;
+
+        return '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><script>'
+            . 'if (window.parent === window) { window.location.href = ' . json_encode($home, $flags) . ' }'
+            . ' else { try { window.parent.location.reload() } catch (e) { window.location.href = ' . json_encode($homeInFrame, $flags) . ' } }'
+            . '</script></body></html>';
     }
 
     private function emit(): void
@@ -83,15 +92,7 @@ class DeletepageHandler extends YesWikiHandler implements RegisteredHandler
                     $hasBeenDeleted = $this->getService(PageOperationsService::class)->delete($tag);
                     if ($hasBeenDeleted) {
                         $msg = str_replace('{tag}', $tag, _t('DELETEPAGE_MESSAGE'));
-
                         $redirectToIncoming = !empty($incomingurl);
-                        if ($redirectToIncoming) {
-                            $incomingurl = str_replace(
-                                ["&action=voir_fiche&tag=$tag", '&message=ajout_ok'],
-                                [''],
-                                $incomingurl
-                            );
-                        }
                     } else {
                         $msg = $this->getService(TemplateEngine::class)->renderSafely('@core/alert-message-with-back.twig', [
                             'type' => 'danger',
@@ -110,13 +111,16 @@ class DeletepageHandler extends YesWikiHandler implements RegisteredHandler
         }
 
         if ($hasBeenDeleted) {
-            if ($redirectToIncoming) {
-                $this->getService(FlashMessageService::class)->setMessage($msg);
-                $this->getService(Redirector::class)->redirect((string)$incomingurl);
-            } else {
-                $this->getService(FlashMessageService::class)->setMessage($msg);
-                $this->getService(Redirector::class)->redirect($this->getService(UrlFormatter::class)->href('', $this->getService(RuntimeConfig::class)['root_page']));
+            $this->getService(FlashMessageService::class)->setMessage($msg);
+            $deletionRedirect = $this->getService(DeletionRedirect::class);
+            $target = $deletionRedirect->after($tag, $redirectToIncoming ? (string)$incomingurl : '');
+            if ($target === DeletionRedirect::RELOAD_PARENT) {
+                echo self::reloadParentPage($deletionRedirect->homeUrl(), $deletionRedirect->homeUrl(true));
+                header("Content-Security-Policy: frame-ancestors 'self' *;", true);
+
+                return;
             }
+            $this->getService(Redirector::class)->redirect($target);
         }
 
         echo $this->getService(TemplateEngine::class)->renderPage($msg . "\n");

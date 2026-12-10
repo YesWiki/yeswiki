@@ -23,6 +23,7 @@ class ClaimRoutesTest extends YesWikiTestCase
     private const UNOWNED = 'TestTicket35Unowned';
     private const OWNED = 'TestTicket35Owned';
     private const ADMIN_ONLY = 'ClaimRoutesAdminOnlyPage';
+    private const UNREADABLE = 'ClaimRoutesUnreadablePage';
     private const FORM = 'ClaimRoutesFormPage';
 
     /**
@@ -161,6 +162,21 @@ class ClaimRoutesTest extends YesWikiTestCase
 
         $this->assertSame(403, $response->getStatusCode());
         $this->assertEmpty($this->getWiki()->services->get(PageManager::class)->getOwner(self::ADMIN_ONLY));
+    }
+
+    public function testAPageTheCallerMayWriteButNotReadCannotBeClaimed(): void
+    {
+        $this->signIn();
+        $this->page(self::UNREADABLE, '');
+        $aclService = $this->getWiki()->services->get(AclService::class);
+        $aclService->save(self::UNREADABLE, 'read', '@admins');
+        $aclService->save(self::UNREADABLE, 'write', '*');
+        $this->post();
+
+        $response = $this->controller()->claimPage(self::UNREADABLE);
+
+        $this->assertSame(403, $response->getStatusCode());
+        $this->assertEmpty($this->getWiki()->services->get(PageManager::class)->getOwner(self::UNREADABLE));
     }
 
     public function testAFormCannotBeClaimed(): void
