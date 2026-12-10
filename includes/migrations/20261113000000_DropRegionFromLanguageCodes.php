@@ -10,6 +10,7 @@ class DropRegionFromLanguageCodes extends YesWikiMigration
 {
     public function run()
     {
+        $this->refuseOutdatedCode();
         $pages = $this->dbService->prefixTable('pages');
         foreach ($this->dbService->loadAll("SELECT `id`, `body` FROM {$pages} WHERE `body` LIKE '%\"lang\":\"%'") as $page) {
             $body = json_decode($page['body']);
@@ -32,6 +33,14 @@ class DropRegionFromLanguageCodes extends YesWikiMigration
             if ($lang !== '' && $lang !== $row['bn_ce_i18n']) {
                 $this->dbService->query("UPDATE {$nature} SET `bn_ce_i18n` = '" . $this->dbService->escape($lang) . "' WHERE `bn_ce_i18n` = '" . $this->dbService->escape($row['bn_ce_i18n']) . "'");
             }
+        }
+    }
+
+    /** Stops while PHP's opcode cache still serves the classes of the previous version. */
+    private function refuseOutdatedCode(): void
+    {
+        if (!method_exists(Wiki::class, 'sanitizeLang')) {
+            throw new Exception('PHP sert encore l\'ancienne version du wiki, rechargez cette page dans quelques secondes / PHP still runs the previous version, reload this page in a few seconds');
         }
     }
 }

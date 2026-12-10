@@ -90,7 +90,7 @@ class MigrationService
                 $instance->run();
                 $messages->add("Migration $className ($vDate)", 'AU_OK');
                 $tripleStore->create($vFile['file'], TripleStore::TYPE_URI, self::TRIPLES_MIGRATION_ID, '', '');
-            } catch (\Exception $e) {
+            } catch (\Throwable $e) {
                 $messages->add("Migration $className ($vDate) failed with error {$e->getMessage()}", 'AU_ERROR');
             }
         }

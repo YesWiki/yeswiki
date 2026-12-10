@@ -110,6 +110,43 @@ class FormPagesTest extends YesWikiTestCase
         $this->assertSame($legacy['template'], $rebuilt['template']);
     }
 
+    public function testAnAttributePastTheSixteenthKeepsItsCellInTheLegacySyntax(): void
+    {
+        $cells = array_fill(0, 18, '');
+        $cells[0] = 'checkbox';
+        $cells[1] = 'ListPays';
+        $cells[6] = 'bf_pays';
+        $cells[17] = 'asc';
+
+        $row = $this->forms->objectToRow($this->forms->rowToObject($cells));
+
+        $this->assertSame($cells, $row);
+        $this->assertSame($cells, array_slice($this->forms->parseTemplate($this->forms->encodeTemplate([$row]))[0], 0, 18));
+    }
+
+    public function testImportingALegacyRowMakesItsFormFindableEvenOnceTheFormsWereListed(): void
+    {
+        $this->forms->getAll();
+        $id = (string)$this->forms->findNewId();
+        $tag = $this->forms->importLegacyForm(['bn_id_nature' => $id, 'bn_label_nature' => 'Findable legacy form', 'bn_template' => self::TITLE_ROW]);
+        self::$formIds[] = $id;
+
+        $this->assertSame($tag, $this->forms->getPageTagFromId($id));
+        $this->assertContains($id, $this->forms->getAllIds());
+        $this->assertSame('Findable legacy form', $this->forms->getAllTitles()[$id]);
+    }
+
+    public function testFormsAreListedByLabelWhateverTheirIds(): void
+    {
+        foreach (['Zoo test form', 'abeille test form', 'Écluse test form'] as $label) {
+            $this->create(['bn_label_nature' => $label, 'bn_template' => self::TITLE_ROW]);
+        }
+
+        $labels = array_values(array_intersect($this->forms->getAllTitles(), ['Zoo test form', 'abeille test form', 'Écluse test form']));
+
+        $this->assertSame(['abeille test form', 'Écluse test form', 'Zoo test form'], $labels);
+    }
+
     public function testAPageStoresTheShapeEctoplasmeReads(): void
     {
         $id = $this->create(['bn_label_nature' => 'Forme stockée', 'bn_template' => self::TITLE_ROW . "\n" . self::PLACE_ROW]);

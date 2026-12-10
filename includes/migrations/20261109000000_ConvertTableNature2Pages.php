@@ -14,6 +14,7 @@ class ConvertTableNature2Pages extends YesWikiMigration
     {
         $formManager = $this->getService(FormManager::class);
         $pageManager = $this->getService(PageManager::class);
+        $this->refuseOutdatedCode($formManager);
         if ($this->dbService->count("SHOW TABLES LIKE '" . $this->dbService->escape(trim($this->dbService->prefixTable('nature'))) . "'") === 0) {
             return;
         }
@@ -35,6 +36,16 @@ class ConvertTableNature2Pages extends YesWikiMigration
         $formManager->forgetCaches();
         if (!empty($failures)) {
             throw new Exception(implode('; ', $failures));
+        }
+    }
+
+    /** Stops while PHP's opcode cache still serves the classes of the previous version. */
+    private function refuseOutdatedCode(object $formManager): void
+    {
+        foreach (['getPageTagFromId', 'importLegacyForm', 'forgetCaches'] as $method) {
+            if (!method_exists($formManager, $method)) {
+                throw new Exception('PHP sert encore l\'ancienne version du wiki, rechargez cette page dans quelques secondes / PHP still runs the previous version, reload this page in a few seconds');
+            }
         }
     }
 }

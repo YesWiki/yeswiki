@@ -103,6 +103,19 @@
   </div>
 
   <div class="form-group">
+    <label class="control-label col-sm-3">{{ _t('BAZ_ACTIVITYPUB_OUTGOING') }}</label>
+    <div class="col-sm-9">
+      <div class="checkbox">
+        <label>
+          <input type="checkbox" name="activitypub_share_imported" value="1"{% if profile.share_imported %} checked{% endif %}>
+          {{ _t('BAZ_ACTIVITYPUB_SHARE_IMPORTED') }}
+        </label>
+      </div>
+      <p class="help-block">{{ _t('BAZ_ACTIVITYPUB_SHARE_IMPORTED_HELP') }}</p>
+    </div>
+  </div>
+
+  <div class="form-group">
     <label class="control-label col-sm-3">{{ _t('BAZ_ACTIVITYPUB_INCOMING') }}</label>
     <div class="col-sm-9">
       {% for setting in ['accept_unfollowed', 'accept_non_public', 'accept_replies'] %}

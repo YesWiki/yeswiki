@@ -214,9 +214,8 @@ class FormManager
                 $row[$index] = trim(is_array($value) ? implode(',', $value) : (string)$value);
             }
         }
-        ksort($row);
 
-        return $row;
+        return array_replace(array_fill(0, max(array_keys($row)) + 1, ''), $row);
     }
 
     /** Template rows from any template a caller hands over: `***` syntax, a JSON array of field objects, rows, or field objects. */
@@ -540,7 +539,7 @@ class FormManager
                 }
             }
 
-            return $forms;
+            return $this->sortedByLabel($forms);
         }
         if (!$this->cacheValidatedForAll) {
             foreach ($this->pageManager->getManyFromTriple(self::TRIPLE_FORM_TYPE, $lang) as $page) {
@@ -553,13 +552,21 @@ class FormManager
             $this->cacheValidatedForAll = true;
         }
 
-        return array_filter(
+        return $this->sortedByLabel(array_filter(
             $this->cachedForms,
             function ($pForm, $pKey) {
                 return is_array($pForm) && intval($pKey) . '' === $pKey . '';
             },
             ARRAY_FILTER_USE_BOTH,
-        );
+        ));
+    }
+
+    private function sortedByLabel(array $forms): array
+    {
+        $key = fn ($form) => strtolower(\URLify::downcode((string)($form['bn_label_nature'] ?? '')));
+        uasort($forms, fn ($a, $b) => strcmp($key($a), $key($b)));
+
+        return $forms;
     }
 
     public function getAllIds(): array
@@ -655,8 +662,7 @@ class FormManager
         }
         $legacy = $this->getFromRawData($row);
         $rebuilt = $this->getFromRawData(['body' => $this->encodeBody($this->toPageBody($row))]);
-        $describe = fn ($form) => array_map(fn ($field) => json_decode(json_encode($field), true), array_values($form['prepared']));
-        if ($describe($rebuilt) != $describe($legacy)) {
+        if ($this->fieldCells($rebuilt['template']) !== $this->fieldCells($legacy['template'])) {
             throw new \Exception("Form {$row['bn_id_nature']} would not keep its fields once stored as a page");
         }
 
@@ -668,9 +674,21 @@ class FormManager
         if ($isNew) {
             $this->registerFormPage($tag);
         }
-        $this->forgetCaches();
+        $this->cachedForms = [];
+        $this->cacheValidatedForAll = false;
+        if ($this->formTags !== null) {
+            $this->formTags[(string)$row['bn_id_nature']] = $tag;
+        }
 
         return $tag;
+    }
+
+    /** The non-empty cells of each row that has a field type, by position. */
+    private function fieldCells(array $rows): array
+    {
+        $typed = array_filter($rows, fn ($row) => trim((string)($row[0] ?? '')) !== '');
+
+        return array_values(array_map(fn ($row) => array_filter(array_map('trim', $row), fn ($cell) => $cell !== ''), $typed));
     }
 
     /** Saves $data over the form it names by `bn_id_nature` or `id`, keeping the form's translations. */

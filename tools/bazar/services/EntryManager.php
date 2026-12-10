@@ -282,14 +282,6 @@ class EntryManager
 
         $this->validate($data, self::VALIDATE_FLAG_BF_TITRE | self::VALIDATE_FLAG_ID_TYPEANNONCE);
 
-        if (isset($GLOBALS['utilisateur_wikini'])) {
-            $olduser = $this->authController->getLoggedUser();
-            $this->authController->logout();
-
-            $user = $this->userManager->getOneByName($GLOBALS['utilisateur_wikini']);
-            $this->authController->login($user);
-        }
-
         $ignoreAcls = true;
         if ($this->params->has('bazarIgnoreAcls')) {
             $ignoreAcls = $this->params->get('bazarIgnoreAcls');
@@ -297,40 +289,15 @@ class EntryManager
 
         $sendmail = $this->removeSendmail($data);
 
-        $saved = $this->pageManager->save(
-            $data['id_fiche'],
-            json_encode($data),
-            '',
-            $ignoreAcls,
-            $data['date_maj_fiche']
-        );
-
-        if ($saved == 0) {
-            $this->tripleStore->create(
-                $data['id_fiche'],
-                TripleStore::TYPE_URI,
-                self::TRIPLES_ENTRY_ID,
-                '',
-                ''
-            );
-        }
-
-        if ($sourceUrl) {
-            $this->tripleStore->create(
-                $data['id_fiche'],
-                TripleStore::SOURCE_URL_URI,
-                $sourceUrl,
-                '',
-                ''
-            );
-        }
-
-        if (isset($GLOBALS['utilisateur_wikini']) && !empty($olduser)) {
-            $this->authController->logout();
-            $oldUserClass = $this->userManager->getOneByName($olduser['name']);
-            if (!empty($oldUserClass)) {
-                $this->authController->login($oldUserClass, $olduser['remember'] ?? 1);
+        $owner = isset($GLOBALS['utilisateur_wikini']) ? $this->userManager->getOneByName($GLOBALS['utilisateur_wikini']) : null;
+        $save = fn () => $this->saveNewEntry($data, (bool)$ignoreAcls, $sourceUrl);
+        if (!empty($owner) && !empty($this->authController->getLoggedUser())) {
+            $this->authController->actAs($owner, $save);
+        } else {
+            if (!empty($owner)) {
+                $this->authController->login($owner);
             }
+            $save();
         }
 
         $this->cachedEntriestags[$data['id_fiche']] = true;
@@ -341,11 +308,23 @@ class EntryManager
             $this->mailer->notifyAdmins($data, true);
         }
 
-        if ($this->activityPubService->hasActor($form) && !$sourceUrl) {
+        if ($this->activityPubService->publishes($form, $data)) {
             $this->activityPubService->notifyFollowers($form, $data, 'Create');
         }
 
         return $data;
+    }
+
+    /** Stores a new entry's page and the triples that type it and name its source. */
+    private function saveNewEntry(array $data, bool $ignoreAcls, ?string $sourceUrl): void
+    {
+        $saved = $this->pageManager->save($data['id_fiche'], json_encode($data), '', $ignoreAcls, $data['date_maj_fiche']);
+        if ($saved == 0) {
+            $this->tripleStore->create($data['id_fiche'], TripleStore::TYPE_URI, self::TRIPLES_ENTRY_ID, '', '');
+        }
+        if ($sourceUrl) {
+            $this->tripleStore->create($data['id_fiche'], TripleStore::SOURCE_URL_URI, $sourceUrl, '', '');
+        }
     }
 
     /**
@@ -420,8 +399,7 @@ class EntryManager
             $this->mailer->notifyAdmins($data, false);
         }
 
-        $isExternalEntry = !empty($this->tripleStore->getMatching($data['id_fiche'], TripleStore::SOURCE_URL_URI, null, '=', '=', ''));
-        if ($this->activityPubService->hasActor($form) && !$isExternalEntry) {
+        if ($this->activityPubService->publishes($form, $data)) {
             $this->activityPubService->notifyFollowers($form, $data, 'Update');
         }
 
@@ -524,7 +502,7 @@ class EntryManager
 
         $form = empty($fiche) ? null : $this->wiki->services->get(FormManager::class)->getOne($fiche['id_typeannonce']);
 
-        $isExternalEntry = !empty($this->tripleStore->getMatching($tag, TripleStore::SOURCE_URL_URI, null, '=', '=', ''));
+        $wasPublished = !empty($fiche) && $this->activityPubService->publishes($form, $fiche);
 
         foreach ($form['prepared'] ?? [] as $field) {
             if ($field instanceof AclField) {
@@ -536,7 +514,7 @@ class EntryManager
             $this->authController->getLoggedUserName(),
             'Suppression de la page ->""' . $tag . '""'
         );
-        if ($this->activityPubService->hasActor($form) && !$isExternalEntry) {
+        if ($wasPublished) {
             $this->activityPubService->notifyFollowers($form, $fiche, 'Delete');
         }
 

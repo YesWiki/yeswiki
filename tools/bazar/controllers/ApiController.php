@@ -193,11 +193,11 @@ class ApiController extends YesWikiController
 
         if ($activityPubService->hasActor($form)) {
             $this->getService(ActivityPubLog::class)->served($formId, $request, Response::HTTP_OK);
-            $entries = $bazarListService->getEntries([
+            $entries = $activityPubService->publishedEntries($form, $bazarListService->getEntries([
                 'idtypeannonce' => $formId,
                 'ordre' => 'asc',
                 'queries' => '',
-            ]);
+            ]));
 
             return new ApiResponse([
                 '@context' => 'https://www.w3.org/ns/activitystreams',
@@ -217,7 +217,7 @@ class ApiController extends YesWikiController
                         'to' => [ActivityPubService::PUBLIC],
                         'cc' => [$activityPubService->getFormCollectionUri($form, 'followers')],
                     ];
-                }, array_values($entries)),
+                }, $entries),
             ], Response::HTTP_OK, ['Content-Type' => 'application/activity+json']);
         }
         throw new NotFoundHttpException();

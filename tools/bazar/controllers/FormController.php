@@ -371,6 +371,7 @@ class FormController extends YesWikiController
             'accept_unfollowed' => $post->has('activitypub_accept_unfollowed'),
             'accept_non_public' => $post->has('activitypub_accept_non_public'),
             'accept_replies' => $post->has('activitypub_accept_replies'),
+            'share_imported' => $post->has('activitypub_share_imported'),
             'fields' => [],
         ];
         $names = $post->all('activitypub_field_name');

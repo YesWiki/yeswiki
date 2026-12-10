@@ -106,7 +106,12 @@ class Files
             }
         }
 
-        return copy($src, $des);
+        $copied = copy($src, $des);
+        if ($copied && str_ends_with($des, '.php') && function_exists('opcache_invalidate')) {
+            @opcache_invalidate($des, true);
+        }
+
+        return $copied;
     }
 
     protected function isWritable($path)

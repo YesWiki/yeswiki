@@ -648,6 +648,46 @@ class ActivityPubService
     }
 
     /**
+     * Whether the form publishes this entry to the Fediverse as its own.
+     */
+    public function publishes($form, array $entry): bool
+    {
+        $tag = $entry['id_fiche'] ?? '';
+
+        return $this->hasActor($form)
+            && $this->keepPublished($form, [$entry], $this->tagsWith(ActivityPubInbox::REMOTE_ACTOR_URI, $tag), $this->tagsWith(TripleStore::SOURCE_URL_URI, $tag)) !== [];
+    }
+
+    /**
+     * The entries the form publishes as its own: never those mirrored from ActivityPub, and other imports only when its profile shares them.
+     */
+    public function publishedEntries($form, array $entries): array
+    {
+        return $this->keepPublished($form, $entries, $this->tagsWith(ActivityPubInbox::REMOTE_ACTOR_URI), $this->tagsWith(TripleStore::SOURCE_URL_URI));
+    }
+
+    private function keepPublished($form, array $entries, array $mirrored, array $imported): array
+    {
+        $shareImported = $this->profile($form)['share_imported'];
+
+        return array_values(array_filter($entries, function ($entry) use ($mirrored, $imported, $shareImported) {
+            $tag = $entry['id_fiche'] ?? '';
+
+            return empty($entry['read-only'])
+                && !isset($mirrored[$tag])
+                && ($shareImported || !isset($imported[$tag]));
+        }));
+    }
+
+    /**
+     * The entry tags carrying a triple of this property, as array keys, among all entries or for a single tag.
+     */
+    private function tagsWith(string $property, ?string $tag = null): array
+    {
+        return array_fill_keys(array_column($this->tripleStore->getMatching($tag, $property, null, '=', '=', '='), 'resource'), true);
+    }
+
+    /**
      * Tells the followers an entry was created, updated or deleted; a follower that cannot be reached is logged, not fatal.
      */
     public function notifyFollowers($form, $entry, $activityType)

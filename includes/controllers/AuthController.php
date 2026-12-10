@@ -271,6 +271,20 @@ class AuthController extends YesWikiController
         }
     }
 
+    /** Runs $action as $user, then gives the session back to the connected user, keeping its id, its cookies and its CSRF token. */
+    public function actAs(User $user, callable $action)
+    {
+        $connected = $_SESSION['user'] ?? null;
+        $_SESSION['user'] = ['name' => $user['name'], 'lastConnection' => time(), 'remember' => false];
+        $this->loggedUserCache = null;
+        try {
+            return $action();
+        } finally {
+            $_SESSION['user'] = $connected;
+            $this->loggedUserCache = null;
+        }
+    }
+
     /**
      * connect the firstAdmin and return if
      * SHOULD NOT BE USED but, waiting an alternative, this hack exists.

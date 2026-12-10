@@ -7,6 +7,7 @@ use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
+use YesWiki\Bazar\Service\ActivityPubInbox;
 use YesWiki\Bazar\Service\ActivityPubKeyStore;
 use YesWiki\Bazar\Service\ActivityPubLog;
 use YesWiki\Bazar\Service\ActivityPubProfiles;
@@ -67,7 +68,7 @@ class ActivityPubServiceTest extends TestCase
         $tripleStore->method('getMatching')->willReturnCallback(
             fn ($resource, $property) => array_values(array_filter(
                 $this->triples,
-                fn ($t) => $t['resource'] === $resource && $t['property'] === $property
+                fn ($t) => ($resource === null || $t['resource'] === $resource) && $t['property'] === $property
             ))
         );
         $tripleStore->method('create')->willReturnCallback(function ($resource, $property, $value) {
@@ -345,6 +346,41 @@ class ActivityPubServiceTest extends TestCase
         $this->assertSame('https://us.example/files/avatar.png', $activity['object']['icon']['url']);
         $this->assertArrayNotHasKey('@context', $activity['object']);
         $this->assertSame([ActivityPubService::PUBLIC], $activity['to']);
+    }
+
+    /** @return string[] the tags published among a local, a mirrored, a read-only and an RSS entry */
+    private function publishedTags(): array
+    {
+        $this->triples = [
+            ['resource' => 'Mirrored', 'property' => ActivityPubInbox::REMOTE_ACTOR_URI, 'value' => self::THEM],
+            ['resource' => 'Mirrored', 'property' => TripleStore::SOURCE_URL_URI, 'value' => 'https://them.example/notes/1'],
+            ['resource' => 'JustReceived', 'property' => TripleStore::SOURCE_URL_URI, 'value' => 'https://them.example/notes/2'],
+            ['resource' => 'Rss', 'property' => TripleStore::SOURCE_URL_URI, 'value' => 'https://news.example/article'],
+        ];
+        $entries = [['id_fiche' => 'Local'], ['id_fiche' => 'Mirrored'], ['id_fiche' => 'JustReceived', 'read-only' => 1], ['id_fiche' => 'Rss']];
+        $service = $this->service();
+        $published = array_column($service->publishedEntries($this->form(), $entries), 'id_fiche');
+        $oneByOne = array_filter($entries, fn ($entry) => $service->publishes($this->form(), $entry));
+        $this->assertSame($published, array_column($oneByOne, 'id_fiche'));
+
+        return $published;
+    }
+
+    public function testImportedEntriesAreNotPublishedByDefault()
+    {
+        $this->assertSame(['Local'], $this->publishedTags());
+    }
+
+    public function testSharingImportsStillLeavesOutFediversePosts()
+    {
+        $this->profiles['1']['share_imported'] = true;
+
+        $this->assertSame(['Local', 'Rss'], $this->publishedTags());
+    }
+
+    public function testAFormWithoutActorPublishesNoEntry()
+    {
+        $this->assertFalse($this->service()->publishes($this->form(['bn_activitypub_enable' => '0']), ['id_fiche' => 'Local']));
     }
 
     public function testAFormWithoutActorAnnouncesNothing()

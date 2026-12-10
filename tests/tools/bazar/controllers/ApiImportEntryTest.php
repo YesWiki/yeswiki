@@ -2,11 +2,14 @@
 
 namespace YesWiki\Test\Bazar\Controller;
 
+use Symfony\Component\Security\Csrf\CsrfToken;
+use Symfony\Component\Security\Csrf\CsrfTokenManager;
 use YesWiki\Bazar\Controller\ApiController;
 use YesWiki\Bazar\Service\EntryManager;
 use YesWiki\Bazar\Service\FormManager;
 use YesWiki\Core\Controller\AuthController;
 use YesWiki\Core\Service\AclService;
+use YesWiki\Core\Service\RequestGuard;
 use YesWiki\Core\Service\UserManager;
 use YesWiki\Test\Core\YesWikiTestCase;
 
@@ -71,6 +74,27 @@ class ApiImportEntryTest extends YesWikiTestCase
         $this->assertSame(201, $response->getStatusCode());
         $this->assertNotEmpty($this->userManager->getOneByName('ApiImportEntryAdherent'));
         $this->assertCount(1, $this->entryManager->search(['formsIds' => [$this->formId]]));
+    }
+
+    public function testImportingAnAccountLeavesTheImporterConnectedWithTheSameToken()
+    {
+        $token = $this->wiki->services->get(RequestGuard::class)->token();
+        $authController = $this->wiki->services->get(AuthController::class);
+        $this->userManager->create(['name' => 'ApiImportEntryImporter', 'email' => 'api.import.importer@example.com', 'password' => 'a-long-enough-password']);
+        $authController->login($this->userManager->getOneByName('ApiImportEntryImporter'));
+        $session = $_SESSION;
+
+        $this->import([
+            'bf_titre' => self::TITLE,
+            'bf_mail' => 'api.import.entry@example.com',
+            'mot_de_passe_wikini' => 'a-long-enough-password',
+        ]);
+
+        $this->assertSame('ApiImportEntryImporter', $authController->getLoggedUserName());
+        $this->assertEquals($session, $_SESSION);
+        $this->assertTrue($this->wiki->services->get(CsrfTokenManager::class)->isTokenValid(new CsrfToken(RequestGuard::TOKEN_ID, $token)));
+        $entries = $this->entryManager->search(['formsIds' => [$this->formId]]);
+        $this->assertSame('ApiImportEntryAdherent', $this->wiki->GetPageOwner(array_key_first($entries)));
     }
 
     public function testAnImportedLineNeverOverwritesTheEntryHoldingItsTag()
