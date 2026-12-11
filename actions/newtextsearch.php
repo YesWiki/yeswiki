@@ -1,53 +1,34 @@
 <?php
 
 /**
- * Adaptation de l'action textsearch & newtextsearch de wikini pour Yeswiki
- * INFORMATION D'UTILISATION
- * Utilisation {{newtextsearch}} en lieu eet place de {{textsearch}}.
- **/
+ * {{newtextsearch}}: searches the pages and entries, and shows an excerpt around each match.
+ */
 
 use YesWiki\Bazar\Controller\EntryController;
 use YesWiki\Bazar\Service\EntryManager;
 use YesWiki\Bazar\Service\FormManager;
 use YesWiki\Bazar\Service\SearchManager;
-use YesWiki\Core\Service\AclService;
 use YesWiki\Core\Service\DbService;
+use YesWiki\Core\Service\PageManager;
 
-// On récupére ou initialise toutes le varible comme pour textsearch
-// label à afficher devant la zone de saisie
 $label = $this->GetParameter('label', _t('WHAT_YOU_SEARCH') . '&nbsp;: ');
-// largeur de la zone de saisie
 $size = $this->GetParameter('size', '40');
-// texte du bouton
 $button = $this->GetParameter('button', _t('SEARCH'));
-// texte à chercher
 $phrase = $this->GetParameter('phrase', false);
-// séparateur entre les éléments trouvés
 $separator = $this->GetParameter('separator', false);
-// prefixe des tables pour ce wiki
 $prefixe = $this->config['table_prefix'];
-// prefixe des tables pour ce wiki
 $user = $this->GetUser();
-// nombre de pages dont on affiche une partie du contenu
 $maxDisplayedPages = 25;
 
 $entryController = $this->services->get(EntryController::class);
 $entryManager = $this->services->get(EntryManager::class);
 $formManager = $this->services->get(FormManager::class);
 
-// se souvenir si c'était :
-// -- un paramétre de l'action : {{textsearch phrase="Test"}}
-// -- ou du CGI http://example.org/wakka.php?wiki=RechercheTexte&phrase=Test
-//
-// récupérer le paramétre de l'action
 $paramPhrase = htmlspecialchars($phrase, ENT_COMPAT, YW_CHARSET);
-// ou, le cas échéant, récupérer le paramétre du CGI
 if (!$phrase && isset($_GET['phrase'])) {
     $phrase = htmlspecialchars($_GET['phrase'], ENT_COMPAT, YW_CHARSET);
 }
 
-// s'il y a un paramétre d'action "phrase", on affiche uniquement le résultat
-// dans le cas contraire, présenter une zone de saisie
 if (!$paramPhrase) {
     echo $this->FormOpen('', '', 'get');
     echo '<div class="input-prepend input-group input-group-lg">
@@ -64,7 +45,6 @@ if (!$paramPhrase) {
 }
 
 if (!function_exists('displayNewSearchResult')) {
-    /* fonction nécessaire à l'affichage en contexte */
     function displayNewSearchResult($string, $phrase, $needles = [])
     {
         $string = strip_tags($string);
@@ -98,10 +78,7 @@ if (!function_exists('displayNewSearchResult')) {
     }
 }
 
-// lancement de la recherche
 if ($phrase) {
-    // extract needles with values in list
-    // find in values for entries
     $formManager = $this->services->get(FormManager::class);
     $forms = $formManager->getAll();
     $searchManager = $this->services->get(SearchManager::class);
@@ -110,7 +87,6 @@ if ($phrase) {
     $requeteSQLForList = '';
     if (!empty($needles)) {
         $first = true;
-        // generate search
         foreach ($needles as $needle => $results) {
             if (!empty($results)) {
                 if ($first) {
@@ -119,10 +95,7 @@ if ($phrase) {
                     $requeteSQLForList .= ' AND ';
                 }
                 $requeteSQLForList .= '(';
-                // add regexp standard search
                 $requeteSQLForList .= 'body REGEXP \'' . $dbService->escape($needle) . '\'';
-                // add search in list
-                // $results is an array not empty only if list
                 foreach ($results as $result) {
                     $requeteSQLForList .= ' OR ';
                     $escapedPropertyName = $dbService->escape(str_replace('_', '\\_', $result['propertyName']));
@@ -146,22 +119,12 @@ if ($phrase) {
         $requeteSQLForList = ' OR (' . $requeteSQLForList . ') ';
     }
 
-    // get some services
-    $aclService = $this->services->get(AclService::class);
-
-    // Modification de caractère spéciaux
     $phraseFormatted = str_replace(['*', '?'], ['%', '_'], $phrase);
     $phraseFormatted = $dbService->escape($phraseFormatted);
 
-    // Blablabla SQL
-    // TODO retrouver la facon d'afficher les commentaires (AFFICHER_COMMENTAIRES ? '':'AND tag NOT LIKE "comment%"').
+    $resultat = $this->services->get(PageManager::class)->searchReadable("body LIKE \"%{$phraseFormatted}%\"{$requeteSQLForList}", 100);
 
-    $aclRequest = $aclService->updateRequestWithACL();
-
-    $requestfull = "SELECT body, tag FROM {$dbService->prefixTable('pages')} WHERE latest = \"Y\" " . (!empty($aclRequest) ? ' AND ' . $aclRequest : '') .
-        "AND (body LIKE \"%{$phraseFormatted}%\"{$requeteSQLForList}) ORDER BY tag LIMIT 100";
-
-    if ($resultat = $dbService->loadAll($requestfull)) {
+    if ($resultat) {
         $js = $GLOBALS['js'] ?? '';
         if (empty($separator)) {
             echo $this->Format('---- --- **' . _t('SEARCH_RESULTS') . ' [""' . $phrase . '""] :---**');

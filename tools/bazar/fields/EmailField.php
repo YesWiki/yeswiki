@@ -3,7 +3,6 @@
 namespace YesWiki\Bazar\Field;
 
 use Psr\Container\ContainerInterface;
-use YesWiki\Bazar\Controller\ApiController as BazarApiController;
 use YesWiki\Core\Service\AclService;
 
 /**
@@ -71,14 +70,13 @@ class EmailField extends BazarField
     {
         $wiki = $this->getWiki();
         $aclService = $this->getService(AclService::class);
-        $bazarApiController = $this->getService(BazarApiController::class);
 
         $canBeRead = parent::canRead($entry, $userNameForRendering);
 
         if ($canBeRead && $this->getShowContactForm()) {
             $tag = $wiki->GetPageTag();
             if ($tag === 'api') {
-                $canBeRead = $bazarApiController->isEntryViewFastAccessHelper();
+                $canBeRead = false;
             } elseif ($aclService->check($this->getSeeEmailAcls(), $userNameForRendering, true)) {
                 $canBeRead = true;
             } elseif ($tag === $entry['id_fiche']) {
