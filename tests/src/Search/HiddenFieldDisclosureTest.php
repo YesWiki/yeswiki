@@ -3,6 +3,7 @@
 namespace YesWiki\Test\Search;
 
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\HttpFoundation\Request;
 use YesWiki\Content\Entity\PageBody;
 use YesWiki\Content\Field\EmailField;
 use YesWiki\Content\Service\EntryManager;
@@ -11,6 +12,8 @@ use YesWiki\Content\Service\PageManager;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\AuthenticationService;
 use YesWiki\Identity\Service\UserManager;
+use YesWiki\Kernel\Service\CurrentRequest;
+use YesWiki\Kernel\Service\PageContext;
 use YesWiki\Search\Service\SearchManager;
 use YesWiki\Test\Core\YesWikiTestCase;
 
@@ -171,5 +174,37 @@ class HiddenFieldDisclosureTest extends YesWikiTestCase
         $this->assertArrayNotHasKey('bf_secret', $translations);
         $this->assertArrayNotHasKey('bf_mine', $translations);
         $this->assertArrayNotHasKey('bf_mail', $translations);
+    }
+
+    public function testATagSpelledInAnotherCaseServesNoHiddenField(): void
+    {
+        $page = $this->getWiki()->services->get(PageManager::class)->getOne(strtoupper(self::$anonymousTag), null, false);
+
+        $this->assertStringNotContainsString('topsecret', (string)json_encode($page));
+        $this->assertStringNotContainsString('hidden@example.org', (string)json_encode($page));
+    }
+
+    public function testTheApiNeverServesAContactFormEmailWhateverTheQueryStringPretends(): void
+    {
+        $wiki = $this->getWiki();
+        $context = $wiki->services->get(PageContext::class);
+        $tag = $context->getTag();
+        $current = $wiki->services->get(CurrentRequest::class);
+        $request = $current->has() ? $current->get() : null;
+        $context->setTag('api');
+        $current->replace(Request::create('/?api/entries/html/x&fields=html_output&wiki=api/forms/1/entries/csv'));
+        $email = current(array_filter(
+            $wiki->services->get(FormManager::class)->getOne(self::$formId)['prepared'] ?? [],
+            fn ($field) => $field instanceof EmailField
+        ));
+
+        try {
+            $this->assertFalse($email->canRead(['tag' => self::$anonymousTag]));
+        } finally {
+            $context->setTag($tag);
+            if ($request !== null) {
+                $current->replace($request);
+            }
+        }
     }
 }

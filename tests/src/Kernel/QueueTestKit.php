@@ -155,7 +155,7 @@ final class QueueTestKit
             new QueueHandlerLocator($map, new ServiceLocator($services)),
             $journal,
             $recorder,
-            fn (): QueueRequestTrigger => $this->trigger ?? $this->requestTrigger(new QueueSettings(new ParameterBag([]))),
+            $this->currentTrigger(...),
         );
         $this->history = new ScheduleHistory($db, new QueueSchema($db));
         $schedule ??= new class implements ProvidesSchedule {
@@ -168,7 +168,6 @@ final class QueueTestKit
         $watch = new ConfigurationWatch();
         $watch->bind($configurationChanged ?? fn (): bool => $this->configurationChanged);
 
-        // On the real clock whatever the queue's: PHP's limit is read against microtime() (QueuePassLimits).
         $this->passLimits = $passLimits ??= new QueuePassLimitsFactory(new NativeClock());
         $this->hibernation = $hibernation ??= new HibernationService(new ParameterBag(['wiki_status' => 'running']), new FileLocks($locks));
         $this->consumer = new QueueConsumer(
@@ -184,6 +183,12 @@ final class QueueTestKit
             $watch,
             $this->holderLock,
         );
+    }
+
+    /** The trigger at work, or one made with the default settings. */
+    private function currentTrigger(): QueueRequestTrigger
+    {
+        return $this->trigger ?? $this->requestTrigger(new QueueSettings(new ParameterBag([])));
     }
 
     /** The settings of a wiki whose `queue_consumer` parameter says $mode (the environment having been resolved into it). */

@@ -5,8 +5,11 @@ namespace YesWiki\Content\Service;
 use Psr\Container\ContainerInterface;
 use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use YesWiki\Content\Entity\ContributesEntryFields;
+use YesWiki\Identity\Service\AclService;
+use YesWiki\Identity\Service\AuthenticationService;
 use YesWiki\Kernel\Service\TripleStore;
 
+/** Gets more data about an entry, limited to what the current user may see. */
 class EntryExtraFieldsService
 {
     /** The names this service answers for a template or an API response. */
@@ -34,10 +37,14 @@ class EntryExtraFieldsService
         $this->entryId = $entryId;
     }
 
+    /** The extra field $prop of the entry, null when nothing answers it or the entry may not be read. */
     public function get(string $prop): mixed
     {
+        if (!$this->mayRead($this->entryId)) {
+            return null;
+        }
         $methodName = 'get' . $this->snakeToPascal($prop);
-        if (method_exists($this, $methodName)) {
+        if (in_array($prop, self::EXTRA_FIELDS, true) && method_exists($this, $methodName)) {
             return $this->$methodName();
         }
 
@@ -50,21 +57,40 @@ class EntryExtraFieldsService
         return null;
     }
 
+    private function mayRead(string $tag): bool
+    {
+        return trim($tag) !== '' && $this->container->get(AclService::class)->hasAccess('read', $tag);
+    }
+
     private function snakeToPascal(string $string): string
     {
         return str_replace(' ', '', ucwords(str_replace('_', ' ', $string)));
     }
 
     /**
+     * The triples of the entry; a user who is not an admin only gets the ones recorded in their name.
+     *
      * @return list<array<string, mixed>>
      */
     public function getTriples(): array
     {
-        return $this->container->get(TripleStore::class)->getMatching($this->entryId, null, null, '=');
+        $triples = $this->container->get(TripleStore::class)->getMatching($this->entryId, null, null, '=');
+        if ($this->container->get(AclService::class)->isAdmin()) {
+            return $triples;
+        }
+        $userName = $this->container->get(AuthenticationService::class)->getLoggedUser()['name'] ?? '';
+
+        return array_values(array_filter($triples, static function (array $triple) use ($userName): bool {
+            $value = json_decode((string)($triple['value'] ?? ''), true);
+
+            return $userName !== '' && is_array($value) && ($value['user'] ?? null) === $userName;
+        }));
     }
 
     /**
-     * @return array<string, array<string, array<string, mixed>|null>>
+     * The readable entries this entry links to, by field then by tag.
+     *
+     * @return array<string, array<string, array<string, mixed>>>
      */
     public function getLinkedData(): array
     {
@@ -73,18 +99,18 @@ class EntryExtraFieldsService
         $formManager = $this->container->get(FormManager::class);
 
         $entry = $entryManager->getOne($this->entryId);
+        if (empty($entry)) {
+            return [];
+        }
         $entryFields = $formManager->findTypeOfFields($entry['form_id'], ['SelectEntryField', 'CheckboxEntryField']);
         foreach ($entryFields as $field) {
             $prop = $field->getPropertyName();
             $fields[$prop] = [];
             if (!empty($entry[$prop])) {
-                $entries = explode(',', $entry[$prop]);
-                if (count($entries) === 1) {
-                    $val = array_pop($entries);
-                    $fields[$prop][$val] = $entryManager->getOne($entry[$prop]);
-                } else {
-                    foreach ($entries as $val) {
-                        $fields[$prop][$val] = $entryManager->getOne($val);
+                foreach (explode(',', $entry[$prop]) as $val) {
+                    $linked = $this->mayRead($val) ? $entryManager->getOne($val) : null;
+                    if (!empty($linked)) {
+                        $fields[$prop][$val] = $linked;
                     }
                 }
             }
@@ -94,7 +120,7 @@ class EntryExtraFieldsService
     }
 
     /**
-     * @param array<string, array<string, array<string, mixed>|null>> $linkedData
+     * @param array<string, array<string, array<string, mixed>>> $linkedData
      */
     public function appendHtmlData(array $linkedData): string
     {
@@ -102,9 +128,6 @@ class EntryExtraFieldsService
         $htmlData = '';
         foreach ($linkedData as $fieldName => $entries) {
             foreach ($entries as $entry) {
-                if ($entry === null) {
-                    continue;
-                }
                 $htmlData .= str_replace(
                     'data-',
                     'data-' . $fieldName . $sep . $entry['tag'] . $sep,

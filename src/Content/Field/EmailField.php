@@ -4,7 +4,6 @@ namespace YesWiki\Content\Field;
 
 use Psr\Container\ContainerInterface;
 use YesWiki\Content\Attribute\Field;
-use YesWiki\Content\Service\EntryFastAccessService;
 use YesWiki\Identity\Service\AclService;
 
 #[Field(['champs_mail'])]
@@ -79,14 +78,13 @@ class EmailField extends BazarField
     public function canRead($entry, ?string $userNameForRendering = null)
     {
         $aclService = $this->getService(AclService::class);
-        $entryFastAccessService = $this->getService(EntryFastAccessService::class);
 
         $canBeRead = parent::canRead($entry, $userNameForRendering);
 
         if ($canBeRead && $this->getShowContactForm()) {
             $tag = $this->getService(\YesWiki\Kernel\Service\PageContext::class)->getTag();
             if ($tag === 'api') {
-                $canBeRead = $entryFastAccessService->isFastAccessRequest($this->getRequest());
+                $canBeRead = false;
             } elseif ($aclService->check($this->getSeeEmailAcls(), $userNameForRendering, true)) {
                 $canBeRead = true;
             } elseif ($tag === ($entry['tag'] ?? null)) {

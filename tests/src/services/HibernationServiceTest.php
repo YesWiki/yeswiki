@@ -45,10 +45,11 @@ class HibernationServiceTest extends YesWikiTestCase
             putenv($this->previousConfigFile === false ? 'YESWIKI_CONFIG_FILE' : 'YESWIKI_CONFIG_FILE=' . $this->previousConfigFile);
             @unlink($this->configFile);
         }
-        if ($this->lockDir !== null) {
+        $lockDir = $this->lockDir;
+        if ($lockDir !== null) {
             @unlink($this->archiveLock());
             @rmdir(\dirname($this->archiveLock()));
-            @rmdir($this->lockDir);
+            @rmdir($lockDir);
         }
         parent::tearDown();
     }

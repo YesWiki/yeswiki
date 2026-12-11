@@ -62,6 +62,7 @@ class QueueHealthChecksTest extends YesWikiTestCase
 
     protected function setUp(): void
     {
+        $this->getWiki();
         $this->file = tempnam(sys_get_temp_dir(), 'yw-queue-') . '.db';
         $this->clock = new MockClock(new \DateTimeImmutable(self::START));
         $this->db = new DbService(new ParameterBag([

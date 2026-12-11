@@ -34,15 +34,15 @@ final class ColumnsBalancer
             return $this->atFrameBase() ? self::BREAK : '';
         }
         if ($field instanceof ColumnsEndField) {
-            if (empty($this->frames)) {
+            $closes = $this->atFrameBase();
+            $frame = array_pop($this->frames);
+            if ($frame === null) {
                 return '';
             }
-            if ($this->atFrameBase()) {
-                array_pop($this->frames);
-
+            if ($closes) {
                 return self::CLOSE;
             }
-            $this->frames[array_key_last($this->frames)]['pendingEnd'] = true;
+            $this->frames[] = ['base' => $frame['base'], 'pendingEnd' => true];
 
             return '';
         }

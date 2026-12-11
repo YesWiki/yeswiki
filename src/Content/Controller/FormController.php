@@ -435,7 +435,7 @@ class FormController extends YesWikiController
                 if ($this->formIsValid($form) && $this->entryTemplateIsValid((string)$id) && $this->webhooksAreValid((int)$id, $webhooks, $bot['icon'] ?? '')) {
                     $this->formManager->update($this->normalizeFormPropertiesPost($post->all()));
                     $this->saveEntryTemplate((string)$id);
-                    if ($webhooks !== null && $bot !== null) {
+                    if ($webhooks !== null) {
                         $webhooksController = $this->getService(WebhooksController::class);
                         $webhooksController->saveFormWebhooks((int)$id, $webhooks);
                         $webhooksController->saveFormBot((int)$id, $bot['name'], $bot['icon']);

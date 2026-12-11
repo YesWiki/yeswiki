@@ -4,6 +4,7 @@ namespace YesWiki\Identity\Service;
 
 use Psr\Container\ContainerInterface;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
+use YesWiki\Content\Entity\PageType;
 use YesWiki\Content\Service\PageManager;
 use YesWiki\Identity\Exception\BadActivationKeyException;
 use YesWiki\Identity\Exception\UserNameDoesNotExistException;
@@ -213,7 +214,7 @@ class AccountActivationService
         }
         $body = array_merge($body, $fields);
 
-        $pageManager->save($tag, $body, '', true);
+        $pageManager->save($tag, $body, '', true, null, PageType::USER);
     }
 
     private function getBaseUrl(): string

@@ -480,13 +480,13 @@ class UserManager implements UserProviderInterface, PasswordUpgraderInterface, C
 
         if (count($authorizedKeys) > 0) {
             $pageManager = $this->container->get(PageManager::class);
-            $page = $pageManager->getOne($user['name'], null, true, true);
+            $page = $pageManager->getOne($user['name'], null, false, true);
             if ($page) {
                 $body = $page['body'] ?? [];
                 foreach ($authorizedKeys as $key) {
                     $body[$key] = $newValues[$key];
                 }
-                $pageManager->save($user['name'], $body, '', true);
+                $pageManager->save($user['name'], $body, '', true, null, PageType::USER);
                 $this->container->get(AccountGroups::class)->applyUserForm((string)$user['name'], $body);
             }
         }
@@ -645,11 +645,11 @@ class UserManager implements UserProviderInterface, PasswordUpgraderInterface, C
         try {
             $user->setPassword($newHashedPassword);
             $pageManager = $this->container->get(PageManager::class);
-            $page = $pageManager->getOne($user['name'], null, true, true);
+            $page = $pageManager->getOne($user['name'], null, false, true);
             if ($page) {
                 $body = $page['body'] ?? [];
                 $body['password'] = $newHashedPassword;
-                $pageManager->save($user['name'], $body, '', true);
+                $pageManager->save($user['name'], $body, '', true, null, PageType::USER);
             }
         } catch (\Throwable $th) {
             if ($this->container->get(\YesWiki\Kernel\Service\RuntimeConfig::class)->getValue('debug')) {

@@ -85,6 +85,7 @@ class RemoteBackupQueueTest extends YesWikiTestCase
 
     protected function setUp(): void
     {
+        $this->getWiki();
         $this->root = sys_get_temp_dir() . '/yw-remote-root-' . bin2hex(random_bytes(4));
         mkdir($this->root . '/' . ArchiveService::PRIVATE_FOLDER_NAME_IN_ZIP, 0777, true);
         $this->storage = Storage::rootedAt($this->root);

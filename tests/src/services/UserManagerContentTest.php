@@ -87,6 +87,24 @@ class UserManagerContentTest extends YesWikiTestCase
         }
     }
 
+    public function testAnAccountAskedForInAnotherCaseKeepsItsPasswordAndEmailHidden(): void
+    {
+        $services = $this->getWiki()->services;
+        $userManager = $services->get(UserManager::class);
+        $name = 'UserManagerContentTestCase';
+        $this->cleanupUser($userManager, $name);
+
+        try {
+            $userManager->create($name, 'umct-case@example.tld', 'Aa1!aaaaRegression');
+            $page = $services->get(PageManager::class)->getOne(strtolower($name), null, false, false, self::OTHER_VIEWER);
+
+            $this->assertSame('', $page['body']['password'] ?? '');
+            $this->assertSame('', $page['body']['email'] ?? '');
+        } finally {
+            $this->cleanupUser($userManager, $name);
+        }
+    }
+
     public function testEmailAndPreferencesHiddenFromOthersButVisibleToOwnerAndAdmin(): void
     {
         $wiki = $this->getWiki();

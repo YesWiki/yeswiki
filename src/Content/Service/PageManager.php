@@ -1045,9 +1045,9 @@ class PageManager implements CachesTheDatabase
         $userManager = $this->container->get(UserManager::class);
         $guard = $this->container->get(Guard::class);
         $allEntriesTags = empty($tag) ? $entryManager->getAllEntriesTags()
-            : ($entryManager->isEntry($tag) ? [$tag] : null);
+            : ($entryManager->isEntry($tag) ? array_column($pages, 'tag') : null);
         $allUserTags = empty($tag) ? $userManager->getAllUserTags()
-            : ($userManager->isUserTag($tag) ? [$tag] : null);
+            : ($userManager->isUserTag($tag) ? array_column($pages, 'tag') : null);
         if (empty($allEntriesTags) && empty($allUserTags)) {
             return $pages;
         }
