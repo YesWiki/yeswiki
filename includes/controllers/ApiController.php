@@ -940,6 +940,12 @@ class ApiController extends YesWikiController
                 Response::HTTP_BAD_REQUEST
             );
         }
+        if (!$this->wiki->UserIsAdmin() && !$this->getService(AclService::class)->hasAccess('read', (string)$resource)) {
+            return new ApiResponse(
+                ['error' => 'Not authorized to mark a page you cannot read !'],
+                Response::HTTP_FORBIDDEN
+            );
+        }
         if (empty($username)) {
             $username = $this->getService(AuthController::class)->getLoggedUser()['name'];
         }

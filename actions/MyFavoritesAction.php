@@ -4,6 +4,7 @@ use YesWiki\Bazar\Field\ImageField;
 use YesWiki\Bazar\Service\EntryManager;
 use YesWiki\Bazar\Service\FormManager;
 use YesWiki\Core\Controller\AuthController;
+use YesWiki\Core\Service\AclService;
 use YesWiki\Core\Service\FavoritesManager;
 use YesWiki\Core\Service\PageManager;
 use YesWiki\Core\Service\TemplateEngine;
@@ -60,7 +61,11 @@ class MyFavoritesAction extends YesWikiAction
 
     private function updateFavoritesWithTitleImagesAndEntries(array &$favorites)
     {
+        $aclService = $this->getService(AclService::class);
         foreach ($favorites as $key => $favorite) {
+            if (!$aclService->hasAccess('read', $favorite['resource'])) {
+                continue;
+            }
             if ($this->entryManager->isEntry($favorite['resource'])) {
                 $entry = $this->entryManager->getOne($favorite['resource']);
                 if (!empty($entry)) {

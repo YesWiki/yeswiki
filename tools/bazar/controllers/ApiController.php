@@ -399,26 +399,6 @@ class ApiController extends YesWikiController
             && !empty($get['fields']) && $get['fields'] == 'html_output';
     }
 
-    /**
-     * helper to check if EntryView fast access for Bazar/Service/Guard.
-     *
-     * @param bool
-     */
-    public function isEntryViewFastAccessHelper(): bool
-    {
-        $queryAll = $this->getRequest()->query->all();
-        $route = array_key_first($queryAll);
-        if (substr($route, strlen('api/entries/html'), 1) == '/') {
-            $output = substr($route, strlen('api/entries/'), strlen('html'));
-            $selectedEntries = substr($route, strlen('api/entries/html/'));
-        } else {
-            $output = '';
-            $selectedEntries = '';
-        }
-
-        return $this->isEntryViewFastAccess($output, $selectedEntries, $queryAll);
-    }
-
     public function getAllSemanticEntries($formId, $entries)
     {
         $form = $this->getService(FormManager::class)->getOne($formId);

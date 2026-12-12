@@ -5,6 +5,7 @@ namespace YesWiki\Tags\Service;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use YesWiki\Core\Service\AclService;
 use YesWiki\Core\Service\DbService;
+use YesWiki\Core\Service\PageManager;
 use YesWiki\Core\Service\TripleStore;
 use YesWiki\Security\Controller\SecurityController;
 use YesWiki\Wiki;
@@ -115,7 +116,7 @@ class TagsManager
 
             $requete = 'SELECT * FROM ' . $this->dbService->prefixTable('pages') . " WHERE latest = 'Y' and comment_on = '' " . $this->aclService->readableFilterSql() . $req;
 
-            return $this->dbService->loadAll($requete);
+            return $this->guarded($this->dbService->loadAll($requete));
         }
         // recuperation des pages wikis
         $sql = 'SELECT * FROM ' . $this->dbService->prefixTable('pages');
@@ -132,6 +133,11 @@ class TagsManager
 
         $sql .= ' ORDER BY tag ASC';
 
-        return $this->dbService->loadAll($sql);
+        return $this->guarded($this->dbService->loadAll($sql));
+    }
+
+    private function guarded(array $pages): array
+    {
+        return $this->wiki->services->get(PageManager::class)->checkEntriesACL($pages);
     }
 }

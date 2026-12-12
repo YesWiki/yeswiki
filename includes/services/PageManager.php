@@ -13,6 +13,8 @@ use YesWiki\Wiki;
 
 class PageManager
 {
+    private const SEARCH_BATCH = 100;
+
     protected $aclService;
     protected $authController;
     protected $dbService;
@@ -24,7 +26,7 @@ class PageManager
     protected $userManager;
     protected $wiki;
 
-    protected $ownersCache; // different cache because to set at the same time to prevent infinite loop
+    protected $ownersCache;
     protected $pageCache;
 
     public function __construct(
@@ -64,24 +66,19 @@ class PageManager
      */
     public function getOne($tag, $time = null, $cache = true, $bypassAcls = false, ?string $userNameForCheckingACL = null, ?string $lang = null): ?array
     {
-        // retrieve from cache
         if (!$bypassAcls && !$time && $cache && empty($userNameForCheckingACL) && (($cachedPage = $this->getCached($tag)) !== false)) {
             if ($cachedPage and !isset($cachedPage['metadatas'])) {
                 $cachedPage['metadatas'] = $this->getMetadata($tag);
-                // save page with metadatas
                 $this->cache($cachedPage, $tag);
             }
             $page = $cachedPage;
         } else {
-            // load page
             $timeQuery = $time ? "time = '{$this->dbService->escape($time)}'" : "latest = 'Y'";
             $page = $this->dbService->loadSingle("
                 SELECT * FROM {$this->dbService->prefixTable('pages')} 
                 WHERE tag = '{$this->dbService->escape($tag)}' AND {$timeQuery}
                 LIMIT 1
             ");
-
-            // set ownersCache before using guard
             $this->cacheOwner($page);
 
             if ($page) {
@@ -91,12 +88,9 @@ class PageManager
             if (!$bypassAcls) {
                 $page = $this->checkEntriesACL([$page], $tag, $userNameForCheckingACL)[0];
             }
-
-            // cache result
             if (!$bypassAcls && !$time) {
                 $this->cache($page, $tag);
             } else {
-                // owner in pageCache could be different from ownersCache so unset
                 $this->unsetCacheOwner($page);
             }
         }
@@ -269,8 +263,6 @@ class PageManager
         $sqlRequest = <<<SQL
             SELECT tag,owner FROM {$this->dbService->prefixTable('pages')} WHERE LATEST = 'Y'
         SQL;
-
-        // append request to filter on acls during the request
         if (!$this->wiki->UserIsAdmin()) {
             $aclRequest = $this->aclService->updateRequestWithACL();
             $sqlRequest .= !empty($aclRequest) ? ' AND ' . $aclRequest : '';
@@ -279,7 +271,6 @@ class PageManager
         $pages = $this->dbService->loadAll($sqlRequest);
 
         return array_map(function ($page) {
-            // cache page's owner to prevent reload of page from sql or infinite loop in some case
             $this->cacheOwner($page);
 
             return $page['tag'];
@@ -302,7 +293,49 @@ class PageManager
 
     public function searchFullText($phrase): array
     {
-        return $this->dbService->loadAll('select * from' . $this->dbService->prefixTable('pages') . "where latest = 'Y' and (body LIKE '%" . $this->dbService->escape($phrase) . "%' OR tag LIKE '%" . $this->dbService->escape($phrase) . "%')");
+        $escapedPhrase = $this->dbService->escape($phrase);
+
+        return $this->searchReadable("body LIKE '%{$escapedPhrase}%' OR tag LIKE '%{$escapedPhrase}%'");
+    }
+
+    /** The latest pages matching an SQL condition on `tag` and `body`, as the current user may read them: a match on a hidden field does not count. */
+    public function searchReadable(string $condition, ?int $limit = null): array
+    {
+        $guard = $this->wiki->services->get(Guard::class);
+        $acl = $this->aclService->updateRequestWithACL();
+        $request = "SELECT * FROM {$this->dbService->prefixTable('pages')} WHERE latest = 'Y'"
+            . (empty($acl) ? '' : " AND {$acl}")
+            . " AND ({$condition}) ORDER BY tag, id";
+        $found = [];
+        $offset = 0;
+        do {
+            $rows = $this->dbService->loadAll($request . ' LIMIT ' . self::SEARCH_BATCH . " OFFSET {$offset}");
+            foreach ($rows as $row) {
+                $this->cacheOwner($row);
+                if (!$this->aclService->hasAccess('read', $row['tag'])) {
+                    continue;
+                }
+                $page = $guard->checkAcls($row, $row['tag']);
+                if ($page['body'] === $row['body'] || $this->pageMatches($page, $condition)) {
+                    $found[] = $page;
+                }
+                if ($limit !== null && count($found) >= $limit) {
+                    return $found;
+                }
+            }
+            $offset += self::SEARCH_BATCH;
+        } while (count($rows) === self::SEARCH_BATCH);
+
+        return $found;
+    }
+
+    /** Whether $page, as given rather than as stored, matches an SQL condition on `tag` and `body`. */
+    private function pageMatches(array $page, string $condition): bool
+    {
+        $tag = $this->dbService->escape($page['tag']);
+        $body = $this->dbService->escape($page['body']);
+
+        return !empty($this->dbService->loadSingle("SELECT 1 AS found FROM (SELECT '{$tag}' AS tag, '{$body}' AS body) AS seen WHERE ({$condition})"));
     }
 
     public function getWanted(): array
@@ -380,61 +413,38 @@ class PageManager
             return 1;
         }
         $user = $this->authController->getLoggedUserName();
-
-        // check bypass of rights or write privilege
         $rights = $bypass_acls || ($comment_on ? $this->aclService->hasAccess(
             'comment',
             $comment_on
         ) : $this->aclService->hasAccess('write', $tag));
 
         if ($rights) {
-            // is page new?
             if (!$oldPage = $this->getOne($tag)) {
-                // LoadACL (if defined by acls)
                 $defaultWrite = $this->aclService->load($tag, 'write', true)['list'];
                 $defaultRead = $this->aclService->load($tag, 'read', true)['list'];
                 $defaultComment = $this->aclService->load($tag, 'comment', true)['list'];
-
-                // create default write acl. store empty write ACL for comments.
                 $this->aclService->save($tag, 'write', $comment_on ? $user : $defaultWrite);
-
-                // create default read acl
                 $this->aclService->save($tag, 'read', $defaultRead);
-
-                // create default comment acl.
                 $this->aclService->save($tag, 'comment', $comment_on ? '' : $defaultComment);
-
-                // current user is owner; if user is logged in! otherwise, no owner.
                 if ($this->authController->getLoggedUser()) {
                     $owner = $user;
                 } else {
                     $owner = '';
                 }
             } else {
-                // aha! page isn't new. keep owner!
                 $owner = $oldPage['owner'];
-
-                // ...and comment_on, eventualy?
                 if ($comment_on == '') {
                     $comment_on = $oldPage['comment_on'];
                 }
-
-                // don't save if body didn't change
                 if (rtrim($oldPage['body']) == rtrim($body)) {
                     return 0;
                 }
             }
-
-            // set all other revisions to old
             $this->dbService->query('UPDATE' . $this->dbService->prefixTable('pages') . "SET latest = 'N' WHERE tag = '" . $this->dbService->escape($tag) . "'");
-
-            // use forcedDate when present, but only in the exact shape every caller produces, so no request value reaches the SQL
             $time = 'now()';
             if (!empty($forcedDate) && preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', (string)$forcedDate) === 1) {
                 $time = '"' . $forcedDate . '"';
             }
-
-            // add new revision
             $this->dbService->query('INSERT INTO' . $this->dbService->prefixTable('pages') . "SET tag = '" . $this->dbService->escape($tag) . "', " . ($comment_on ? "comment_on = '" . $this->dbService->escape($comment_on) . "', " : '') . 'time = ' . $time . ', ' . "owner = '" . $this->dbService->escape($owner) . "', user = '" . $this->dbService->escape($user) . "', latest = 'Y', body = '" . $this->dbService->escape(chop($body)) . "', body_r = ''");
 
             unset($this->pageCache[$tag]);
@@ -534,29 +544,22 @@ class PageManager
     }
 
     /**
-     * use Guard to checkACL for entries.
+     * Blanks the entry fields the reader may not read, in rows loaded straight from the pages table.
      *
      * @param string|null $userNameForCheckingACL if empty uses the connected user
-     *
-     * @return array $pages
      */
-    private function checkEntriesACL(array $pages, ?string $tag = null, ?string $userNameForCheckingACL = null): array
+    public function checkEntriesACL(array $pages, ?string $tag = null, ?string $userNameForCheckingACL = null): array
     {
         if ($this->wiki->UserIsAdmin($userNameForCheckingACL)) {
-            // do not check following tests to be faster because admins can see anything
             return $pages;
         }
-
-        // affect cache before checking acls
         foreach ($pages as $page) {
             $this->cacheOwner($page);
         }
-
-        // not possible to init the EntryManager or Guard in the constructor because of circular reference problem
         $entryManager = $this->wiki->services->get(EntryManager::class);
         $guard = $this->wiki->services->get(Guard::class);
         $allEntriesTags = empty($tag) ? $entryManager->getAllEntriesTags()
-            : ($entryManager->isEntry($tag) ? [$tag] : null);
+            : ($entryManager->isEntry($tag) ? array_column(array_filter($pages), 'tag') : null);
         if (empty($allEntriesTags)) {
             return $pages;
         }

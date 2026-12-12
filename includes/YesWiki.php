@@ -822,7 +822,9 @@ class Wiki
 
     public function Format($text, $formatter = 'wakka', $pageTag = '')
     {
-        return $this->services->get(Performer::class)->run($formatter, 'formatter', compact('text'));
+        $runActions = empty($pageTag) || empty($this->page['comment_on']) || strcasecmp($this->page['tag'] ?? '', $pageTag) !== 0;
+
+        return $this->services->get(Performer::class)->run($formatter, 'formatter', compact('text', 'runActions'));
     }
 
     /**

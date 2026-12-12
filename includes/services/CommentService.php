@@ -127,7 +127,7 @@ class CommentService implements EventSubscriberInterface
             $oldPageArray = $GLOBALS['wiki']->page;
             $GLOBALS['wiki']->tag = $comment['tag'];
             $GLOBALS['wiki']->page = $comment;
-            $com['body'] = $GLOBALS['wiki']->Format($comment['body']);
+            $com['body'] = $this->formatBody($comment['body']);
             $GLOBALS['wiki']->tag = $oldPage;
             $GLOBALS['wiki']->page = $oldPageArray;
             $this->setUserData($comment, 'user', $com);
@@ -241,6 +241,12 @@ class CommentService implements EventSubscriberInterface
         return $comments;
     }
 
+    /** Formats a comment body as wiki text, showing its actions as plain text instead of running them. */
+    public function formatBody(string $body): string
+    {
+        return $this->wiki->services->get(Performer::class)->run('wakka', 'formatter', ['text' => $body, 'runActions' => false]);
+    }
+
     public function getCommentList($tag, $first = true, $comments = null)
     {
         $com = [];
@@ -253,7 +259,7 @@ class CommentService implements EventSubscriberInterface
                 $com['comments'][$i]['tag'] = $comment['tag'];
                 $com['comments'][$i]['commentOn'] = $comment['comment_on'];
                 $com['comments'][$i]['rawbody'] = $comment['body'];
-                $com['comments'][$i]['body'] = $this->wiki->Format($comment['body']);
+                $com['comments'][$i]['body'] = $this->formatBody($comment['body']);
                 $this->setUserData($comment, 'user', $com['comments'][$i]);
                 $this->setUserData($comment, 'owner', $com['comments'][$i]);
                 $com['comments'][$i]['date'] = 'le ' . date('d.m.Y à H:i:s', strtotime($comment['time']));

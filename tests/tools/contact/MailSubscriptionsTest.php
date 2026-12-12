@@ -154,9 +154,17 @@ class MailSubscriptionsTest extends YesWikiTestCase
         $this->assertStringNotContainsString('mail-period', $pageMail['html']);
     }
 
+    public function testAPageASubscriberCannotReadIsNotSentToThem()
+    {
+        $this->wiki->services->get(AclService::class)->save(self::OTHER_PAGE_TAG, 'read', '@admins');
+        $this->subscriptions->subscribe(self::OTHER_PAGE_TAG, self::ANN, 'day');
+
+        $this->assertSame([], $this->sendCapturing('day'));
+    }
+
     private function sendCapturing(string $period): array
     {
-        $service = new class($this->wiki->services->get(TripleStore::class), $this->wiki->services->get(PageManager::class), $this->userManager, $this->wiki) extends MailSubscriptions {
+        $service = new class($this->wiki->services->get(TripleStore::class), $this->wiki->services->get(PageManager::class), $this->userManager, $this->wiki, $this->wiki->services->get(AclService::class)) extends MailSubscriptions {
             public array $mails = [];
 
             protected function deliver(string $email, string $subject, string $text, string $html): bool
