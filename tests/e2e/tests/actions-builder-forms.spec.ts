@@ -44,6 +44,9 @@ test("a list offers this wiki's forms, and writes the one picked", async ({
   await toolbarButton(page, 'yw-component').click()
   await expect(page.locator(PANEL)).toBeVisible()
   await page.locator(`${PANEL} input[type="text"]`).first().fill('Cartes')
+  await expect(
+    page.locator(`${PANEL} [data-ab-component="section"]`),
+  ).toHaveCount(0)
   await page
     .locator(`${PANEL} .actions-builder-panel__component`)
     .first()
@@ -372,6 +375,9 @@ test('the form picker at the bottom of the rail shows every form in the rail its
 
   await toolbarButton(page, 'yw-component').click()
   await page.locator(`${PANEL} input[type="text"]`).first().fill('création')
+  await expect(
+    page.locator(`${PANEL} [data-ab-component="section"]`),
+  ).toHaveCount(0)
   await page
     .locator(`${PANEL} .actions-builder-panel__component`)
     .first()

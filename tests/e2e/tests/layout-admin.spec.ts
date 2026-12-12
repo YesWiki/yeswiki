@@ -15,7 +15,8 @@ const saveLayout = async (page: Page) => {
   const saved = page.waitForResponse(
     (response) =>
       response.request().method() === 'POST' &&
-      response.url().includes('admin/layout'),
+      response.url().includes('admin/layout') &&
+      !response.url().includes('admin/layout/preview'),
   )
   await page.locator('.yw-layout__save button[type="submit"]').click()
   await saved
