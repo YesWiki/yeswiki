@@ -3,6 +3,7 @@
 namespace YesWiki\Content\Action;
 
 use YesWiki\Content\Service\FileManager;
+use YesWiki\Content\Service\PositioningRewriter;
 use YesWiki\Core\YesWikiAction;
 use YesWiki\Files\Service\AttachedFilePaths;
 use YesWiki\Files\Service\ImageResizer;
@@ -18,7 +19,9 @@ use YesWiki\Kernel\Service\PerformableArguments;
 use YesWiki\Kernel\Service\RuntimeConfig;
 use YesWiki\Kernel\Service\UrlFormatter;
 use YesWiki\Render\Service\ActionRunner;
+use YesWiki\Render\Service\CustomTemplateService;
 use YesWiki\Render\Service\MarkdownFormatterService;
+use YesWiki\Render\Service\TemplateEngine;
 use YesWiki\Render\Service\TemplateHelperService;
 
 /**
@@ -26,6 +29,13 @@ use YesWiki\Render\Service\TemplateHelperService;
  */
 class AttachAction extends YesWikiAction implements RegisteredAction, ProvidesComponents
 {
+    /** The picture templates core ships in templates/attach/, by name. */
+    public const SHIPPED_TEMPLATES = [
+        'card' => 'AB_attach_template_card',
+        'banner' => 'AB_attach_template_banner',
+        'circle' => 'AB_attach_template_circle',
+    ];
+
     public static function performableName(): string
     {
         return 'attach';
@@ -41,7 +51,7 @@ class AttachAction extends YesWikiAction implements RegisteredAction, ProvidesCo
                 ->description(_t('AB_attach_attach_description'))
                 ->previewHeight('400px')
                 ->notOffered()
-                ->group(self::pictureSettings())
+                ->group($this->pictureSettings())
                 ->settings(
                     Setting::file('file')
                         ->label(_t('AB_attach_file_label')),
@@ -83,11 +93,34 @@ class AttachAction extends YesWikiAction implements RegisteredAction, ProvidesCo
         ];
     }
 
+    /** @return array<string, string> the ways a picture can be shown, the shipped ones then the wiki's own `attach/*.twig` overrides */
+    private function templateChoices(): array
+    {
+        $choices = ['' => _t('AB_attach_template_image')];
+        foreach (self::SHIPPED_TEMPLATES as $name => $label) {
+            $choices[$name] = _t($label);
+        }
+        foreach ($this->getService(CustomTemplateService::class)->overrides() as $override) {
+            if ($override['namespace'] === CustomTemplateService::CORE_NAMESPACE && !$override['shipped']
+                && preg_match('#^attach/([\w-]+)\.twig$#', $override['target'], $name) === 1) {
+                $choices[$name[1]] ??= $name[1];
+            }
+        }
+
+        return $choices;
+    }
+
     /** The settings that only mean something once the file is a picture (or a PDF). */
-    private static function pictureSettings(): SettingGroup
+    private function pictureSettings(): SettingGroup
     {
         return SettingGroup::named(
             _t('AB_attach_commons_title'),
+            Setting::choice('template', $this->templateChoices())
+                ->label(_t('AB_attach_template_label'))
+                ->default('')
+                ->showIf([
+                    'file' => '\\.(png|jpg|jpeg|gif|svg|webp)$',
+                ]),
             Setting::url('link')
                 ->label(_t('AB_attach_link_label'))
                 ->default('https://')
@@ -133,15 +166,15 @@ class AttachAction extends YesWikiAction implements RegisteredAction, ProvidesCo
             Setting::cssClass('class')
                 ->label(_t('AB_attach_class_label'))
                 ->subSettings(
-                    Setting::choice('position', [
-                        '' => _t('AB_attach_class_position_none'),
-                        'left' => _t('AB_attach_class_position_left'),
-                        'center' => _t('AB_attach_class_position_center'),
-                        'right' => _t('AB_attach_class_position_right'),
+                    Setting::choice('captionstyle', [
+                        '' => _t('AB_attach_caption_below'),
+                        'caption-overlay' => _t('AB_attach_caption_overlay'),
                     ])
-                    ->label(_t('AB_attach_class_position_label'))
+                    ->label(_t('AB_attach_caption_style_label'))
+                    ->default('')
                     ->showIf([
-                        'file' => '\\.(png|jpg|jpeg|gif|pdf|svg|webp)$',
+                        'file' => '\\.(png|jpg|jpeg|gif|svg|webp)$',
+                        'caption' => 'notNull',
                     ]),
                     Setting::choice('displaylink', [
                         '' => _t('AB_attach_class_displaylink_default'),
@@ -150,27 +183,16 @@ class AttachAction extends YesWikiAction implements RegisteredAction, ProvidesCo
                     ])
                     ->label(_t('AB_attach_class_displaylink_label'))
                     ->default(''),
-                    Setting::checkbox('lightshadow')
-                    ->label(_t('AB_attach_class_effect_lightshadow'))
+                    Setting::choice('effect', [
+                        '' => _t('AB_attach_effect_none'),
+                        'whiteborder' => _t('AB_attach_class_effect_whiteborder'),
+                        'zoom' => _t('AB_attach_class_effect_zoom'),
+                    ])
+                    ->label(_t('AB_attach_effect_label'))
                     ->default('')
                     ->showIf([
                         'file' => '\\.(png|jpg|jpeg|gif|svg|webp)$',
-                    ])
-                    ->checkedValues('lightshadow', ''),
-                    Setting::checkbox('whiteborder')
-                    ->label(_t('AB_attach_class_effect_whiteborder'))
-                    ->default('')
-                    ->showIf([
-                        'file' => '\\.(png|jpg|jpeg|gif|svg|webp)$',
-                    ])
-                    ->checkedValues('whiteborder', ''),
-                    Setting::checkbox('zoom')
-                    ->label(_t('AB_attach_class_effect_zoom'))
-                    ->default('')
-                    ->showIf([
-                        'file' => '\\.(png|jpg|jpeg|gif|svg|webp)$',
-                    ])
-                    ->checkedValues('zoom', ''),
+                    ]),
                 ),
         )->width('40%');
     }
@@ -253,11 +275,11 @@ class AttachAction extends YesWikiAction implements RegisteredAction, ProvidesCo
             $request->error = $this->errorMessage(_t('ATTACH_PARAM_HEIGHT_NOT_NUMERIC'));
         }
 
-        if ($this->arg('class')) {
-            foreach (explode(' ', (string)$this->arg('class')) as $c) {
-                $request->classes .= ' ' . trim($c);
-            }
+        $classes = PositioningRewriter::withoutPositioning('attach', (string)$this->arg('class'));
+        if ($classes !== '') {
+            $request->classes .= ' ' . $classes;
         }
+        $request->template = (string)$this->arg('template');
 
         $config = $this->getService(RuntimeConfig::class);
         switch ($this->arg('size')) {
@@ -374,15 +396,23 @@ class AttachAction extends YesWikiAction implements RegisteredAction, ProvidesCo
             }
         }
 
-        $notAligned = strpos($request->classes, 'left') === false
-            && strpos($request->classes, 'right') == false
-            && strpos($request->classes, 'center') == false;
+        if (preg_match('/^[\w-]+$/', $request->template) === 1 && $this->getService(TemplateEngine::class)->hasTemplate('@core/attach/' . $request->template . '.twig')) {
+            return $this->render('@core/attach/' . $request->template . '.twig', [
+                'image' => $img,
+                'caption' => $caption,
+                'legend' => $legend,
+                'linkOpen' => $link ?? '',
+                'linkClose' => $link !== null ? '</a>' : '',
+                'classes' => trim(str_replace('attached_file', '', $request->classes)),
+                'data' => $data,
+            ]);
+        }
 
-        return ($notAligned ? '<div>' : '')
+        return '<div>'
             . ($link ?? '')
             . '<figure class="' . htmlspecialchars($request->classes, ENT_QUOTES) . "\" $data>$img$caption$legend</figure>"
             . ($link !== null ? '</a>' : '')
-            . ($notAligned ? '</div>' : '');
+            . '</div>';
     }
 
     private function asLink(AttachRequest $request, string $fullFilename): string
@@ -415,18 +445,6 @@ class AttachAction extends YesWikiAction implements RegisteredAction, ProvidesCo
             $arguments->set('maxwidth', $arguments->get('width'));
         }
 
-        $newClass = '';
-        foreach (['right', 'left'] as $side) {
-            if (strstr($request->classes, $side)) {
-                $newClass = strstr($request->classes, 'pull-' . $side)
-                    ? str_replace($side, '', $request->classes)
-                    : str_replace($side, 'pull-' . $side, $request->classes);
-            }
-        }
-        if ($newClass !== '') {
-            $arguments->set('class', $newClass);
-        }
-
         return $this->getService(ActionRunner::class)->action('pdf', $arguments->all());
     }
 }
@@ -444,6 +462,8 @@ final class AttachRequest
     public string $desc = '';
     public string $link = '';
     public string $caption = '';
+
+    public string $template = '';
     public string $legend = '';
     public string $nofullimagelink = '';
     public string $classes = 'attached_file';

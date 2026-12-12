@@ -2,6 +2,7 @@
 
 namespace YesWiki\Render\Action;
 
+use YesWiki\Content\Service\PositioningRewriter;
 use YesWiki\Core\YesWikiAction;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Kernel\Component\Category;
@@ -74,11 +75,9 @@ class ButtonAction extends YesWikiAction implements RegisteredAction, ProvidesCo
                             ])
                             ->label(_t('AB_buttons_action_button_modal_label'))
                             ->hint(_t('AB_buttons_action_button_modal_hint')),
-                            Setting::choice('pull', [
-                                'pull-right' => _t('AB_buttons_action_button_pull_right'),
-                                'btn-block' => _t('AB_buttons_action_button_pull_block'),
-                            ])
-                            ->label(_t('AB_buttons_action_button_pull_label')),
+                            Setting::checkbox('pull')
+                            ->label(_t('AB_buttons_action_button_pull_block'))
+                            ->checkedValues('btn-block', ''),
                             Setting::choice('new-window', [
                                 'new-window' => _t('AB_buttons_action_button_new_window_yes'),
                             ])
@@ -134,7 +133,7 @@ class ButtonAction extends YesWikiAction implements RegisteredAction, ProvidesCo
             $icon = $icon . ' ';
         }
 
-        $class = $this->getService(PerformableArguments::class)->get('class');
+        $class = PositioningRewriter::withoutPositioning('button', (string)$this->getService(PerformableArguments::class)->get('class'));
         $class .= (!empty($class) ? ' ' : '') . 'yw-btn';
 
         $datasize = '';

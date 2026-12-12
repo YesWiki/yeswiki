@@ -4,8 +4,8 @@
     <h2 class="yw-rail__title">{{ _t('EDITOR_APPEARANCE') }}</h2>
     <button type="button" class="yw-close" data-yw-appearance-close aria-label="{{ _t('ACTION_BUILDER_CLOSE') }}">&times;</button>
   </div>
-  <form class="yw-appearance-panel__form" data-yw-appearance-form>
-    {% set steps = { '': '—', '0': '0', '1': 'XS', '2': 'S', '3': 'M', '4': 'L', '5': 'XL' } %}
+  {% set steps = { '': _t('EDITOR_APPEARANCE_AUTO'), '0': '0', '1': 'XS', '2': 'S', '3': 'M', '4': 'L', '5': 'XL' } %}
+  <form class="yw-appearance-panel__form" data-yw-appearance-form data-yw-spacing-labels="{{ steps|json_encode }}">
     {% set sides = { t: _t('EDITOR_APPEARANCE_TOP'), b: _t('EDITOR_APPEARANCE_BOTTOM'), l: _t('EDITOR_APPEARANCE_LEFT'), r: _t('EDITOR_APPEARANCE_RIGHT') } %}
     <fieldset class="yw-appearance-panel__group">
       <legend>{{ _t('EDITOR_APPEARANCE_BACKGROUND') }}</legend>
@@ -62,23 +62,52 @@
       </div>
     </fieldset>
 
+    <fieldset class="yw-appearance-panel__group">
+      <legend>{{ _t('EDITOR_APPEARANCE_SHADOW') }}</legend>
+      <div class="yw-appearance-panel__choices">
+        {% for value, label in { sm: _t('EDITOR_APPEARANCE_SHADOW_SM'), lg: _t('EDITOR_APPEARANCE_SHADOW_LG') } %}
+          <label><input type="radio" name="shadow" value="{{ value }}" data-yw-appearance-toggle><span>{{ label }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+
     {% for kind, title in { m: _t('EDITOR_APPEARANCE_MARGIN'), p: _t('EDITOR_APPEARANCE_PADDING') } %}
-      <fieldset class="yw-appearance-panel__group">
-        <legend>{{ title }}</legend>
-        <div class="yw-appearance-panel__sides">
+      <fieldset class="yw-appearance-panel__group yw-spacing" data-yw-spacing="{{ kind }}">
+        <legend class="yw-spacing__legend">
+          <span>{{ title }}</span>
+          <button type="button" class="yw-spacing__link" data-yw-spacing-link aria-pressed="true" title="{{ _t('EDITOR_APPEARANCE_SIDES_LINKED') }}" data-title-linked="{{ _t('EDITOR_APPEARANCE_SIDES_LINKED') }}" data-title-unlinked="{{ _t('EDITOR_APPEARANCE_SIDES_UNLINKED') }}">{{ icon('link', 'yw-spacing__linked') }}{{ icon('link-off', 'yw-spacing__unlinked') }}</button>
+        </legend>
+        <label class="yw-spacing__row" data-yw-spacing-all>
+          <span class="sr-only">{{ title }}</span>
+          <input type="range" min="0" max="6" step="1" value="0" data-yw-spacing-range="{{ kind }}" list="yw-spacing-steps">
+          <output data-yw-spacing-output>{{ steps[''] }}</output>
+        </label>
+        <div class="yw-spacing__sides" data-yw-spacing-sides hidden>
           {% for side, label in sides %}
-            <label>
+            <label class="yw-spacing__row">
               <span>{{ label }}</span>
-              <select class="yw-input" name="{{ kind ~ side }}">
-                {% for value, step in steps %}
-                  <option value="{{ value }}">{{ step }}</option>
-                {% endfor %}
-              </select>
+              <input type="range" min="0" max="6" step="1" value="0" name="{{ kind ~ side }}" list="yw-spacing-steps">
+              <output data-yw-spacing-output>{{ steps[''] }}</output>
             </label>
           {% endfor %}
         </div>
       </fieldset>
     {% endfor %}
+    <datalist id="yw-spacing-steps">{% for i in 0..6 %}<option value="{{ i }}"></option>{% endfor %}</datalist>
+
+    <fieldset class="yw-appearance-panel__group">
+      <legend>{{ _t('EDITOR_APPEARANCE_ANIMATION') }}</legend>
+      <div class="yw-appearance-panel__animation">
+        <select class="yw-input" name="animation">
+          <option value="">{{ _t('EDITOR_APPEARANCE_NONE') }}</option>
+          {% for value in ['fade', 'up', 'left', 'right', 'zoom'] %}
+            <option value="{{ value }}">{{ _t('EDITOR_APPEARANCE_ANIMATION_' ~ value|upper) }}</option>
+          {% endfor %}
+        </select>
+        <button type="button" class="yw-btn yw-btn--quiet yw-btn--sm" data-yw-appearance-replay title="{{ _t('EDITOR_ANIMATION_REPLAY') }}" aria-label="{{ _t('EDITOR_ANIMATION_REPLAY') }}">{{ icon('player-play') }}</button>
+      </div>
+      <p class="yw-appearance-panel__note" data-yw-reduced-motion-note hidden>{{ _t('EDITOR_ANIMATION_REDUCED_MOTION') }}</p>
+    </fieldset>
 
     <div class="yw-appearance-panel__actions">
       <button type="button" class="yw-btn yw-btn--quiet yw-btn--sm" data-yw-appearance-reset>{{ _t('EDITOR_APPEARANCE_RESET') }}</button>

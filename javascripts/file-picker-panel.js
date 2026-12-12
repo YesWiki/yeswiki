@@ -536,7 +536,6 @@ export default class {
         val('attach_link_text'),
       displayPdf: val('attach_action_display_pdf') === '1',
       size: val('attach_imagesize'),
-      align: val('attach_align'),
       effects: Array.from(
         form.querySelectorAll('[name="attach_css_class"]:checked'),
       ).map((element) => element.value),

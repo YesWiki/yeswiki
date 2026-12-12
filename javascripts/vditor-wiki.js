@@ -24,6 +24,7 @@ import {
   dropOrphanWidthLines,
   isConfigurable,
   isComponentLine,
+  layFlat,
   layOut,
   LINK_EXTRA,
   calloutRegionAt,
@@ -35,6 +36,7 @@ import {
   openingBlockFor,
   paintWrappers,
   regionLabel,
+  regionPaint,
   renderComponent,
   rewriteBlock,
   setPendingWrapper,
@@ -46,10 +48,16 @@ import {
 import {
   enclosingRegions,
   insertionPoint,
+  regionAbove,
   regionBoundedAt,
 } from './vditor-active.js'
 import { layoutBar } from './vditor-layout-bar.js'
-import { structuralIndexes } from './vditor-layout.js'
+import { appearanceClasses } from './block-appearance.js'
+import {
+  parameterOf,
+  structuralIndexes,
+  withParameter,
+} from './vditor-layout.js'
 import { followScheme, vditorThemeOptions } from './editor-scheme.js'
 import { maskTwig, unmaskTwig } from './twig-in-vditor.js'
 import { uploadIntoEditor, uploadTargetOf } from './editor-paste-upload.js'
@@ -180,13 +188,20 @@ class ComponentEditor {
         : []
     const drawn = [
       ...holders.map((holder, depth) =>
-        this.frame(holder, layerBox, holders.length - depth, false),
+        this.frame(holder, regions, layerBox, holders.length - depth, false),
       ),
-      ...columns.map((column) => this.frame(column, layerBox, 1, false)),
+      ...columns.map((column) =>
+        this.frame(column, regions, layerBox, 1, false),
+      ),
     ]
     const frame = region
-      ? frameAround(region.block, region.closeBlock, layerBox, 0, true)
-      : frameAround(blocks[index], blocks[index], layerBox, 0, true)
+      ? frameAround(
+          regionShape(this.content, regions, region),
+          layerBox,
+          0,
+          true,
+        )
+      : frameAround(blockShape(blocks[index]), layerBox, 0, true)
     const bar = layoutBar(this, region?.block ?? blocks[index], region)
     if (
       this.appearanceOpenOn ||
@@ -195,7 +210,17 @@ class ComponentEditor {
       bar.classList.add('yw-layout-bar--left')
     }
     frame.appendChild(bar)
+    if (region?.name === 'section') {
+      const handle = this.heightHandle(region.block)
+      if (handle) frame.appendChild(handle)
+    }
     drawn.push(frame)
+    if (this.spacingPreview) {
+      const shape = region
+        ? regionShape(this.content, regions, region)
+        : blockShape(blocks[index])
+      drawn.push(...spacingOverlay(layer, shape, layerBox, this.spacingPreview))
+    }
     const previous = [...layer.children]
     layer.append(...drawn)
     const toolbar = this.vditor.vditor.toolbar?.element?.getBoundingClientRect()
@@ -223,6 +248,124 @@ class ComponentEditor {
     this.painted = painted
   }
 
+  /** A grip on the bottom edge of the active section: drag it to set the section's height in steps, double-click it to go back to automatic. */
+  heightHandle(block) {
+    if (parameterOf(tagOfBlock(block), 'minheight').endsWith('vh')) return null
+    const handle = document.createElement('button')
+    handle.type = 'button'
+    handle.className = 'yw-height-handle'
+    handle.title = _t('EDITOR_SECTION_HEIGHT')
+    handle.setAttribute('aria-label', _t('EDITOR_SECTION_HEIGHT'))
+    const bubble = document.createElement('span')
+    bubble.className = 'yw-height-handle__bubble'
+    handle.appendChild(bubble)
+    const write = (height) =>
+      this.replaceRange(
+        block,
+        withParameter(
+          tagOfBlock(block),
+          'minheight',
+          height ? `${height}px` : '',
+        ),
+      )
+    handle.addEventListener('mousedown', (event) => event.preventDefault())
+    handle.addEventListener('dblclick', () => write(0))
+    handle.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return
+      event.preventDefault()
+      const regions = wrapperRegions(this.content)
+      const region = regions.find((candidate) => candidate.block === block)
+      const paint = region && regionPaint(this.content, regions, region)
+      const start = event.clientY
+      const from = handle.parentElement.getBoundingClientRect().height
+      let height = null
+      handle.setPointerCapture(event.pointerId)
+      handle.classList.add('yw-height-handle--dragging')
+      const move = (moved) => {
+        const wanted = from + moved.clientY - start
+        height = Math.min(
+          MAX_SECTION_HEIGHT,
+          Math.max(0, Math.round(wanted / HEIGHT_STEP) * HEIGHT_STEP),
+        )
+        bubble.textContent = height
+          ? `${height} px`
+          : _t('EDITOR_APPEARANCE_AUTO')
+        handle.parentElement.style.height = `${Math.max(height, 0)}px`
+        if (paint) paint.style.minHeight = `${height}px`
+      }
+      const stop = () => {
+        handle.removeEventListener('pointermove', move)
+        handle.removeEventListener('pointerup', stop)
+        handle.removeEventListener('pointercancel', stop)
+        handle.classList.remove('yw-height-handle--dragging')
+        if (height !== null) write(height)
+      }
+      handle.addEventListener('pointermove', move)
+      handle.addEventListener('pointerup', stop)
+      handle.addEventListener('pointercancel', stop)
+    })
+
+    return handle
+  }
+
+  /** Lay the page out again and repaint its wrappers, at the next frame. */
+  repaint() {
+    this.content.dispatchEvent(new CustomEvent('yw:repaint'))
+  }
+
+  /** Escape: make the wrapper one level out active, or nothing at the top of the page. */
+  climb() {
+    const regions = wrapperRegions(this.content)
+    const target = this.activeTarget(regions, [...this.content.children])
+    if (!target) return false
+    const above = regionAbove(regions, target)
+    this.pinSelection()
+    this.setActive(above ? { region: above.block } : null)
+
+    return true
+  }
+
+  /** The innermost wrapper whose paint is under this point, outside any of its blocks. */
+  regionUnder(x, y) {
+    const regions = wrapperRegions(this.content)
+    let found = null
+    let smallest = Infinity
+    regions.forEach((region) => {
+      const paint = regionPaint(this.content, regions, region)
+      const box = (paint ?? region.block).getBoundingClientRect()
+      const bottom = paint
+        ? box.bottom
+        : region.closeBlock.getBoundingClientRect().bottom
+      if (x < box.left || x > box.right || y < box.top || y > bottom) return
+      const area = box.width * (bottom - box.top)
+      if (area < smallest) {
+        smallest = area
+        found = region
+      }
+    })
+
+    return found
+  }
+
+  /** Play the entrance animation of a block or wrapper once, as a visitor would see it arrive. */
+  replayAnimation(block) {
+    const regions = wrapperRegions(this.content)
+    const region = regions.find((candidate) => candidate.block === block)
+    const host = region ? regionPaint(this.content, regions, region) : block
+    const animated = host?.matches(ANIMATED)
+      ? host
+      : host?.querySelector(ANIMATED)
+    if (!animated) return
+    animated.classList.remove('yw-anim-play')
+    void animated.offsetWidth
+    animated.classList.add('yw-anim-play')
+    animated.addEventListener(
+      'animationend',
+      () => animated.classList.remove('yw-anim-play'),
+      { once: true },
+    )
+  }
+
   /** Vditor rewrites the block being typed in as a new element; the active one becomes the block now holding the caret. */
   followSwappedBlock() {
     const block = this.active?.block
@@ -244,10 +387,9 @@ class ComponentEditor {
       })
   }
 
-  frame(region, layerBox, depth, active) {
+  frame(region, regions, layerBox, depth, active) {
     const frame = frameAround(
-      region.block,
-      region.closeBlock,
+      regionShape(this.content, regions, region),
       layerBox,
       depth,
       active,
@@ -260,6 +402,7 @@ class ComponentEditor {
     label.addEventListener('click', () => {
       this.pinSelection()
       this.setActive({ region: region.block })
+      this.openSettings?.(region.block)
     })
     frame.appendChild(label)
 
@@ -288,7 +431,7 @@ class ComponentEditor {
     this.cancelPendingPreview()
     setPendingWrapper(null)
     rewriteBlock(block, wikiCode)
-    paintWrappers(this.content)
+    this.repaint()
     this.highlight(block)
     this.sync()
     this.recordUndo()
@@ -318,7 +461,7 @@ class ComponentEditor {
     this.pendingPreview = setTimeout(() => {
       renderComponent(block.querySelector('.vditor-wysiwyg__preview'), wikiCode)
       setPendingWrapper(block, wikiCode)
-      paintWrappers(this.content)
+      this.repaint()
     }, 400)
   }
 
@@ -331,7 +474,7 @@ class ComponentEditor {
       block.querySelector('.vditor-wysiwyg__preview'),
       tagOfBlock(block),
     )
-    paintWrappers(this.content)
+    this.repaint()
   }
 
   cancelPendingPreview() {
@@ -415,16 +558,92 @@ function activeLayer(content) {
   return layer
 }
 
-function frameAround(first, last, layerBox, depth, active) {
-  const top = first.getBoundingClientRect()
-  const bottom = last.getBoundingClientRect()
+const ANIMATED = "[class*='yw-anim-'], .animate__animated"
+const HEIGHT_STEP = 20
+const MAX_SECTION_HEIGHT = 1200
+
+/** Bands showing the margin and padding a spacing slider gives, drawn round the active block while the slider is held. */
+function spacingOverlay(layer, shape, layerBox, appearance) {
+  const probe = document.createElement('div')
+  probe.className = appearanceClasses({ ...appearance, animation: '' }).join(
+    ' ',
+  )
+  probe.style.cssText = 'position:absolute;visibility:hidden;'
+  layer.appendChild(probe)
+  const style = getComputedStyle(probe)
+  const sides = ['Top', 'Right', 'Bottom', 'Left']
+  const margin = sides.map((side) => parseFloat(style[`margin${side}`]) || 0)
+  const padding = sides.map((side) => parseFloat(style[`padding${side}`]) || 0)
+  probe.remove()
+
+  const band = (kind, top, left, width, height, widths) => {
+    const element = document.createElement('div')
+    element.className = `yw-spacing-band yw-spacing-band--${kind}`
+    element.style.top = `${top - layerBox.top}px`
+    element.style.left = `${left - layerBox.left}px`
+    element.style.width = `${width}px`
+    element.style.height = `${height}px`
+    element.style.borderWidth = widths.map((width) => `${width}px`).join(' ')
+
+    return element
+  }
+
+  return [
+    band(
+      'margin',
+      shape.top - margin[0],
+      shape.left - margin[3],
+      shape.width + margin[1] + margin[3],
+      shape.height + margin[0] + margin[2],
+      margin,
+    ),
+    band('padding', shape.top, shape.left, shape.width, shape.height, padding),
+  ]
+}
+
+/** The box a frame follows, and its corners: the wrapper's paint when it has one, else the span of its chips. */
+function regionShape(content, regions, region) {
+  const paint = regionPaint(content, regions, region)
+  if (paint) return elementShape(paint)
+  const top = region.block.getBoundingClientRect()
+  const bottom = region.closeBlock.getBoundingClientRect()
+  const left = Math.min(top.left, bottom.left)
+
+  return {
+    top: top.top,
+    left,
+    width: Math.max(top.right, bottom.right) - left,
+    height: bottom.bottom - top.top,
+    radius: '',
+  }
+}
+
+function blockShape(block) {
+  return elementShape(block)
+}
+
+function elementShape(element) {
+  const box = element.getBoundingClientRect()
+  const radius = getComputedStyle(element).borderRadius
+
+  return {
+    top: box.top,
+    left: box.left,
+    width: box.width,
+    height: box.height,
+    radius: radius === '0px' ? '' : radius,
+  }
+}
+
+function frameAround(shape, layerBox, depth, active) {
   const frame = document.createElement('div')
   frame.className = `yw-active-frame${active ? ' yw-active-frame--active' : ''}`
   frame.style.setProperty('--yw-frame-depth', depth)
-  frame.style.top = `${top.top - layerBox.top}px`
-  frame.style.left = `${Math.min(top.left, bottom.left) - layerBox.left}px`
-  frame.style.width = `${Math.max(top.right, bottom.right) - Math.min(top.left, bottom.left)}px`
-  frame.style.height = `${bottom.bottom - top.top}px`
+  if (shape.radius) frame.style.setProperty('--yw-frame-radius', shape.radius)
+  frame.style.top = `${shape.top - layerBox.top}px`
+  frame.style.left = `${shape.left - layerBox.left}px`
+  frame.style.width = `${shape.width}px`
+  frame.style.height = `${shape.height}px`
 
   return frame
 }
@@ -648,6 +867,12 @@ function initVditorWiki(textareaParam) {
         container.addEventListener('mousedown', keepCaretOffWidget, true)
       }
       componentEditor.content.addEventListener('keydown', onGridArrow, true)
+      componentEditor.content.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return
+        const hint = container.querySelector('.vditor-wysiwyg .vditor-hint')
+        if (hint && hint.style.display === 'block') return
+        if (componentEditor.climb()) event.preventDefault()
+      })
       componentEditor.content.addEventListener(
         'keydown',
         () => keepSelectionInItsColumn(getSelection()),
@@ -663,6 +888,7 @@ function initVditorWiki(textareaParam) {
       blocksSwapped = new MutationObserver(paintNow)
       blocksSwapped.observe(componentEditor.content, { childList: true })
       blockSizes = new ResizeObserver(repaint)
+      componentEditor.content.addEventListener('yw:repaint', repaint)
       registerEditor(textarea.name, {
         getValue: fromEditor,
         setValue(text) {
@@ -720,10 +946,12 @@ function initVditorWiki(textareaParam) {
     markComments(content)
     markLinkExtras(content)
     showAppearance(content)
+    layFlat(content)
+    paintWrappers(content)
     if (layOut(content, { mobile: narrow.matches })) {
       for (const block of content.children) blockSizes?.observe(block)
+      paintWrappers(content, { keepReservations: true })
     }
-    paintWrappers(content)
     componentEditor.paintActive()
     blocksSwapped?.observe(content, { childList: true })
   }
@@ -908,8 +1136,14 @@ function initVditorWiki(textareaParam) {
       line: tools.line(),
       onChange: tools.apply,
       onSection: tools.toSection,
+      onSpacingPreview: (appearance) => {
+        componentEditor.spacingPreview = appearance
+        componentEditor.paintActive()
+      },
+      onReplay: () => componentEditor.replayAnimation(block),
       onClose: () => {
         componentEditor.appearanceOpenOn = null
+        componentEditor.spacingPreview = null
         componentEditor.paintActive()
       },
     })
@@ -1472,6 +1706,12 @@ function initVditorWiki(textareaParam) {
     if (!widget) {
       if (event.target !== componentEditor.content) {
         componentEditor.setActive({ block: event.target })
+      } else {
+        const region = componentEditor.regionUnder(event.clientX, event.clientY)
+        if (region) {
+          componentEditor.pinSelection()
+          componentEditor.setActive({ region: region.block })
+        }
       }
       if (
         !event.target.closest?.('.vditor-wysiwyg__pre') &&

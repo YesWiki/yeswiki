@@ -375,13 +375,13 @@ test('updating from a closing tag rewrites the opening one', async ({
 
   await components(page).nth(1).click()
   await page
-    .locator(`${PANEL} .yw-form-group.range input:visible`)
+    .locator(`${PANEL} [data-ab-height-range]:visible`)
     .first()
-    .fill('42')
+    .fill('240')
 
   await expect
     .poll(async () => (await editorText(page)).split('\n')[0])
-    .toContain('minheight="42"')
+    .toContain('minheight="240px"')
   const lines = (await editorText(page))
     .split('\n')
     .filter((line) => line.trim() !== '')

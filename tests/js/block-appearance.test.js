@@ -17,6 +17,8 @@ test('a line is read back into spacing, background, text colour and alignment', 
     text: 'light',
     align: 'center',
     corners: '',
+    shadow: '',
+    animation: '',
   })
 })
 
@@ -30,6 +32,22 @@ test('corners are read back and written after the alignment', () => {
     }),
     '{.yw-col-6 .yw-text-center .yw-rounded-none}',
   )
+})
+
+test('shadow and entrance animation are read back and written last', () => {
+  const state = appearanceOfLine('{.yw-shadow-lg .yw-anim-up}')
+  assert.strictEqual(state.shadow, 'lg')
+  assert.strictEqual(state.animation, 'up')
+  assert.strictEqual(
+    withAppearance('{.yw-col-6}', {
+      ...emptyAppearance(),
+      corners: 'sm',
+      shadow: 'sm',
+      animation: 'zoom',
+    }),
+    '{.yw-col-6 .yw-rounded-sm .yw-shadow-sm .yw-anim-zoom}',
+  )
+  assert.strictEqual(hasAppearance('{.yw-anim-fade}'), true)
 })
 
 test('writing an appearance keeps the width, ids and unknown classes', () => {

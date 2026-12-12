@@ -56,3 +56,12 @@ export function insertionPoint(regions, active) {
 
   return bounded ? insertionInto(bounded) : { after: active.index }
 }
+
+/** The wrapper one level out from the active block or wrapper, which Escape moves to; null at the top of the page. */
+export function regionAbove(regions, active) {
+  if (!active) return null
+  const own = active.region ?? regionBoundedAt(regions, active.index) ?? null
+  const holders = enclosingRegions(regions, own ? own.from : active.index)
+
+  return holders.at(-1) ?? null
+}

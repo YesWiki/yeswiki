@@ -3,8 +3,15 @@
 import { test } from 'node:test'
 import assert from 'node:assert'
 
-const { layoutBlocks, needsGrid, widthOfAttributeLine, columnSize } =
-  await import('../../javascripts/vditor-layout.js')
+const {
+  layoutBlocks,
+  needsGrid,
+  widthOfAttributeLine,
+  columnSize,
+  parameterOf,
+  withParameter,
+  withClass,
+} = await import('../../javascripts/vditor-layout.js')
 
 const text = { role: 'leaf' }
 const attr = (width) => ({ role: 'attr', width })
@@ -298,4 +305,37 @@ test('a group of columns is not dropped inside a column', () => {
     end: 18,
     to: 0,
   })
+})
+
+test('a parameter is read, set, replaced and taken away', () => {
+  const tag = '{{section bgcolor="red" minheight="50"}}'
+  assert.strictEqual(parameterOf(tag, 'minheight'), '50')
+  assert.strictEqual(parameterOf(tag, 'height'), '')
+  assert.strictEqual(
+    withParameter(tag, 'minheight', '480px'),
+    '{{section bgcolor="red" minheight="480px"}}',
+  )
+  assert.strictEqual(
+    withParameter('{{section}}', 'minheight', '100svh'),
+    '{{section minheight="100svh"}}',
+  )
+  assert.strictEqual(
+    withParameter(tag, 'minheight', ''),
+    '{{section bgcolor="red"}}',
+  )
+})
+
+test('a class is added once and taken out without touching the others', () => {
+  assert.strictEqual(
+    withClass('{{grid class="mine"}}', 'yw-row--equal', true),
+    '{{grid class="mine yw-row--equal"}}',
+  )
+  assert.strictEqual(
+    withClass('{{grid class="yw-row--equal"}}', 'yw-row--equal', true),
+    '{{grid class="yw-row--equal"}}',
+  )
+  assert.strictEqual(
+    withClass('{{grid class="yw-row--equal"}}', 'yw-row--equal', false),
+    '{{grid}}',
+  )
 })

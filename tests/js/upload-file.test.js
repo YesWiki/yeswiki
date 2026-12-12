@@ -10,12 +10,10 @@ globalThis._t = (key, replacements = {}) =>
   )
 globalThis.wiki = { pageTag: 'PagePrincipale', url: (path) => `/?${path}` }
 
-const { attachCode, attachMarkdown } = await import(
-  '../../javascripts/upload-file.js'
-)
-const { pastedFiles, droppedFiles, dragsFiles } = await import(
-  '../../javascripts/editor-paste-upload.js'
-)
+const { attachCode, attachMarkdown } =
+  await import('../../javascripts/upload-file.js')
+const { pastedFiles, droppedFiles, dragsFiles } =
+  await import('../../javascripts/editor-paste-upload.js')
 const { readableSize } = await import('../../javascripts/upload.js')
 
 const screenshot = {
@@ -42,13 +40,12 @@ test('the file picker options are written as before', () => {
       desc: 'Le "rapport"',
       displayPdf: true,
       size: 'medium',
-      align: 'left',
       effects: ['whiteborder', 'zoom'],
       link: 'https://example.org',
       caption: 'Légende',
       noFullImageLink: true,
     }),
-    '{{attach file="rapport_2026.pdf" desc="Le &quot;rapport&quot;" displaypdf="1" size="medium" class="left whiteborder zoom" link="https://example.org" caption="Légende" nofullimagelink="1"}}',
+    '{{attach file="rapport_2026.pdf" desc="Le &quot;rapport&quot;" displaypdf="1" size="medium" class="whiteborder zoom" link="https://example.org" caption="Légende" nofullimagelink="1"}}',
   )
 })
 

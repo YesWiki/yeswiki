@@ -48,8 +48,35 @@ export default class AppearancePanel {
       this.toggling = null
       this.report()
     })
-    this.form.addEventListener('input', () => this.showAmount())
-    this.form.addEventListener('change', () => this.report())
+    this.form.addEventListener('input', (event) => {
+      if (this.spacingInput(event.target)) return
+      this.showAmount()
+    })
+    this.form.addEventListener('change', (event) => {
+      if (event.target.name === 'animation') this.replaySoon = true
+      this.report()
+    })
+    this.form.addEventListener('pointerdown', (event) => {
+      if (event.target.type === 'range' && this.isSpacing(event.target)) {
+        this.previewSpacing()
+      }
+    })
+    document.addEventListener('pointerup', () => this.endSpacingPreview())
+    this.form.addEventListener('focusout', () => this.endSpacingPreview())
+    this.form.querySelectorAll('[data-yw-spacing-link]').forEach((button) =>
+      button.addEventListener('click', () => {
+        const group = button.closest('[data-yw-spacing]')
+        this.link(group, button.getAttribute('aria-pressed') !== 'true')
+        if (button.getAttribute('aria-pressed') === 'true') {
+          const all = group.querySelector('[data-yw-spacing-range]')
+          this.spread(group, all.value)
+          this.report()
+        }
+      }),
+    )
+    this.panel
+      .querySelector('[data-yw-appearance-replay]')
+      .addEventListener('click', () => this.options?.onReplay?.())
     this.form.addEventListener('submit', (event) => event.preventDefault())
     this.panel
       .querySelector('[data-yw-appearance-reset]')
@@ -72,6 +99,8 @@ export default class AppearancePanel {
     claimRailSlot(this)
     this.options = options
     this.fill(appearanceOfLine(options.line))
+    this.panel.querySelector('[data-yw-reduced-motion-note]').hidden =
+      !matchMedia('(prefers-reduced-motion: reduce)').matches
     this.panel.querySelector('[data-yw-appearance-section]').hidden =
       !options.onSection
     this.panel.hidden = false
@@ -80,6 +109,7 @@ export default class AppearancePanel {
 
   close() {
     if (!this.isOpen) return
+    this.endSpacingPreview()
     this.panel.hidden = true
     this.isOpen = false
     const onClose = this.options?.onClose
@@ -90,10 +120,19 @@ export default class AppearancePanel {
   fill(appearance) {
     const fields = this.form.elements
     SPACING_SIDES.forEach((side) => {
-      fields[side].value = appearance.spacing[side] ?? ''
+      fields[side].value = this.position(appearance.spacing[side] ?? '')
+    })
+    this.form.querySelectorAll('[data-yw-spacing]').forEach((group) => {
+      const values = this.sideRanges(group).map((range) => range.value)
+      const same = values.every((value) => value === values[0])
+      group.querySelector('[data-yw-spacing-range]').value = same
+        ? values[0]
+        : '0'
+      this.link(group, same)
     })
     fields.amount.value = appearance.amount || '100'
-    ;['background', 'text', 'align', 'corners'].forEach((name) => {
+    fields.animation.value = appearance.animation ?? ''
+    ;['background', 'text', 'align', 'corners', 'shadow'].forEach((name) => {
       const value = appearance[name] ?? ''
       const group = fields[name]
       if (group instanceof RadioNodeList) {
@@ -104,6 +143,7 @@ export default class AppearancePanel {
         group.value = value
       }
     })
+    this.showSpacing()
     this.showAmount()
   }
 
@@ -111,7 +151,8 @@ export default class AppearancePanel {
     const fields = this.form.elements
     const spacing = {}
     SPACING_SIDES.forEach((side) => {
-      if (fields[side].value) spacing[side] = fields[side].value
+      const step = this.step(fields[side].value)
+      if (step) spacing[side] = step
     })
 
     return {
@@ -121,7 +162,81 @@ export default class AppearancePanel {
       text: fields.text.value,
       align: fields.align.value,
       corners: fields.corners.value,
+      shadow: fields.shadow.value,
+      animation: fields.animation.value,
     }
+  }
+
+  /** A slider position for a spacing step: 0 is automatic, then 0 to XL. */
+  position(step) {
+    return step === '' ? '0' : String(Number(step) + 1)
+  }
+
+  step(position) {
+    return position === '0' ? '' : String(Number(position) - 1)
+  }
+
+  label(position) {
+    const labels = JSON.parse(this.form.dataset.ywSpacingLabels || '{}')
+
+    return labels[this.step(position)] ?? position
+  }
+
+  isSpacing(range) {
+    return Boolean(range.closest('[data-yw-spacing]'))
+  }
+
+  sideRanges(group) {
+    return [...group.querySelectorAll('[data-yw-spacing-sides] input')]
+  }
+
+  link(group, linked) {
+    const button = group.querySelector('[data-yw-spacing-link]')
+    button.setAttribute('aria-pressed', linked ? 'true' : 'false')
+    button.title = linked
+      ? button.dataset.titleLinked
+      : button.dataset.titleUnlinked
+    group.querySelector('[data-yw-spacing-all]').hidden = !linked
+    group.querySelector('[data-yw-spacing-sides]').hidden = linked
+  }
+
+  spread(group, position) {
+    this.sideRanges(group).forEach((range) => {
+      range.value = position
+    })
+  }
+
+  /** A spacing slider moved: show its step, and the block follows without an undo step until it is let go. */
+  spacingInput(range) {
+    if (range.type !== 'range' || !this.isSpacing(range)) return false
+    if (range.hasAttribute('data-yw-spacing-range')) {
+      this.spread(range.closest('[data-yw-spacing]'), range.value)
+    }
+    this.showSpacing()
+    this.options?.onChange(this.read(), { transient: true })
+    this.previewSpacing()
+
+    return true
+  }
+
+  showSpacing() {
+    this.form.querySelectorAll('[data-yw-spacing] input').forEach((range) => {
+      const output = range.parentElement.querySelector(
+        '[data-yw-spacing-output]',
+      )
+      if (output) output.textContent = this.label(range.value)
+    })
+  }
+
+  previewSpacing() {
+    this.previewing = true
+    this.options?.onSpacingPreview?.(this.read())
+  }
+
+  endSpacingPreview() {
+    if (!this.previewing) return
+    this.previewing = false
+    this.options?.onSpacingPreview?.(null)
   }
 
   showAmount() {
@@ -162,5 +277,9 @@ export default class AppearancePanel {
   report() {
     this.showAmount()
     this.options?.onChange(this.read())
+    if (this.replaySoon) {
+      this.replaySoon = false
+      this.options?.onReplay?.()
+    }
   }
 }

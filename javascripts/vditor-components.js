@@ -474,6 +474,15 @@ export function wrapperRegions(content) {
   return regions
 }
 
+/** The painted element standing for a wrapper in the editor, when it paints something. */
+export function regionPaint(content, regions, region) {
+  const host = content.parentElement
+  const layer = host?.querySelector(':scope > .yw-wrapper-layer')
+  const slot = layer?.children[regions.indexOf(region)]
+
+  return slot?.firstElementChild ?? null
+}
+
 /** What a wrapper is called in the editor, from its opening tag. */
 export function regionLabel(region) {
   if (region.name === ALERT) return alertLabel(alertType(region.tag))
@@ -658,10 +667,6 @@ function brace(character) {
 
 /** Classes a wrapper puts on its CONTENT rather than on its box -- the ink it derives from its own background travels the same way. */
 const CONTENT_CLASSES = [
-  'text-left',
-  'text-center',
-  'text-right',
-  'text-justify',
   'white',
   'black',
   'yw-text-left',
@@ -673,7 +678,11 @@ const CONTENT_CLASSES = [
 function styleRegionContent(content, regions) {
   const blocks = [...content.children]
   blocks.forEach((block) => {
-    block.classList.remove(...CONTENT_CLASSES)
+    const given = (block.dataset.ywRegionClasses ?? '')
+      .split(' ')
+      .filter(Boolean)
+    block.classList.remove(...given)
+    delete block.dataset.ywRegionClasses
     block.style.color = ''
   })
   const inherited = getComputedStyle(content).color
@@ -696,7 +705,16 @@ function styleRegionContent(content, regions) {
     for (let i = region.from + 1; i < region.to; i += 1) {
       const block = blocks[i]
       if (!block) continue
-      block.classList.add(...classes)
+      const given = classes.filter((name) => !block.classList.contains(name))
+      block.classList.add(...given)
+      if (given.length) {
+        block.dataset.ywRegionClasses = [
+          block.dataset.ywRegionClasses ?? '',
+          ...given,
+        ]
+          .join(' ')
+          .trim()
+      }
       if (!ink || block.style.color) continue
       if (getComputedStyle(block).color === inherited) block.style.color = ink
     }
@@ -720,7 +738,14 @@ export function calloutRegionAt(content, block) {
   )
 }
 
-export function paintWrappers(content) {
+/** Put every block back in plain flow, where a wrapper's reserved room is measured as the page measures it. */
+export function layFlat(content) {
+  content.classList.remove('yw-editor-grid')
+  ;[...content.children].forEach((block) => place(block, null))
+}
+
+/** Paint every wrapper behind its blocks; `keepReservations` leaves the room already reserved round them, for a layout measured with it. */
+export function paintWrappers(content, { keepReservations = false } = {}) {
   const layer = wrapperLayer(content)
   const regions = wrapperRegions(content)
   const signature = regions
@@ -735,7 +760,7 @@ export function paintWrappers(content) {
 
   regions.forEach((region, index) => {
     region.slot = layer.children[index] || null
-    clearReservation(region)
+    if (!keepReservations) clearReservation(region)
     if (region.slot) {
       paintInto(region.slot, region, content)
     }
@@ -744,7 +769,7 @@ export function paintWrappers(content) {
   styleRegionContent(content, regions)
   spaceRegions(content, regions)
 
-  ;[...regions].reverse().forEach(reserveDeclaredHeight)
+  if (!keepReservations) [...regions].reverse().forEach(reserveDeclaredHeight)
 
   const layerBox = layer.getBoundingClientRect()
   regions.forEach((region) => {
@@ -767,6 +792,32 @@ export function paintWrappers(content) {
     region.slot.style.setProperty('--yw-paint-ml', `${left}px`)
     region.slot.style.setProperty('--yw-paint-mr', `${right}px`)
   })
+  equalizeColumns(regions)
+}
+
+/** In a group of columns asked to keep one height, every column's paint reaches as low as the tallest. */
+function equalizeColumns(regions) {
+  regions
+    .filter(
+      (grid) =>
+        grid.name === 'grid' && /class="[^"]*\byw-row--equal\b/.test(grid.tag),
+    )
+    .forEach((grid) => {
+      const columns = regions.filter(
+        (column) =>
+          column.name === 'col' &&
+          column.from > grid.from &&
+          column.to < grid.to &&
+          column.slot,
+      )
+      const lowest = Math.max(
+        ...columns.map((column) => column.slot.getBoundingClientRect().bottom),
+      )
+      columns.forEach((column) => {
+        const box = column.slot.getBoundingClientRect()
+        column.slot.style.height = `${lowest - box.top}px`
+      })
+    })
 }
 
 /** How much room a wrapper's own blocks take, from the top of its opening chip to the bottom of its closing one. */
@@ -969,7 +1020,9 @@ function paintInto(slot, region, content = null) {
       slot.style.setProperty('--yw-paint-inset-l', `${edge.left}px`)
       slot.style.setProperty('--yw-paint-inset-r', `${edge.right}px`)
     }
-    if (content?.isConnected) paintWrappers(content)
+    if (content?.isConnected) {
+      content.dispatchEvent(new CustomEvent('yw:repaint'))
+    }
   })
 }
 

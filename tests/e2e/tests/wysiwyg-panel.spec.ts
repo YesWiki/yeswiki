@@ -44,7 +44,6 @@ test('a title changed in the rail shows on the panel and keeps its colour', asyn
 }) => {
   await surface(page).locator('p', { hasText: 'dedans' }).click()
   await page.locator('.yw-active-frame__label', { hasText: 'Encadré' }).click()
-  await page.locator('button.yw-layout-bar__label').click()
   const field = page.locator('#actions-builder-panel input[value="Mon titre"]')
   await expect(field).toBeVisible()
 

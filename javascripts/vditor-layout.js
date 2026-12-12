@@ -33,6 +33,30 @@ export function withColumnSize(tag, size) {
     : tag.replace(/\}\}\s*$/, ` size="${size}"}}`)
 }
 
+/** The value of one parameter of a `{{tag ...}}`, or '' when it is not written. */
+export function parameterOf(tag, name) {
+  const found = new RegExp(`(?:^|\\s)${name}\\s*=\\s*"([^"]*)"`).exec(tag)
+
+  return found ? found[1] : ''
+}
+
+/** The tag with this parameter set, or taken away when the value is empty. */
+export function withParameter(tag, name, value) {
+  const written = new RegExp(`\\s${name}\\s*=\\s*"[^"]*"`)
+  if (!value) return tag.replace(written, '')
+  if (written.test(tag)) return tag.replace(written, ` ${name}="${value}"`)
+
+  return tag.replace(/\s*\}\}\s*$/, ` ${name}="${value}"}}`)
+}
+
+/** The tag with this class added to or taken out of its `class` parameter. */
+export function withClass(tag, name, on) {
+  const classes = parameterOf(tag, 'class').split(/\s+/).filter(Boolean)
+  const kept = classes.filter((one) => one !== name)
+
+  return withParameter(tag, 'class', (on ? [...kept, name] : kept).join(' '))
+}
+
 /** The size a `{{col size="N"}}` tag asks for, in twelfths. */
 export function columnSize(tag) {
   const size = Number(/size\s*=\s*["']?(\d+)/.exec(tag)?.[1])

@@ -10,7 +10,9 @@ import {
   dropDestination,
   moveDestination,
   nodeAt,
+  parameterOf,
   widthOfAttributeLine,
+  withClass,
   withColumnSize,
   withWidth,
 } from './vditor-layout.js'
@@ -31,6 +33,7 @@ import { legacyIconToSprite } from './yw-icon-map.js'
 const NEW_COLUMN_SIZE = 3
 const MAX_COLUMNS = 4
 const SIDE_NUDGE = 30
+const EQUAL_ROW = 'yw-row--equal'
 
 /** The bar for the active block or wrapper, whose opening block is `block`; `region` is set when a wrapper is active. */
 export function layoutBar(editor, block, region) {
@@ -67,6 +70,18 @@ export function layoutBar(editor, block, region) {
 
   if (name === 'grid' && region) {
     bar.appendChild(layoutButtons(editor, block))
+    const equal = parameterOf(tag, 'class').split(/\s+/).includes(EQUAL_ROW)
+    bar.appendChild(
+      button(
+        _t('EDITOR_LAYOUT_EQUAL_HEIGHT'),
+        legacyIconToSprite('arrows-vertical'),
+        () =>
+          change(editor, () =>
+            rewriteBlock(block, withClass(tag, EQUAL_ROW, !equal)),
+          ),
+        equal,
+      ),
+    )
     if (columnsOf(editor, block).length < MAX_COLUMNS) {
       bar.appendChild(
         button(_t('EDITOR_LAYOUT_ADD_COLUMN'), legacyIconToSprite('plus'), () =>
@@ -272,11 +287,11 @@ function layoutButtons(editor, gridBlock) {
 const fraction = (span) => GRID_WIDTHS[span]?.short ?? `${span}/12`
 
 /** Apply a change to the document, then let the editor save it, record it for undo and repaint. */
-function change(editor, apply) {
+function change(editor, apply, { transient = false } = {}) {
   apply()
   editor.renderNewWidgets()
   editor.sync()
-  editor.recordUndo()
+  if (!transient) editor.recordUndo()
 }
 
 /** The width line written above this block, if it has one. */
@@ -307,12 +322,15 @@ function setLine(block, line) {
 function appearanceTools(editor, block, name) {
   return {
     line: () => widthLineOf(block)?.line ?? null,
-    apply: (appearance) =>
-      change(editor, () =>
-        setLine(
-          block,
-          withAppearance(widthLineOf(block)?.line ?? null, appearance),
-        ),
+    apply: (appearance, options = {}) =>
+      change(
+        editor,
+        () =>
+          setLine(
+            block,
+            withAppearance(widthLineOf(block)?.line ?? null, appearance),
+          ),
+        options,
       ),
     toSection:
       name === 'section'

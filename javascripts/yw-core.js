@@ -512,10 +512,10 @@
   document.addEventListener('htmx:afterSettle', publishHeaderBottom)
   document.addEventListener('yw:assets-ready', publishHeaderBottom)
 
-  /** Reveal-on-scroll for `{{section animation="..."}}`. */
+  /** Reveal-on-scroll for `{{section animation="..."}}` and the `yw-anim-*` classes of a block's look. */
   const revealOnScroll = () => {
     const waiting = document.querySelectorAll(
-      '.yw-animate:not([data-yw-animate])',
+      ":is(.yw-animate, [class*='yw-anim-']):not([data-yw-animate]):not(.vditor-reset *, .yw-wrapper-layer *)",
     )
     if (!waiting.length) {
       return

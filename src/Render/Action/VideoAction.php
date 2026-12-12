@@ -1,28 +1,10 @@
 <?php
 
+/* A responsive Vimeo, YouTube, PeerTube or Dailymotion video: `id`, `server`, `peertubeinstance`, `ratio`, `maxwidth`, `maxheight`, `class`. */
+
 namespace YesWiki\Render\Action;
 
-/*
- * Action to display a responsive Vimeo video.
- *
- * @param id    the video id, for vimeo it's a series of figures whereas for youtube it's a series of letters
- * @param server  the video service used, only 'peertube', 'vimeo' and 'youtube' are allowed
- * @param peertubeinstance  Instance of the server for PeerTube
- * @param ratio  the ratio to display the video. By default, it's a 16/9 ratio, if '4par3' is specified a 4/3 ration
- * @param maxwidth  the maximum wanted width ; number without "px"
- * @param maxheight  the maximum wanted heigth ; number without "px"
- * @param class class add class to the container : use "pull-right" and "pull-left" for position
- * is applied
- *
- * @category YesWiki
- *
- * @author   Adrien Cheype <adrien.cheype@gmail.com>
- * @author   Jérémy Dufraisse <jeremy.dufraisse@orange.fr>
- * @license  https://www.gnu.org/licenses/agpl-3.0.en.html AGPL 3.0
- *
- * @see     https://yeswiki.net
- */
-
+use YesWiki\Content\Service\PositioningRewriter;
 use YesWiki\Core\YesWikiAction;
 use YesWiki\Kernel\Component\Category;
 use YesWiki\Kernel\Component\Component;
@@ -77,17 +59,6 @@ class VideoAction extends YesWikiAction implements RegisteredAction, ProvidesCom
                         ->label(_t('AB_attach_video_largeur_max_label')),
                     Setting::number('maxheight')
                         ->label(_t('AB_attach_video_hauteur_max_label')),
-                    Setting::cssClass('class')
-                        ->label('Classe')
-                        ->subSettings(
-                            Setting::choice('position', [
-                                '' => 'standard',
-                                'pull-left' => _t('AB_LEFT'),
-                                'pull-right' => _t('AB_RIGHT'),
-                            ])
-                            ->label(_t('AB_attach_video_position_label'))
-                            ->default(''),
-                        ),
                 ),
         ];
     }
@@ -149,7 +120,7 @@ class VideoAction extends YesWikiAction implements RegisteredAction, ProvidesCom
             'ratio' => $arg['ratio'] ?? '',
             'maxwidth' => $arg['maxwidth'] ?? '',
             'maxheight' => $arg['maxheight'] ?? '',
-            'class' => str_replace('attached_file', '', $arg['class'] ?? ''),
+            'class' => PositioningRewriter::withoutPositioning('video', str_replace('attached_file', '', $arg['class'] ?? '')),
         ];
     }
 

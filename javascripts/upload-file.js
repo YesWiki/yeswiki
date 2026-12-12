@@ -35,7 +35,7 @@ export function attachCode(entry, options = {}) {
   let code = `{{attach file="${esc(entry.tag)}" desc="${esc(desc)}"`
   if (options.displayPdf) code += ' displaypdf="1"'
   if (options.size) code += ` size="${esc(options.size)}"`
-  const classes = [options.align, ...(options.effects ?? [])].filter(Boolean)
+  const classes = (options.effects ?? []).filter(Boolean)
   if (classes.length) code += ` class="${esc(classes.join(' '))}"`
   if (options.link) code += ` link="${esc(options.link)}"`
   if (options.caption) code += ` caption="${esc(options.caption)}"`

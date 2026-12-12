@@ -1,0 +1,25 @@
+{# A section height: pixels in steps, or the whole screen. #}
+{% import '@core/actions-builder/_setting.twig' as parts %}
+{% set config = setting.config %}
+{% set value = setting.value|default('') %}
+{% set full = value matches '/svh$/' %}
+{% set pixels = value matches '/^\\d+px$/' ? value|replace({'px': ''}) : 0 %}
+<div class="yw-form-group input-group height" data-ab-height title="{{ config.hint|default('') }}">
+  {{ parts.label(config, id ~ '-range') }}
+  <div class="yw-height-field">
+    <input type="range" id="{{ id }}-range" min="{{ config.min|default(0) }}" max="{{ config.max|default(1200) }}" step="{{ config.step|default(20) }}"
+           value="{{ pixels }}" data-ab-height-range {{ full ? 'disabled' }} hx-preserve="true">
+    <output data-ab-height-output data-auto="{{ _t('EDITOR_APPEARANCE_AUTO') }}">
+      {%- if full -%}{{ _t('AB_templates_section_minheight_full') }}
+      {%- elseif pixels -%}{{ pixels }} px
+      {%- elseif value != '' -%}{{ _t('AB_templates_section_minheight_legacy')|replace({'%s': value}) }}
+      {%- else -%}{{ _t('EDITOR_APPEARANCE_AUTO') }}{%- endif -%}
+    </output>
+  </div>
+  <label class="yw-height-field__full">
+    <input type="checkbox" id="{{ id }}-full" data-ab-height-full {{ full ? 'checked' }} hx-preserve="true">
+    {{ _t('AB_templates_section_minheight_full') }}
+  </label>
+  <input type="hidden" id="{{ id }}" name="{{ field }}" value="{{ value }}" data-ab-height-value hx-preserve="true">
+  {{ parts.hint(config) }}
+</div>

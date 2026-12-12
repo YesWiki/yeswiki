@@ -1,0 +1,7 @@
+{# The picture on top of a card, its caption and legend underneath. #}
+<div class="yw-attach-card {{ classes }}"{{ data|raw }}>
+  {{ linkOpen|raw }}{{ image|raw }}{{ linkClose|raw }}
+  {% if caption or legend %}
+    <div class="yw-attach-card__body">{{ caption|raw }}{{ legend|raw }}</div>
+  {% endif %}
+</div>

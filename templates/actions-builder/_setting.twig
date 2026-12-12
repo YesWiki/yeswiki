@@ -41,9 +41,13 @@
       {{ _self.label(config, id) }}
       <select id="{{ id }}" name="{{ field }}" class="yw-input" {{ config.required|default(false) ? 'required' : '' }}>
         {% if '' not in s.options|keys %}<option value=""></option>{% endif %}
+        {% set groups = config.optgroups|default({}) %}
+        {% set grouping = false %}
         {% for value, label in s.options %}
+          {% if groups[value] is defined %}{% if grouping %}</optgroup>{% endif %}<optgroup label="{{ groups[value] }}">{% set grouping = true %}{% endif %}
           <option value="{{ value }}" {{ s.value == value ? 'selected' : '' }}>{{ label|striptags }}</option>
         {% endfor %}
+        {% if grouping %}</optgroup>{% endif %}
       </select>
       {{ _self.hint(config) }}
     </div>

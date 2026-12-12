@@ -3,7 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert'
 
-const { pairRegions, enclosingRegions, insertionPoint } =
+const { pairRegions, enclosingRegions, insertionPoint, regionAbove } =
   await import('../../javascripts/vditor-active.js')
 
 const roleOf = (tag) => {
@@ -81,4 +81,19 @@ test('a group of columns takes the new block after it', () => {
     { after: 11 },
   )
   assert.deepStrictEqual(insertionPoint(regions, { index: 4 }), { after: 11 })
+})
+
+test('Escape climbs from a block to its column, then the grid, then the page', () => {
+  assert.strictEqual(regionAbove(regions, { index: 9 }), named('col', 8))
+  assert.strictEqual(
+    regionAbove(regions, { region: named('col', 8) }),
+    named('grid', 4),
+  )
+  assert.strictEqual(regionAbove(regions, { region: named('grid', 4) }), null)
+  assert.strictEqual(regionAbove(regions, { index: 0 }), null)
+})
+
+test('Escape on a wrapper chip climbs past the wrapper it bounds', () => {
+  assert.strictEqual(regionAbove(regions, { index: 5 }), named('grid', 4))
+  assert.strictEqual(regionAbove(regions, { index: 2 }), named('section', 1))
 })

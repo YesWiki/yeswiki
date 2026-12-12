@@ -211,7 +211,24 @@ document.addEventListener('input', (event) => {
   if (!element || !element.contains(event.target)) return
   const synced = event.target.dataset.abSync
   if (synced) document.getElementById(synced).value = event.target.value
+  const height = event.target.closest('[data-ab-height]')
+  if (height) showHeight(height)
 })
+
+/** Write a height field's choice into its value, and say it beside the slider. */
+function showHeight(field) {
+  const range = field.querySelector('[data-ab-height-range]')
+  const full = field.querySelector('[data-ab-height-full]').checked
+  const value = field.querySelector('[data-ab-height-value]')
+  const output = field.querySelector('[data-ab-height-output]')
+  range.disabled = full
+  value.value = full ? '100svh' : range.value === '0' ? '' : `${range.value}px`
+  output.textContent = full
+    ? field.querySelector('.yw-height-field__full').textContent.trim()
+    : range.value === '0'
+      ? output.dataset.auto
+      : `${range.value} px`
+}
 
 ywInitEach('[data-ab-autocomplete]', (input) => {
   const kind = input.dataset.abAutocomplete

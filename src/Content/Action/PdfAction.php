@@ -1,25 +1,10 @@
 <?php
 
+/* A same-origin PDF in an embedded reader: `url`, `ratio`, `maxwidth`, `maxheight`, `class`. */
+
 namespace YesWiki\Content\Action;
 
-/*
- * Action to display a pdf in an embedded reader.
- *
- * @param url  required The url of the pdf file. The url has to be from the same origin than the wiki (same schema, same host & same port)
- * @param ratio shape for the container : possible values empty (default), 'portrait' - 'paysage' - 'carre'
- * @param maxwidth  the maximum wanted width ; number without "px"
- * @param maxheight  the maximum wanted heigth ; number without "px"
- * @param class class add class to the container : use "pull-right" and "pull-left" for position
- *
- * @category YesWiki
- *
- * @author   Adrien Cheype <adrien.cheype@gmail.com>
- * @author   Jérémy Dufraisse <jeremy.dufraisse@orange.fr>
- * @license  https://www.gnu.org/licenses/agpl-3.0.en.html AGPL 3.0
- *
- * @see     https://yeswiki.net
- */
-
+use YesWiki\Content\Service\PositioningRewriter;
 use YesWiki\Core\YesWikiAction;
 use YesWiki\Kernel\Component\Category;
 use YesWiki\Kernel\Component\Component;
@@ -61,17 +46,6 @@ class PdfAction extends YesWikiAction implements RegisteredAction, ProvidesCompo
                         ->label(_t('AB_attach_pdf_largeur_max_label')),
                     Setting::number('maxheight')
                         ->label(_t('AB_attach_pdf_hauteur_max_label')),
-                    Setting::cssClass('class')
-                        ->label('Classe')
-                        ->subSettings(
-                            Setting::choice('position', [
-                                '' => 'standard',
-                                'pull-left' => 'float left',
-                                'pull-right' => 'float right',
-                            ])
-                            ->label(_t('AB_attach_pdf_position_label'))
-                            ->default(''),
-                        ),
                 ),
         ];
     }
@@ -83,7 +57,7 @@ class PdfAction extends YesWikiAction implements RegisteredAction, ProvidesCompo
             'ratio' => $arg['ratio'] ?? '',
             'maxwidth' => $arg['maxwidth'] ?? '',
             'maxheight' => $arg['maxheight'] ?? '',
-            'class' => str_replace('attached_file', '', $arg['class'] ?? ''),
+            'class' => PositioningRewriter::withoutPositioning('pdf', str_replace('attached_file', '', $arg['class'] ?? '')),
         ];
     }
 

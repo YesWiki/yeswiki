@@ -3,6 +3,7 @@
 namespace YesWiki\Render\Action;
 
 use YesWiki\Content\Service\FileManager;
+use YesWiki\Content\Service\PositioningRewriter;
 use YesWiki\Core\YesWikiAction;
 use YesWiki\Files\Service\AttachedFilePaths;
 use YesWiki\Files\Service\Storage;
@@ -18,6 +19,7 @@ use YesWiki\Kernel\Service\RuntimeConfig;
 use YesWiki\Kernel\Service\UrlFormatter;
 use YesWiki\Render\Service\PresetService;
 use YesWiki\Render\Service\RestrictedBlocks;
+use YesWiki\Render\Service\SectionClosings;
 use YesWiki\Render\Service\TemplateHelperService;
 
 class SectionAction extends YesWikiAction implements RegisteredAction, ProvidesComponents
@@ -98,17 +100,6 @@ class SectionAction extends YesWikiAction implements RegisteredAction, ProvidesC
                         ->writesTo('class')
                         ->default('')
                         ->third(),
-                    Setting::choice('textalign', [
-                        'text-left' => _t('AB_templates_section_textalign_left'),
-                        'text-right' => _t('AB_templates_section_textalign_right'),
-                        'text-center' => _t('AB_templates_section_textalign_center'),
-                        'text-justify' => _t('AB_templates_section_textalign_justify'),
-                    ])
-                        ->label(_t('AB_templates_section_align_label'))
-                        ->withIcon('align-center')
-                        ->writesTo('class')
-                        ->default('text-left')
-                        ->third(),
                     Setting::choice('pattern', self::patternOptions())
                         ->label(_t('AB_templates_section_pattern_label'))
                         ->withIcon('texture')
@@ -184,7 +175,10 @@ class SectionAction extends YesWikiAction implements RegisteredAction, ProvidesC
                         ->checkedValues('1', '')
                         ->default('')
                         ->half(),
-                    Setting::slider('minheight', 1, 100)
+                    Setting::custom('minheight', 'height')
+                        ->raw('min', 0)
+                        ->raw('max', self::MAX_HEIGHT_PX)
+                        ->raw('step', self::HEIGHT_STEP_PX)
                         ->label(_t('AB_templates_section_minheight_label'))
                         ->hint(_t('AB_templates_section_minheight_hint'))
                         ->withIcon('arrows-vertical')
@@ -217,6 +211,10 @@ class SectionAction extends YesWikiAction implements RegisteredAction, ProvidesC
                         ->default('')
                         ->half(),
                     Setting::choice('animation', self::animationOptions())
+                        ->raw('optgroups', [
+                            'yw-anim-fade' => _t('AB_templates_section_animation_entrances'),
+                            'animate__animated animate__bounce' => _t('AB_templates_section_animation_attention'),
+                        ])
                         ->label(_t('AB_templates_section_animation_label'))
                         ->hint(_t('AB_templates_section_animation_hint'))
                         ->withIcon('wand')
@@ -226,6 +224,26 @@ class SectionAction extends YesWikiAction implements RegisteredAction, ProvidesC
                         ->full(),
                 ),
         ];
+    }
+
+    public const MAX_HEIGHT_PX = 1200;
+
+    public const HEIGHT_STEP_PX = 20;
+
+    /** `minheight` as CSS: `480px` and `100svh` as written, a bare number in vh. */
+    public static function minHeightCss(string $value): string
+    {
+        $value = trim($value);
+        if (preg_match('/^(\d+(?:\.\d+)?)(px|svh|vh)?$/', $value, $match) !== 1) {
+            return '';
+        }
+        $amount = (float)$match[1];
+        $unit = $match[2] ?? '';
+        if ($unit === 'px') {
+            return $amount > 0 ? min($amount, 4000) . 'px' : '';
+        }
+
+        return $amount > 0 ? min($amount, 100) . ($unit === '' ? 'vh' : $unit) : '';
     }
 
     /** Where animate.css lives, once postinstall has copied it out of the package. */
@@ -241,6 +259,11 @@ class SectionAction extends YesWikiAction implements RegisteredAction, ProvidesC
      */
     private const ANIMATION_LABELS = [
         '' => 'NO_ANIMATION',
+        'yw-anim-fade' => 'EDITOR_APPEARANCE_ANIMATION_FADE',
+        'yw-anim-up' => 'EDITOR_APPEARANCE_ANIMATION_UP',
+        'yw-anim-left' => 'EDITOR_APPEARANCE_ANIMATION_LEFT',
+        'yw-anim-right' => 'EDITOR_APPEARANCE_ANIMATION_RIGHT',
+        'yw-anim-zoom' => 'EDITOR_APPEARANCE_ANIMATION_ZOOM',
         'animate__animated animate__bounce' => 'AB_templates_section_animation_bounce',
         'animate__animated animate__flash' => 'AB_templates_section_animation_flash',
         'animate__animated animate__pulse' => 'AB_templates_section_animation_pulse',
@@ -255,17 +278,31 @@ class SectionAction extends YesWikiAction implements RegisteredAction, ProvidesC
         'animate__animated animate__heartBeat' => 'AB_templates_section_animation_heartbat',
     ];
 
-    /** The animation this section carries, and the stylesheet that makes it move. */
+    /** The animation class this section carries, from `animation=` or its classes, loading the stylesheet it needs. */
     private function animationClass(): string
     {
         $animation = trim((string)($this->arguments['animation'] ?? ''));
+        $classes = preg_split('/\s+/', (string)($this->arguments['class'] ?? '')) ?: [];
+        $fromClass = false;
         if ($animation === '' || !array_key_exists($animation, self::ANIMATION_LABELS)) {
+            $animation = '';
+            foreach (array_keys(self::ANIMATION_LABELS) as $candidate) {
+                if ($candidate !== '' && array_diff(explode(' ', $candidate), $classes) === []) {
+                    $animation = $candidate;
+                    $fromClass = true;
+                }
+            }
+        }
+        if ($animation === '') {
             return '';
         }
 
+        if (str_starts_with($animation, 'yw-anim-')) {
+            return $fromClass ? '' : ' ' . $animation;
+        }
         $this->getService(AssetRegistry::class)->addCssFile(self::ANIMATE_CSS);
 
-        return ' ' . self::HOLD_CLASS . ' ' . $animation;
+        return ' ' . self::HOLD_CLASS . ($fromClass ? '' : ' ' . $animation);
     }
 
     /**
@@ -448,7 +485,7 @@ class SectionAction extends YesWikiAction implements RegisteredAction, ProvidesC
             $height = $this->arguments['height'] ?? '';
         }
 
-        $class = $this->arguments['class'] ?? '';
+        $class = PositioningRewriter::withoutPositioning('section', (string)($this->arguments['class'] ?? ''));
 
         $id = $this->arguments['id'] ?? '';
 
@@ -512,7 +549,7 @@ class SectionAction extends YesWikiAction implements RegisteredAction, ProvidesC
 
                 . ($sectionInk !== '' ? 'color:' . $sectionInk . '; ' : '')
                 . (!empty($height) ? 'height:' . $height . 'px; ' : '')
-                . ($minHeight !== '' ? 'min-height:' . (float)$minHeight . 'vh; ' : '')
+                . (($minHeightCss = self::minHeightCss((string)$minHeight)) !== '' ? 'min-height:' . $minHeightCss . '; ' : '')
                 . (!empty($pattern) ? $pattern : '')
                 . $imageStyle . '"'
             ;
@@ -524,8 +561,9 @@ class SectionAction extends YesWikiAction implements RegisteredAction, ProvidesC
             $nocontainer = $this->arguments['nocontainer'] ?? '';
             if (empty($nocontainer)) {
                 echo '<div class="yw-container">' . "\n";
+                $this->getService(SectionClosings::class)->open('</div></section>');
             } else {
-                echo '<div>';
+                $this->getService(SectionClosings::class)->open('</section>');
             }
 
             if (isset($fullFilename) && ($fullFilename === '' || !$this->getService(Storage::class)->exists($fullFilename))) {
@@ -540,6 +578,7 @@ class SectionAction extends YesWikiAction implements RegisteredAction, ProvidesC
 
     public function end(): string
     {
-        return $this->getService(RestrictedBlocks::class)->leave() ?? '</div></section><!-- end of section -->';
+        return $this->getService(RestrictedBlocks::class)->leave()
+            ?? $this->getService(SectionClosings::class)->close() . '<!-- end of section -->';
     }
 }
