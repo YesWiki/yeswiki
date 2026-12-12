@@ -435,13 +435,41 @@ class FormManager implements RequestScopedState
             $this->cacheValidatedForAll = true;
         }
 
-        return array_filter(
+        return $this->sortedByLabel(array_filter(
             $this->cachedForms,
             function ($pForm, $pKey) {
                 return intval($pKey) . '' === $pKey . '';
             },
             ARRAY_FILTER_USE_BOTH,
-        );
+        ));
+    }
+
+    /**
+     * Forms in the order a reader looks for them: by label, ignoring case and accents.
+     *
+     * @template T
+     *
+     * @param array<array-key, T> $items
+     * @param callable(T): string $label
+     *
+     * @return array<array-key, T>
+     */
+    private static function byLabel(array $items, callable $label): array
+    {
+        $key = fn ($item) => strtolower(\URLify::downcode($label($item)));
+        uasort($items, fn ($a, $b) => strcmp($key($a), $key($b)));
+
+        return $items;
+    }
+
+    /**
+     * @param array<array-key, array<string, mixed>> $forms
+     *
+     * @return array<array-key, array<string, mixed>>
+     */
+    private function sortedByLabel(array $forms): array
+    {
+        return self::byLabel($forms, fn (array $form): string => (string)($form['label'] ?? ''));
     }
 
     /** The tag of the single form describing $contentType, or null. */
@@ -462,7 +490,7 @@ class FormManager implements RequestScopedState
     }
 
     /**
-     * Every form's id and label, and nothing else -- `id => label`, ordered by tag.
+     * Every form's id and label, and nothing else -- `id => label`, ordered by label.
      *
      * @return array<int, string> id => label. Keyed like getAll(): the ids are numeric strings, so PHP has already coerced them to int.
      */
@@ -475,7 +503,7 @@ class FormManager implements RequestScopedState
                 $labels[(int)$formId] = (string)($form['label'] ?? '');
             }
 
-            return $labels;
+            return self::byLabel($labels, fn (string $label): string => $label);
         }
 
         $id = $this->dbService->jsonExtract('body', '$.id');
@@ -495,15 +523,13 @@ class FormManager implements RequestScopedState
 
         foreach ($rows as $row) {
             $formId = (string)($row['form_id'] ?? '');
-            // same filter as getAll(): a form page without a usable numeric id is not a form
-            // any consumer can address, and every caller here keys off that id
             if ($formId === '' || (string)intval($formId) !== $formId) {
                 continue;
             }
             $labels[(int)$formId] = (string)($row['form_label'] ?? '');
         }
 
-        return $labels;
+        return self::byLabel($labels, fn (string $label): string => $label);
     }
 
     /**

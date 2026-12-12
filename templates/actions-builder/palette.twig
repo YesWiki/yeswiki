@@ -10,10 +10,19 @@
     <h3 class="actions-builder-panel__palette-group">{{ group.label }}</h3>
     <div class="actions-builder-panel__palette">
       {% for component in group.components %}
-        <button type="button" class="actions-builder-panel__component" data-ab-component="{{ component.id }}" title="{{ component.label|striptags }}">
-          <span class="actions-builder-panel__component-icon">{{ iconFromLegacy(component.icon ?: 'stack-2') }}</span>
-          <span class="actions-builder-panel__component-label">{{ component.label|raw }}</span>
-        </button>
+        {% if component.gallery|default(false) %}
+          <button type="button" class="actions-builder-panel__component actions-builder-panel__component--gallery"
+                  hx-get="{{ url({ tag: 'api/actions-builder/gallery' }) }}" hx-target="closest [data-ab-palette-list]" hx-select="[data-ab-palette-list]" hx-swap="outerHTML">
+            <span class="actions-builder-panel__component-icon">{{ iconFromLegacy(component.icon) }}</span>
+            <span class="actions-builder-panel__component-label">{{ component.label }}</span>
+          </button>
+        {% else %}
+          <button type="button" class="actions-builder-panel__component" data-ab-component="{{ component.id }}" title="{{ component.label|striptags }}">
+            <span class="actions-builder-panel__component-icon">{{ iconFromLegacy(component.icon ?: 'stack-2') }}</span>
+            <span class="actions-builder-panel__component-label">{{ component.label|raw }}</span>
+            {% if component.custom|default(false) %}<span class="actions-builder-panel__badge">{{ _t('ACTION_BUILDER_CUSTOM_BADGE') }}</span>{% endif %}
+          </button>
+        {% endif %}
       {% endfor %}
     </div>
   {% else %}

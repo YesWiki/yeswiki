@@ -61,6 +61,7 @@ class ActivityPubProfilesTest extends YesWikiTestCase
             'accept_unfollowed' => false,
             'accept_non_public' => false,
             'accept_replies' => false,
+            'share_imported' => false,
         ], $profiles->get($this->forms[1]));
         $this->assertSame('1', $profiles->formIdForUsername('AGENDA'));
     }

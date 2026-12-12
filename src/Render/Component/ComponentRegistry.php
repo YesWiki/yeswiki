@@ -10,6 +10,7 @@ use YesWiki\Identity\Service\AclService;
 use YesWiki\Kernel\Component\Category;
 use YesWiki\Kernel\Component\Component;
 use YesWiki\Kernel\Component\ProvidesComponents;
+use YesWiki\Render\Entity\Presentation;
 use YesWiki\Render\Service\TemplateEngine;
 
 /** Every Component this wiki offers, asked of the services that declare them. */
@@ -31,6 +32,7 @@ class ComponentRegistry
         private readonly ParameterBagInterface $params,
         private readonly TemplateEngine $twig,
         private readonly AclService $acl,
+        private readonly HiddenComponents $hidden,
     ) {
     }
 
@@ -109,16 +111,16 @@ class ComponentRegistry
     }
 
     /**
-     * The palette, as the browser reads it: categories in core's order, each holding the Components that named it and are offered.
+     * The palette, as the browser reads it: categories in core's order, each holding the Components that named it and are offered, hidden ones too when asked.
      *
      * @return list<array<string, mixed>>
      */
-    public function palette(): array
+    public function palette(bool $withHidden = false): array
     {
         $byCategory = [];
         foreach ($this->all() as $component) {
             $array = $component->toArray();
-            if (($array['offered'] ?? false) !== true) {
+            if (($array['offered'] ?? false) !== true || (!$withHidden && $this->hidden->isHidden($component->id()))) {
                 continue;
             }
             $byCategory[$component->categoryOf()->value][] = $array;
@@ -137,6 +139,41 @@ class ComponentRegistry
         }
 
         return $palette;
+    }
+
+    /**
+     * The lists of contents the palette offers, by family in the gallery's order.
+     *
+     * @return list<array{id: string, label: string, icon: string, components: list<array<string, mixed>>}>
+     */
+    public function gallery(bool $withHidden = false): array
+    {
+        $byFamily = [];
+        foreach ($this->all() as $component) {
+            if ($component->categoryOf() !== Category::Lists) {
+                continue;
+            }
+            $array = $component->toArray();
+            if (($array['offered'] ?? false) !== true || (!$withHidden && $this->hidden->isHidden($component->id()))) {
+                continue;
+            }
+            $family = $component->familyOf();
+            $byFamily[in_array($family, Presentation::GALLERY_ORDER, true) ? $family : 'other'][] = $array;
+        }
+
+        $gallery = [];
+        foreach (Presentation::GALLERY_ORDER as $family) {
+            if (!empty($byFamily[$family])) {
+                $gallery[] = [
+                    'id' => $family,
+                    'label' => Presentation::categoryLabel($family),
+                    'icon' => Presentation::categoryIcon($family),
+                    'components' => $byFamily[$family],
+                ];
+            }
+        }
+
+        return $gallery;
     }
 
     /**

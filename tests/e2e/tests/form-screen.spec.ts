@@ -71,14 +71,14 @@ test('the switcher groups templates by category and only offers what the form ca
   await expect(page.locator('#form-screen-display-calendar')).toHaveCount(1)
   await expect(page.locator('#form-screen-display-timeline')).toHaveCount(1)
 
-  const listGroup = groups.filter({
-    has: page.locator('label[for="form-screen-display-list"]'),
+  const calendarGroup = groups.filter({
+    has: page.locator('label[for="form-screen-display-calendar"]'),
   })
-  await listGroup.locator('> .yw-display-switch__option').hover()
+  await calendarGroup.locator('> .yw-display-switch__option').hover()
   await expect(
-    listGroup.locator('.yw-display-switch__menu', { hasText: 'Frise' }),
+    calendarGroup.locator('.yw-display-switch__menu', { hasText: 'Frise' }),
   ).toBeVisible()
-  await listGroup
+  await calendarGroup
     .locator(
       '.yw-display-switch__menu label[for="form-screen-display-timeline"]',
     )

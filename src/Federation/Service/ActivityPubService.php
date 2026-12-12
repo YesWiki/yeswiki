@@ -51,6 +51,65 @@ class ActivityPubService
         return $this->isEnabled($form) && $this->username($form) !== '';
     }
 
+    /**
+     * Whether the form publishes this entry to the Fediverse as its own; $imported, when known, stands in for the entry's source triple.
+     *
+     * @param array<string, mixed> $form
+     * @param array<string, mixed> $entry
+     */
+    public function publishes(array $form, array $entry, ?bool $imported = null): bool
+    {
+        $tag = (string)($entry['tag'] ?? '');
+        $importedTags = $imported === null ? $this->tagsWith(TripleStore::SOURCE_URL_URI, $tag) : ($imported ? [$tag => true] : []);
+
+        return $this->hasActor($form)
+            && $this->keepPublished($form, [$entry], $this->tagsWith(ActivityPubInbox::REMOTE_ACTOR_URI, $tag), $importedTags) !== [];
+    }
+
+    /**
+     * The entries the form publishes as its own: never those mirrored from ActivityPub, and other imports only when its profile shares them.
+     *
+     * @param array<string, mixed>        $form
+     * @param array<array<string, mixed>> $entries
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function publishedEntries(array $form, array $entries): array
+    {
+        return $this->keepPublished($form, $entries, $this->tagsWith(ActivityPubInbox::REMOTE_ACTOR_URI), $this->tagsWith(TripleStore::SOURCE_URL_URI));
+    }
+
+    /**
+     * @param array<string, mixed>        $form
+     * @param array<array<string, mixed>> $entries
+     * @param array<string, true>         $mirrored
+     * @param array<string, true>         $imported
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function keepPublished(array $form, array $entries, array $mirrored, array $imported): array
+    {
+        $shareImported = $this->profile($form)['share_imported'];
+
+        return array_values(array_filter($entries, function (array $entry) use ($mirrored, $imported, $shareImported): bool {
+            $tag = (string)($entry['tag'] ?? '');
+
+            return empty($entry['read-only'])
+                && !isset($mirrored[$tag])
+                && ($shareImported || !isset($imported[$tag]));
+        }));
+    }
+
+    /**
+     * The entry tags carrying a triple of this property, as array keys, among all entries or for a single tag.
+     *
+     * @return array<string, true>
+     */
+    private function tagsWith(string $property, ?string $tag = null): array
+    {
+        return array_fill_keys(array_map('strval', array_column($this->tripleStore->getMatching($tag, $property, null, '=', '=', '='), 'resource')), true);
+    }
+
     /** @param array<string, mixed> $form */
     public function username(array $form): string
     {
@@ -70,7 +129,7 @@ class ActivityPubService
     /**
      * @param array<string, mixed> $form
      *
-     * @return array{username: string, summary: string, icon: string, image: string, fields: array<string, string>, approve_followers: bool, accept_unfollowed: bool, accept_non_public: bool, accept_replies: bool}
+     * @return array{username: string, summary: string, icon: string, image: string, fields: array<string, string>, approve_followers: bool, accept_unfollowed: bool, accept_non_public: bool, accept_replies: bool, share_imported: bool}
      */
     public function profile(array $form): array
     {

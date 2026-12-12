@@ -344,15 +344,7 @@ class EntryManager
         $this->validate($data, self::VALIDATE_FLAG_TITLE | self::VALIDATE_FLAG_FORM_ID);
 
         $justCreated = $this->container->get(AccountJustCreated::class);
-        if ($justCreated->isRecorded()) {
-            $olduser = $this->authenticationService->getLoggedUser();
-            $this->authenticationService->logout();
-
-            $user = $this->userManager->getOneByName((string)$justCreated->name());
-            if (!empty($user)) {
-                $this->authenticationService->login($user);
-            }
-        }
+        $owner = $justCreated->isRecorded() ? $this->userManager->getOneByName((string)$justCreated->name()) : null;
 
         $ignoreAcls = true;
         if ($this->params->has('bazarIgnoreAcls')) {
@@ -361,6 +353,38 @@ class EntryManager
 
         $sendmail = $this->removeSendmail($data);
 
+        $save = fn () => $this->saveNewEntry($form, $data, $ignoreAcls, $sourceUrl);
+        if (!empty($owner) && !empty($this->authenticationService->getLoggedUser())) {
+            $this->authenticationService->runAs($owner['name'], $save);
+        } else {
+            if (!empty($owner)) {
+                $this->authenticationService->login($owner);
+            }
+            $save();
+        }
+        $justCreated->forget();
+
+        $this->pageManager->cacheType($data['tag'], PageType::ENTRY);
+
+        $this->sendMailToNotifiedEmails($sendmail, $data, true);
+
+        if ($this->params->get('BAZ_ENVOI_MAIL_ADMIN')) {
+            $this->notifier()->notifyAdmins($data, true);
+        }
+
+        $this->announce('entry.created', $form, $data, (bool)$sourceUrl);
+
+        return $data;
+    }
+
+    /**
+     * Stores a new entry's page, its ACLs and metadata, and the triple naming its source.
+     *
+     * @param array<string, mixed> $form
+     * @param array<string, mixed> $data
+     */
+    private function saveNewEntry(array $form, array $data, bool $ignoreAcls, ?string $sourceUrl): void
+    {
         $saved = $this->pageManager->save(
             $data['tag'],
             $data,
@@ -385,29 +409,6 @@ class EntryManager
                 ''
             );
         }
-
-        if ($justCreated->isRecorded() && !empty($olduser)) {
-            $this->authenticationService->logout();
-            $oldUserClass = $this->userManager->getOneByName($olduser['name']);
-            if (!empty($oldUserClass)) {
-                $this->authenticationService->login($oldUserClass, $olduser['remember'] ?? 1);
-            }
-        }
-        // the account has been written as, and the activation mail decided; nothing later in the
-        // request has any business believing an account was just created (ADR-0024)
-        $justCreated->forget();
-
-        $this->pageManager->cacheType($data['tag'], PageType::ENTRY);
-
-        $this->sendMailToNotifiedEmails($sendmail, $data, true);
-
-        if ($this->params->get('BAZ_ENVOI_MAIL_ADMIN')) {
-            $this->notifier()->notifyAdmins($data, true);
-        }
-
-        $this->announce('entry.created', $form, $data, (bool)$sourceUrl);
-
-        return $data;
     }
 
     /** Creating Content never writes over a page that is already there, whoever asks. */

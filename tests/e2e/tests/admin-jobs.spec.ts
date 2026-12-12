@@ -14,7 +14,9 @@ test('the jobs page shows the mode and swaps its tabs without leaving the page',
   await page.goto('/?admin/jobs')
 
   await expect(page.locator('#yw-jobs-status .yw-jobs__mode')).toBeVisible()
-  await expect(page.locator('#yw-jobs-tabs [role="tab"][aria-selected="true"]')).toHaveCount(1)
+  await expect(
+    page.locator('#yw-jobs-tabs [role="tab"][aria-selected="true"]'),
+  ).toHaveCount(1)
 
   const failed = page.locator('#yw-jobs-tabs [role="tab"]').nth(1)
   const swapped = page.waitForResponse((response) =>

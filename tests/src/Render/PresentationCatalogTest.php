@@ -76,7 +76,7 @@ class PresentationCatalogTest extends YesWikiTestCase
             'card' => ['card', [], true],
             'list' => ['list', [], true],
             'table' => ['table', [], true],
-            'timeline' => ['list', [FieldRole::START_DATE], true],
+            'timeline' => ['calendar', [FieldRole::START_DATE], true],
             'calendar' => ['calendar', [FieldRole::START_DATE], false],
             'map' => ['map', [FieldRole::GEOLOCATION], false],
             'map-and-table' => ['map', [FieldRole::GEOLOCATION], false],
@@ -122,7 +122,7 @@ class PresentationCatalogTest extends YesWikiTestCase
         $bare = $catalog->get('zz-probe-bare.twig');
         $this->assertNotNull($bare, 'a template with no header is not listed');
         $this->assertSame('zz-probe-bare', $bare->label, 'a template with no header is not named after its file');
-        $this->assertSame(Presentation::DEFAULT_CATEGORY, $bare->category);
+        $this->assertSame('other', $bare->category, 'a wiki\'s template without a valid header goes with the others');
         $this->assertSame([], $bare->requires);
     }
 
@@ -166,9 +166,11 @@ class PresentationCatalogTest extends YesWikiTestCase
         $rich = $catalog->switcherFor($this->richForm());
         $this->assertSame(['card', 'list', 'table', 'map', 'calendar'], array_column($rich, 'name'));
         $byCategory = array_column($rich, 'presentations', 'name');
-        $this->assertSame(['list', 'print-frise', 'timeline'], array_column($byCategory['list'], 'name'));
+        $this->assertSame(['list'], array_column($byCategory['list'], 'name'));
+        $this->assertSame(['calendar', 'timeline'], array_column($byCategory['calendar'], 'name'));
         $this->assertSame(['map', 'map-and-table'], array_column($byCategory['map'], 'name'));
-        $this->assertSame(_t('PRESENTATION_MAP'), $rich[3]['label']);
+        $this->assertArrayNotHasKey('print', $byCategory, 'a visitor cannot switch a list to a printable');
+        $this->assertSame(_t('PRESENTATION_FAMILY_MAP'), $rich[3]['label']);
         $this->assertSame('map-2', $rich[3]['icon']);
     }
 

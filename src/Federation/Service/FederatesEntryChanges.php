@@ -37,10 +37,11 @@ class FederatesEntryChanges implements EventSubscriberInterface
         $data = $event->getData();
         $form = $data['form'] ?? [];
 
-        if (!is_array($form) || ($data['imported'] ?? false) || !$this->activityPub->hasActor($form)) {
+        $entry = $data['data'] ?? [];
+        if (!is_array($form) || !is_array($entry) || !$this->activityPub->publishes($form, $entry, (bool)($data['imported'] ?? false))) {
             return;
         }
 
-        $this->activityPub->notifyFollowers($form, $data['data'] ?? [], $verb);
+        $this->activityPub->notifyFollowers($form, $entry, $verb);
     }
 }

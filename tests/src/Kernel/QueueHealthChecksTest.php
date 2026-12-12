@@ -158,7 +158,7 @@ class QueueHealthChecksTest extends YesWikiTestCase
         $this->pass('worker', startedAt: '-5 hours', finishedAt: '-3 hours');
 
         $this->assertSame(
-            _t('QUEUE_HEALTH_FALLBACK_FAILED', ['mode' => 'worker', 'since' => QueueWording::duration(3 * 3600 - 600), 'idle' => QueueWording::duration(3 * 3600)]) . $this->visitorsWait(),
+            _t('QUEUE_HEALTH_FALLBACK_FAILED', ['mode' => QueueWording::mode('worker'), 'since' => QueueWording::duration(3 * 3600 - 600), 'idle' => QueueWording::duration(3 * 3600)]) . $this->visitorsWait(),
             $this->failure('queue-fallback'),
             'the mode that is gone, since when the requests consume (its delay after it was last seen), and for how long it was not seen'
         );
@@ -170,7 +170,7 @@ class QueueHealthChecksTest extends YesWikiTestCase
         $this->pass('request', startedAt: '-2 hours');
 
         $this->assertSame(
-            _t('QUEUE_HEALTH_FALLBACK_NEVER', ['mode' => 'api']) . $this->visitorsWait(),
+            _t('QUEUE_HEALTH_FALLBACK_NEVER', ['mode' => QueueWording::mode('api')]) . $this->visitorsWait(),
             $this->failure('queue-fallback'),
             'the passes the end of requests ran are not the cron'
         );
@@ -461,7 +461,7 @@ class QueueHealthChecksTest extends YesWikiTestCase
         $this->mode = 'api';
         $sent = (new QueueTransport($this->db, $this->schema, clock: $this->clock))->send(new Envelope(new QueueTestSenderMessage('backup')));
         QueueTestKit::failAsKilled($this->db, $this->schema, $this->clock, (int)$sent->last(TransportMessageIdStamp::class)?->getId(), QueueConsumerMode::Request);
-        $values = ['types' => QueueWording::type(QueueTestSenderMessage::class) . ' (1)', 'mode' => 'request', 'current' => 'api'];
+        $values = ['types' => QueueWording::type(QueueTestSenderMessage::class) . ' (1)', 'mode' => QueueWording::mode('request'), 'current' => QueueWording::mode('api')];
 
         $failure = $this->failure('queue-killed');
 
@@ -664,7 +664,7 @@ class QueueHealthChecksTest extends YesWikiTestCase
         $this->message('failed', '-1 hours', QueueTestMessage::class, killedIn: $killedIn);
 
         $this->assertSame(
-            _t($key, ['types' => QueueWording::type(QueueTestMessage::class) . ' (2)', 'mode' => $killedIn, 'current' => $mode]),
+            _t($key, ['types' => QueueWording::type(QueueTestMessage::class) . ' (2)', 'mode' => QueueWording::mode($killedIn), 'current' => QueueWording::mode($mode)]),
             $this->failure('queue-killed')
         );
     }
@@ -676,8 +676,8 @@ class QueueHealthChecksTest extends YesWikiTestCase
         $this->claimed('-2 hours', mode: 'request');
 
         $this->assertSame(
-            _t('QUEUE_HEALTH_KILLED_FAILED', ['types' => QueueWording::type(QueueTestMessage::class) . ' (1)', 'mode' => 'request', 'current' => 'request'])
-            . ' ' . _t('QUEUE_HEALTH_KILLED_STUCK', ['types' => QueueWording::type(QueueTestMessage::class) . ' (1)', 'mode' => 'request']),
+            _t('QUEUE_HEALTH_KILLED_FAILED', ['types' => QueueWording::type(QueueTestMessage::class) . ' (1)', 'mode' => QueueWording::mode('request'), 'current' => QueueWording::mode('request')])
+            . ' ' . _t('QUEUE_HEALTH_KILLED_STUCK', ['types' => QueueWording::type(QueueTestMessage::class) . ' (1)', 'mode' => QueueWording::mode('request')]),
             $this->failure('queue-killed')
         );
     }
@@ -700,7 +700,7 @@ class QueueHealthChecksTest extends YesWikiTestCase
             }
 
             $this->assertSame(
-                _t('QUEUE_HEALTH_KILLED_STUCK', ['types' => QueueWording::type(QueueTestMessage::class) . ' (1)', 'mode' => 'request']),
+                _t('QUEUE_HEALTH_KILLED_STUCK', ['types' => QueueWording::type(QueueTestMessage::class) . ' (1)', 'mode' => QueueWording::mode('request')]),
                 $this->failure('queue-killed'),
                 'once it let go of its lock without its ack, it is gone'
             );
@@ -738,7 +738,6 @@ class QueueHealthChecksTest extends YesWikiTestCase
     {
         $this->mode = 'worker';
         $this->assertNull($this->failure('queue-config'));
-
     }
 
     public function testBinaryIsAnUnknownMode(): void
@@ -857,7 +856,8 @@ class QueueHealthChecksTest extends YesWikiTestCase
     private function settings(): QueueSettings
     {
         return new QueueSettings(
-            new ParameterBag(['queue_consumer' => $this->mode, 'queue_consume_secret' => $this->secret]));
+            new ParameterBag(['queue_consumer' => $this->mode, 'queue_consume_secret' => $this->secret])
+        );
     }
 
     /** What the fallback's alert adds on a server that cannot hand the page over before the pass: the CLI, here. */

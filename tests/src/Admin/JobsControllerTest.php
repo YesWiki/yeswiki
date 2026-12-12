@@ -27,8 +27,8 @@ use YesWiki\Kernel\Health\HealthCheck;
 use YesWiki\Kernel\Health\ProvidesHealthChecks;
 use YesWiki\Kernel\Queue\ProvidesSchedule;
 use YesWiki\Kernel\Queue\QueueConsumerMode;
-use YesWiki\Kernel\Queue\QueueWording;
 use YesWiki\Kernel\Queue\QueuePassReport;
+use YesWiki\Kernel\Queue\QueueWording;
 use YesWiki\Kernel\Service\ConfigurationService;
 use YesWiki\Kernel\Service\CurrentRequest;
 use YesWiki\Kernel\Service\HealthService;
@@ -193,7 +193,7 @@ class JobsControllerTest extends YesWikiTestCase
 
         $body = (string)$this->page()->jobs()->getContent();
 
-        $this->assertStringContainsString(_t('QUEUE_MODE_API'), $body);
+        $this->assertStringContainsString(htmlspecialchars(_t('QUEUE_MODE_API'), ENT_QUOTES), $body);
         $this->assertStringContainsString(htmlspecialchars(_t('QUEUE_PACE_API'), ENT_QUOTES), $body);
         $this->assertStringContainsString('id="yw-jobs-tabs"', $body);
         $this->assertStringNotContainsString('Budget', $body, 'a pass has no time limit to show');
@@ -264,14 +264,15 @@ class JobsControllerTest extends YesWikiTestCase
         $this->assertNotNull($this->kit->statistics->failedMessage($again));
     }
 
-    public function testATypeIsShownByItsShortClassName(): void
+    public function testATypeIsShownByItsTranslatedNameElseItsShortClassName(): void
     {
-        $this->assertSame('PruneQueue', QueueWording::type('YesWiki\\Kernel\\Queue\\PruneQueue'), 'not a translation: there are none');
-        $this->assertSame('Plain', QueueWording::type('Plain'));
+        $this->assertSame(_t('QUEUE_TYPE_PRUNE_QUEUE'), QueueWording::type('YesWiki\\Kernel\\Queue\\PruneQueue'));
+        $this->assertNotSame('QUEUE_TYPE_PRUNE_QUEUE', _t('QUEUE_TYPE_PRUNE_QUEUE'));
+        $this->assertSame('Plain', QueueWording::type('Plain'), 'no translation: the short class name');
 
         QueueTestKit::recordRun($this->kit->db, 'Some\\Module\\DeliverActivity', 'handled', 50, '2026-10-23 12:30:00', 7);
         $row = $this->overview()->tab('history')['rows'][0];
-        $this->assertSame('DeliverActivity', $row['label']);
+        $this->assertSame(_t('QUEUE_TYPE_DELIVER_ACTIVITY'), $row['label']);
         $this->assertSame('Some\\Module\\DeliverActivity', $row['type'], 'the full class stays as the tooltip');
     }
 
@@ -854,7 +855,7 @@ class JobsControllerTest extends YesWikiTestCase
 
         preg_match_all('/data-check="([^"]+)"/', $status, $checks);
         $this->assertSame('queue-fallback', $checks[1][0] ?? null, 'the first alert');
-        $this->assertStringContainsString(_t('QUEUE_MODE_WORKER'), $status, 'the banner still shows the chosen mode');
+        $this->assertStringContainsString(htmlspecialchars(_t('QUEUE_MODE_WORKER'), ENT_QUOTES), $status, 'the banner still shows the chosen mode');
         $this->assertStringContainsString(htmlspecialchars(_t('ADMIN_JOBS_LAST_SEEN', ['mode' => _t('QUEUE_MODE_WORKER')]), ENT_QUOTES), $status);
         $this->assertMatchesRegularExpression('/<strong class="yw-text-danger">\s*' . preg_quote(_t('ADMIN_JOBS_NEVER'), '/') . '/', $status, 'the worker was never seen');
     }

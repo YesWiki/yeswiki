@@ -2,7 +2,6 @@
 
 namespace YesWiki\Content\Action;
 
-use YesWiki\Content\Entity\PageBody;
 use YesWiki\Content\Entity\Translations;
 use YesWiki\Content\Service\EntryDisplay;
 use YesWiki\Content\Service\EntryManager;
@@ -283,7 +282,7 @@ class IncludeAction extends YesWikiAction implements RegisteredAction, ProvidesC
             echo '<div class="alert alert-danger"><strong>' . _t('ERROR') . ' ' . _t('ACTION') . ' Include</strong> : ' . _t('INCLUDED_PAGE') . ' ' . htmlspecialchars($incPageName, ENT_QUOTES) . ' ' . _t('DOESNT_EXIST') . '...</div>' . "\n";
         } elseif ($this->getService(AclService::class)->hasAccess('read', $incPageName)) {
             $this->getService(InclusionStack::class)->register($incPageName);
-            $output = $this->getService(MarkdownFormatterService::class)->format(PageBody::content($incPage['body']));
+            $output = $this->getService(MarkdownFormatterService::class)->formatPage($incPage);
             if (isset($classes)) {
                 if ($this->getService(PerformableArguments::class)->get('edit') == 'show') {
                     $editLink = '<div class="include_editlink"><a href="' . $this->getService(UrlFormatter::class)->href('edit', $incPageName) . '">[' . _t('EDITION') . "]</a></div>\n";

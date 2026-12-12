@@ -20,6 +20,9 @@ class RenderHandler extends YesWikiHandler implements RegisteredHandler
 
     public function run(): string
     {
+        if (!empty($this->getService(PageContext::class)->getPage())) {
+            $this->denyAccessUnlessGranted('read');
+        }
         ob_start();
         try {
             $this->emit();

@@ -86,6 +86,13 @@ class TripleApiController extends YesWikiController
                 Response::HTTP_BAD_REQUEST
             );
         }
+        $aclService = $this->getService(AclService::class);
+        if (!$aclService->isAdmin() && !$aclService->hasAccess('read', $resource)) {
+            return new ApiResponse(
+                ['error' => 'Not authorized to mark a page you cannot read !'],
+                Response::HTTP_FORBIDDEN
+            );
+        }
         if (empty($username)) {
             $username = $this->loggedUserName();
         }

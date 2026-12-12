@@ -2,11 +2,18 @@
 
 {% macro hint(config) %}
   {% if config.hint|default('') or config.doclink|default('') %}
-    <div class="hint-container">
-      {% if config.hint|default('') %}<div class="hint">{{ config.hint }}</div>{% endif %}
-      {% if config.doclink|default('') %}<div class="hint"><a target="_blank" rel="noopener" href="{{ config.doclink }}">{{ _t('ACTION_BUILDER_ONLINEDOC') }}</a></div>{% endif %}
-    </div>
+    {{ _self.tooltip(config.hint|default('')|e, config.doclink|default('')) }}
   {% endif %}
+{% endmacro %}
+
+{% macro tooltip(html, doclink) %}
+  <span class="yw-hint" data-yw-hint>
+    <button type="button" class="yw-hint__toggle" aria-expanded="false" aria-label="{{ _t('ACTION_BUILDER_HELP') }}">{{ icon('info-circle') }}</button>
+    <span class="yw-hint__bubble" role="tooltip">
+      {{ html|raw }}
+      {% if doclink %}<a class="yw-hint__doc" target="_blank" rel="noopener" href="{{ doclink }}">{{ _t('ACTION_BUILDER_ONLINEDOC') }}</a>{% endif %}
+    </span>
+  </span>
 {% endmacro %}
 
 {% macro label(config, id) %}
@@ -26,7 +33,7 @@
   {% elseif type == 'hidden' %}
     <input type="hidden" name="{{ field }}" value="{{ s.value }}">
   {% elseif type == 'checkbox' %}
-    <div class="yw-form-group input-group checkbox" title="{{ config.hint|default('') }}">
+    <div class="yw-form-group input-group checkbox">
       {% if config.icon|default('') %}<span class="input-group-addon addon-icon">{{ iconFromLegacy(config.icon) }}</span>{% endif %}
       {% if config.title|default('') %}<label class="yw-form-label checkbox__title" for="{{ id }}">{{ config.title }}</label>{% endif %}
       <label>
@@ -37,7 +44,7 @@
       {{ _self.hint(config) }}
     </div>
   {% elseif type == 'list' or type == 'menu-list' %}
-    <div class="yw-form-group input-group {{ type }}" title="{{ config.hint|default('') }}">
+    <div class="yw-form-group input-group {{ type }}">
       {{ _self.label(config, id) }}
       <select id="{{ id }}" name="{{ field }}" class="yw-input" {{ config.required|default(false) ? 'required' : '' }}>
         {% if '' not in s.options|keys %}<option value=""></option>{% endif %}
@@ -52,7 +59,7 @@
       {{ _self.hint(config) }}
     </div>
   {% elseif type == 'form-list' %}
-    <fieldset class="yw-form-group input-group form-list" title="{{ config.hint|default('') }}">
+    <fieldset class="yw-form-group input-group form-list">
       {% if config.label|default('') %}<legend class="yw-form-label">{{ config.label }}</legend>{% endif %}
       <div class="ab-choices">
         {% for value, label in s.options %}
@@ -65,7 +72,7 @@
       {{ _self.hint(config) }}
     </fieldset>
   {% elseif type == 'form-field' and config.multiple|default(false) %}
-    <fieldset class="yw-form-group form-field" title="{{ config.hint|default('') }}">
+    <fieldset class="yw-form-group form-field">
       {% if config.label|default('') %}<legend class="yw-form-label">{{ config.label }}</legend>{% endif %}
       <div class="ab-choices">
         {% for option in s.options %}
@@ -78,7 +85,7 @@
       {{ _self.hint(config) }}
     </fieldset>
   {% elseif type == 'form-field' %}
-    <div class="yw-form-group form-field" title="{{ config.hint|default('') }}">
+    <div class="yw-form-group form-field">
       {% if config.label|default('') %}<label class="yw-form-label" for="{{ id }}">{{ config.label }}</label>{% endif %}
       <select id="{{ id }}" name="{{ field }}" class="yw-input">
         <option value=""></option>
@@ -89,7 +96,7 @@
       {{ _self.hint(config) }}
     </div>
   {% elseif type == 'color' or type == 'range' %}
-    <div class="yw-form-group input-group {{ type }}" title="{{ config.hint|default('') }}">
+    <div class="yw-form-group input-group {{ type }}">
       {{ _self.label(config, id) }}
       <input type="{{ type }}" id="{{ id }}" class="yw-input" value="{{ s.value }}" data-ab-sync="{{ id }}-value" hx-preserve="true"
              {% if type == 'range' %}min="{{ config.min|default('') }}" max="{{ config.max|default('') }}" step="{{ config.step|default('') }}"{% endif %}>
@@ -101,7 +108,7 @@
       {{ _self.hint(config) }}
     </div>
   {% elseif type == 'icon' %}
-    <div class="yw-form-group icon" title="{{ config.hint|default('') }}">
+    <div class="yw-form-group icon">
       {% if config.label|default('') %}<span class="yw-form-label">{{ config.label }}</span>{% endif %}
       <input type="hidden" name="{{ field }}" value="{{ s.value }}" data-ab-icon-value>
       <button type="button" class="yw-input yw-icon-field__button" data-ab-icon="{{ (config.sources|default(['sprite']))|json_encode }}"
@@ -112,7 +119,7 @@
     </div>
   {% elseif type == 'image' or type == 'file' %}
     {% set isImage = type == 'image' %}
-    <div class="yw-form-group input-group image" title="{{ config.hint|default('') }}">
+    <div class="yw-form-group input-group image">
       {{ _self.label(config, id) }}
       <input type="hidden" name="{{ field }}" value="{{ s.value }}" data-ab-image-value data-ab-image-only="{{ isImage ? 'image' : '' }}">
       <div class="yw-image-input">
@@ -170,7 +177,7 @@
       {% endif %}
     </div>
   {% elseif type == 'geo' %}
-    <div class="yw-form-group geo" title="{{ config.hint|default('') }}">
+    <div class="yw-form-group geo">
       {% if config.label|default('') %}<span class="text-center">{{ config.label }}</span>{% endif %}
       <div id="{{ id }}" class="ab-geo" data-ab-geo hx-preserve="true">
         <div class="ab-geo__map" data-ab-geo-map></div>
@@ -181,7 +188,7 @@
       {{ _self.hint(config) }}
     </div>
   {% elseif type in ['page-list', 'entry-list'] %}
-    <div class="yw-form-group input-group {{ type }}" title="{{ config.hint|default('') }}">
+    <div class="yw-form-group input-group {{ type }}">
       {{ _self.label(config, id) }}
       <input type="text" id="{{ id }}" name="{{ field }}" value="{{ s.value }}" class="yw-input" autocomplete="off" hx-preserve="true"
              data-ab-autocomplete="{{ type == 'page-list' ? 'pages' : 'entries' }}" {{ config.required|default(false) ? 'required' : '' }}>
@@ -192,7 +199,7 @@
     {% if custom|trim is not empty %}
       {{ custom|raw }}
     {% else %}
-    <div class="yw-form-group input-group {{ type }}" title="{{ config.hint|default('') }}">
+    <div class="yw-form-group input-group {{ type }}">
       {{ _self.label(config, id) }}
       {% if config.multiline|default(false) %}
         <textarea id="{{ id }}" name="{{ field }}" class="yw-input" rows="4" hx-preserve="true" {{ config.required|default(false) ? 'required' : '' }}>{{ type == 'secret' ? '' : s.value }}</textarea>

@@ -14,6 +14,7 @@ use YesWiki\Identity\Service\AuthenticationService;
 use YesWiki\Identity\Service\UserManager;
 use YesWiki\Kernel\Service\CurrentRequest;
 use YesWiki\Kernel\Service\PageContext;
+use YesWiki\Render\Service\MarkdownFormatterService;
 use YesWiki\Search\Service\SearchManager;
 use YesWiki\Test\Core\YesWikiTestCase;
 
@@ -96,6 +97,7 @@ class HiddenFieldDisclosureTest extends YesWikiTestCase
 
     /**
      * @param array<string, string> $params
+     *
      * @return list<string> the tags a guarded search returns
      */
     private function found(array $params): array
@@ -206,5 +208,50 @@ class HiddenFieldDisclosureTest extends YesWikiTestCase
                 $current->replace($request);
             }
         }
+    }
+
+    private function emailField(): EmailField
+    {
+        $field = current(array_filter(
+            $this->getWiki()->services->get(FormManager::class)->getOne(self::$formId)['prepared'] ?? [],
+            fn ($field) => $field instanceof EmailField
+        ));
+        $this->assertInstanceOf(EmailField::class, $field);
+
+        return $field;
+    }
+
+    public function testTheEntryPageShowsTheContactButtonButNeverTheAddress(): void
+    {
+        $services = $this->getWiki()->services;
+        $context = $services->get(PageContext::class);
+        $tag = $context->getTag();
+        $method = $context->getMethod();
+        $context->setTag(self::$anonymousTag);
+        $context->setMethod('show');
+
+        try {
+            $entry = $services->get(EntryManager::class)->getOne(self::$anonymousTag);
+            $this->assertFalse($this->emailField()->canRead($entry));
+            $this->assertSame('', $entry['bf_mail'] ?? '');
+            $html = $this->emailField()->renderStaticIfPermitted($entry);
+        } finally {
+            $context->setTag($tag);
+            $context->setMethod($method);
+        }
+
+        $this->assertStringContainsString('api/contact/form', $html);
+        $this->assertStringNotContainsString('hidden@example.org', $html);
+    }
+
+    public function testACommentShowsItsActionsWithoutRunningThem(): void
+    {
+        $formatter = $this->getWiki()->services->get(MarkdownFormatterService::class);
+        $action = '{{entrylist id="' . self::$formId . '" template="table"}}';
+
+        $this->assertStringContainsString('Public title', $formatter->format($action));
+        $html = $formatter->formatPage(['type' => 'comment', 'body' => [PageBody::CONTENT => 'Nice ' . $action]]);
+        $this->assertStringContainsString('{{entrylist', $html);
+        $this->assertStringNotContainsString('Public title', $html);
     }
 }

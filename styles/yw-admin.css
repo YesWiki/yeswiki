@@ -3263,3 +3263,57 @@ del img {
 .webhooks-url {
   word-break: break-all;
 }
+
+.yw-components-admin__presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--yw-space-sm-x);
+  margin-bottom: var(--yw-space-md-y);
+}
+
+.yw-components-admin__category {
+  margin-bottom: var(--yw-space-md-y);
+  padding: var(--yw-space-sm-y) var(--yw-space-md-x) var(--yw-space-md-y);
+  border: var(--yw-border-width) solid var(--yw-border);
+  border-radius: var(--yw-radius-md);
+}
+
+.yw-components-admin__category legend {
+  padding: 0 var(--yw-space-sm-x);
+  font-weight: 600;
+}
+
+.yw-components-admin__family {
+  margin: var(--yw-space-sm-y) 0;
+  font-size: 0.9rem;
+}
+
+.yw-components-admin__family .yw-icon {
+  width: 1rem;
+  height: 1rem;
+  vertical-align: -2px;
+}
+
+.yw-components-admin__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: var(--yw-space-sm-y) var(--yw-space-md-x);
+}
+
+.yw-components-admin__choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--yw-space-sm-x);
+  font-weight: normal;
+}
+
+.yw-components-admin__icon .yw-icon {
+  width: 1rem;
+  height: 1rem;
+  opacity: 0.75;
+}
+
+.yw-components-admin__choice .actions-builder-panel__badge {
+  position: static;
+}

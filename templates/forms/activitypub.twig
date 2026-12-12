@@ -92,6 +92,15 @@
   </div>
 
   <fieldset class="yw-form-group">
+    <legend class="yw-form-label">{{ _t('BAZ_ACTIVITYPUB_OUTGOING') }}</legend>
+    <label>
+      <input type="checkbox" name="activitypub_share_imported" value="1"{% if profile.share_imported %} checked{% endif %}>
+      {{ _t('BAZ_ACTIVITYPUB_SHARE_IMPORTED') }}
+    </label>
+    <p class="yw-form-hint">{{ _t('BAZ_ACTIVITYPUB_SHARE_IMPORTED_HELP') }}</p>
+  </fieldset>
+
+  <fieldset class="yw-form-group">
     <legend class="yw-form-label">{{ _t('BAZ_ACTIVITYPUB_INCOMING') }}</legend>
     {% for setting in ['accept_unfollowed', 'accept_non_public', 'accept_replies'] %}
     <label>

@@ -4,7 +4,10 @@ namespace YesWiki\Content\Field;
 
 use Psr\Container\ContainerInterface;
 use YesWiki\Content\Attribute\Field;
+use YesWiki\Content\Service\PageManager;
 use YesWiki\Identity\Service\AclService;
+use YesWiki\Kernel\Service\AssetRegistry;
+use YesWiki\Kernel\Service\PageContext;
 
 #[Field(['champs_mail'])]
 class EmailField extends BazarField
@@ -65,7 +68,7 @@ class EmailField extends BazarField
         }
 
         if ($this->showContactForm) {
-            $this->getService(\YesWiki\Kernel\Service\AssetRegistry::class)->addJsFile('javascripts/contact.js');
+            $this->getService(AssetRegistry::class)->addJsFile('javascripts/contact.js');
         }
 
         return $this->render('@core/fields/email.twig', [
@@ -75,26 +78,60 @@ class EmailField extends BazarField
         ]);
     }
 
+    /** Shows the contact button on the entry's own page even to readers who may not see the address. */
+    public function renderStaticIfPermitted($entry, ?string $userNameForRendering = null): string
+    {
+        if (!$this->showContactForm
+            || $this->canRead($entry, $userNameForRendering)
+            || !parent::canRead($entry, $userNameForRendering)
+            || !$this->isOnTheEntryPage($entry, ['show', 'html', 'iframe'])
+            || !$this->hasStoredAddress((string)($entry['tag'] ?? ''))) {
+            return parent::renderStaticIfPermitted($entry, $userNameForRendering);
+        }
+        $this->getService(AssetRegistry::class)->addJsFile('javascripts/contact.js');
+
+        return $this->render('@core/fields/email.twig', ['value' => '', 'pageTag' => (string)($entry['tag'] ?? '')]);
+    }
+
     public function canRead($entry, ?string $userNameForRendering = null)
     {
-        $aclService = $this->getService(AclService::class);
-
         $canBeRead = parent::canRead($entry, $userNameForRendering);
-
-        if ($canBeRead && $this->getShowContactForm()) {
-            $tag = $this->getService(\YesWiki\Kernel\Service\PageContext::class)->getTag();
-            if ($tag === 'api') {
-                $canBeRead = false;
-            } elseif ($aclService->check($this->getSeeEmailAcls(), $userNameForRendering, true)) {
-                $canBeRead = true;
-            } elseif ($tag === ($entry['tag'] ?? null)) {
-                $canBeRead = in_array($this->getService(\YesWiki\Kernel\Service\PageContext::class)->getMethod(), ['show', 'html', 'edit', 'editiframe', 'mail']);
-            } else {
-                $canBeRead = false;
-            }
+        if (!$canBeRead || !$this->getShowContactForm()) {
+            return $canBeRead;
+        }
+        $aclService = $this->getService(AclService::class);
+        if ($this->getService(PageContext::class)->getTag() === 'api') {
+            return false;
+        }
+        if ($aclService->check($this->getSeeEmailAcls(), $userNameForRendering, true)) {
+            return true;
+        }
+        if ($this->isOnTheEntryPage($entry, ['mail'])) {
+            return true;
         }
 
-        return $canBeRead;
+        return $this->isOnTheEntryPage($entry, ['edit', 'editiframe'])
+            && $aclService->hasAccess('write', (string)($entry['tag'] ?? ''), $userNameForRendering ?? '');
+    }
+
+    /**
+     * @param array<string, mixed>|null $entry
+     * @param list<string>              $methods
+     */
+    private function isOnTheEntryPage(?array $entry, array $methods): bool
+    {
+        $context = $this->getService(PageContext::class);
+
+        return !empty($entry['tag'])
+            && $context->getTag() === $entry['tag']
+            && in_array($context->getMethod(), $methods, true);
+    }
+
+    private function hasStoredAddress(string $tag): bool
+    {
+        $body = $this->getService(PageManager::class)->getOne($tag, null, true, true)['body'] ?? null;
+
+        return is_array($body) && !empty($body[$this->propertyName]);
     }
 
     public function getShowContactForm(): bool

@@ -205,7 +205,14 @@ class PackageTree
             return $this->failed('REPLACE', $des);
         }
 
-        return @copy($src, $des) || $this->failed('COPY', $des);
+        if (!@copy($src, $des)) {
+            return $this->failed('COPY', $des);
+        }
+        if (str_ends_with($des, '.php') && function_exists('opcache_invalidate')) {
+            @opcache_invalidate($des, true);
+        }
+
+        return true;
     }
 
     /**

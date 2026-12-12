@@ -97,7 +97,7 @@ class ActivityPubApiController extends YesWikiController
         $this->log()->served($formId, $request, Response::HTTP_OK);
         $activityPub = $this->activityPub();
         $actorUri = $activityPub->getFormActorUri($form);
-        $entries = array_values($this->getService(EntryManager::class)->search(['id' => $form['id']], true));
+        $entries = $activityPub->publishedEntries($form, array_values($this->getService(EntryManager::class)->search(['id' => $form['id']], true)));
 
         $items = [];
         foreach ($entries as $entry) {

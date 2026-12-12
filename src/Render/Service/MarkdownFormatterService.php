@@ -16,6 +16,8 @@ use League\CommonMark\Node\Inline\Newline;
 use League\CommonMark\Node\StringContainerInterface;
 use League\CommonMark\Parser\MarkdownParser;
 use Psr\Container\ContainerInterface;
+use YesWiki\Content\Entity\PageBody;
+use YesWiki\Content\Entity\PageType;
 use YesWiki\Kernel\Service\HtmlPurifierService;
 use YesWiki\Render\Formatter\ActionExtension;
 use YesWiki\Render\Formatter\AlertExtension;
@@ -31,7 +33,8 @@ class MarkdownFormatterService
     private ActionRunner $actionRunner;
     private LinkRenderer $linkRenderer;
     private RestrictedBlocks $restrictedBlocks;
-    private ?EnvironmentInterface $environment = null;
+    /** @var array<int, EnvironmentInterface> */
+    private array $environments = [];
     private ?EnvironmentInterface $structureEnvironment = null;
 
     protected ContainerInterface $container;
@@ -47,7 +50,30 @@ class MarkdownFormatterService
 
     public function format(string $text): string
     {
-        $html = (string)(new MarkdownConverter($this->getEnvironment()))->convert($text);
+        return $this->convert($text, true);
+    }
+
+    /** Formats $text, showing its {{action}} tags as text instead of running them. */
+    public function formatWithoutActions(string $text): string
+    {
+        return $this->convert($text, false);
+    }
+
+    /**
+     * Formats a page's body; the actions of a comment show as text and never run.
+     *
+     * @param array<string, mixed>|null $page
+     */
+    public function formatPage(?array $page): string
+    {
+        $text = PageBody::content(is_array($page['body'] ?? null) ? $page['body'] : []);
+
+        return ($page['type'] ?? null) === PageType::COMMENT ? $this->formatWithoutActions($text) : $this->format($text);
+    }
+
+    private function convert(string $text, bool $runActions): string
+    {
+        $html = (string)(new MarkdownConverter($this->getEnvironment($runActions)))->convert($text);
 
         return $this->assetScanner->scan($this->restrictedBlocks->strip($html));
     }
@@ -120,9 +146,9 @@ class MarkdownFormatterService
         return $this->structureEnvironment;
     }
 
-    private function getEnvironment(): EnvironmentInterface
+    private function getEnvironment(bool $runActions): EnvironmentInterface
     {
-        if ($this->environment === null) {
+        if (!isset($this->environments[(int)$runActions])) {
             $container = $this->container;
 
             $environment = new Environment([
@@ -163,8 +189,8 @@ class MarkdownFormatterService
             $actionRunner = $this->actionRunner;
             $linkRenderer = $this->linkRenderer;
             $environment->addExtension(new ActionExtension(
-                function (string $action) use ($actionRunner): string {
-                    return $actionRunner->action($action);
+                function (string $action) use ($actionRunner, $runActions): string {
+                    return $runActions ? $actionRunner->action($action) : htmlspecialchars('{{' . $action . '}}', ENT_COMPAT, YW_CHARSET);
                 },
                 function (string $url, string $html, ?string $title, array $attributes) use ($linkRenderer): string {
                     $options = ['html' => true];
@@ -176,9 +202,9 @@ class MarkdownFormatterService
                 }
             ));
 
-            $this->environment = $environment;
+            $this->environments[(int)$runActions] = $environment;
         }
 
-        return $this->environment;
+        return $this->environments[(int)$runActions];
     }
 }

@@ -17,6 +17,7 @@ use YesWiki\Content\Service\TranslationCoverage;
 use YesWiki\Core\DashboardShell;
 use YesWiki\Core\YesWikiController;
 use YesWiki\Identity\Service\CsrfTokenChecker;
+use YesWiki\Kernel\Component\Category;
 use YesWiki\Kernel\Service\CurrentRequest;
 use YesWiki\Kernel\Service\Flash;
 use YesWiki\Kernel\Service\HealthService;
@@ -25,6 +26,8 @@ use YesWiki\Kernel\Service\LanguageService;
 use YesWiki\Kernel\Service\PageContext;
 use YesWiki\Kernel\Service\RuntimeConfig;
 use YesWiki\Kernel\Service\UrlFormatter;
+use YesWiki\Render\Component\ComponentRegistry;
+use YesWiki\Render\Component\HiddenComponents;
 use YesWiki\Render\Service\CustomCssService;
 use YesWiki\Render\Service\CustomTemplateService;
 use YesWiki\Render\Service\LayoutService;
@@ -400,6 +403,54 @@ class AdminController extends YesWikiController
         } catch (\Throwable $failed) {
             Flash::error(_t('ADMIN_PRESET_NOT_SAVED') . ' ' . $failed->getMessage());
         }
+    }
+
+    /** Which components the palette offers, for everyone. */
+    #[Route('/admin/components', methods: ['GET', 'POST'], options: ['acl' => self::ADMIN_ACL])]
+    public function components(): Response
+    {
+        $registry = $this->getService(ComponentRegistry::class);
+        $hidden = $this->getService(HiddenComponents::class);
+        $request = $this->getService(CurrentRequest::class)->get();
+
+        $categories = [];
+        foreach ($registry->palette(true) as $group) {
+            foreach ($group['components'] as $component) {
+                $categories[(string)$component['id']] = (string)$group['id'];
+            }
+        }
+
+        if ($request->isMethod('POST')) {
+            try {
+                $this->getService(CsrfTokenChecker::class)->checkToken('main', 'POST', 'csrf-token', false);
+                $preset = (string)$request->request->get('preset', '');
+                $shown = array_map('strval', (array)($request->request->all()['shown'] ?? []));
+                $hidden->store(match ($preset) {
+                    'minimal' => HiddenComponents::minimal($categories),
+                    'all' => [],
+                    default => array_values(array_diff(array_keys($categories), $shown)),
+                });
+                Flash::success(_t('ADMIN_COMPONENTS_SAVED'));
+            } catch (TokenNotFoundException $invalidToken) {
+                Flash::error(_t('ADMIN_COMPONENTS_NOT_SAVED') . ' ' . $invalidToken->getMessage());
+            }
+
+            return new RedirectResponse($this->getService(UrlFormatter::class)->href('', 'admin/components'));
+        }
+
+        $groups = [];
+        foreach ($registry->palette(true) as $group) {
+            if ($group['id'] === Category::Lists->value) {
+                $group['label'] = _t('ACTION_BUILDER_CONTENT_LIST');
+                $group['families'] = $registry->gallery(true);
+            }
+            $groups[] = $group;
+        }
+
+        return $this->page('@core/admin/components.twig', 'admin/components', [
+            'groups' => $groups,
+            'hidden' => $hidden->ids(),
+        ]);
     }
 
     /** The wiki's own stylesheet (ticket 30). */

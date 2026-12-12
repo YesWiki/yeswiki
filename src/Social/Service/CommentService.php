@@ -184,7 +184,7 @@ class CommentService implements EventSubscriberInterface, RequestScopedState
             $oldPageArray = $this->pageContext->getPage();
             $this->pageContext->setTag($comment['tag']);
             $this->pageContext->setPage($comment);
-            $com['body'] = $this->container->get(MarkdownFormatterService::class)->format($com['rawbody']);
+            $com['body'] = $this->container->get(MarkdownFormatterService::class)->formatWithoutActions($com['rawbody']);
             $this->pageContext->setTag($oldPage);
             $this->pageContext->setPage($oldPageArray);
             $this->setUserData($comment, 'user', $com);
@@ -323,7 +323,7 @@ class CommentService implements EventSubscriberInterface, RequestScopedState
                 $com['comments'][$i]['commentOn'] = $comment['parent'];
 
                 $com['comments'][$i]['rawbody'] = PageBody::content(PageBody::decode($comment['body']));
-                $com['comments'][$i]['body'] = $this->container->get(MarkdownFormatterService::class)->format($com['comments'][$i]['rawbody']);
+                $com['comments'][$i]['body'] = $this->container->get(MarkdownFormatterService::class)->formatWithoutActions($com['comments'][$i]['rawbody']);
                 $this->setUserData($comment, 'user', $com['comments'][$i]);
                 $this->setUserData($comment, 'owner', $com['comments'][$i]);
                 $com['comments'][$i]['date'] = $this->container->get(DateService::class)->display($comment['time'], DateService::DATETIME);

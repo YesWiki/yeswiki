@@ -4,7 +4,7 @@
 {% set value = setting.value|default('') %}
 {% set full = value matches '/svh$/' %}
 {% set pixels = value matches '/^\\d+px$/' ? value|replace({'px': ''}) : 0 %}
-<div class="yw-form-group input-group height" data-ab-height title="{{ config.hint|default('') }}">
+<div class="yw-form-group input-group height" data-ab-height>
   {{ parts.label(config, id ~ '-range') }}
   <div class="yw-height-field">
     <input type="range" id="{{ id }}-range" min="{{ config.min|default(0) }}" max="{{ config.max|default(1200) }}" step="{{ config.step|default(20) }}"

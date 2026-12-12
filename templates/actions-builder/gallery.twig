@@ -1,0 +1,20 @@
+{# The lists of contents a page can be given, by family, in place of the palette. #}
+<div data-ab-palette-list>
+  <button type="button" class="yw-btn yw-btn--sm actions-builder-panel__back"
+          hx-get="{{ url({ tag: 'api/actions-builder/palette' }) }}" hx-target="closest [data-ab-palette-list]" hx-select="[data-ab-palette-list]" hx-swap="outerHTML">
+    {{ icon('arrow-left') }} {{ _t('ACTION_BUILDER_GALLERY_BACK') }}
+  </button>
+  <p class="actions-builder-panel__gallery-intro">{{ _t('ACTION_BUILDER_CONTENT_LIST_DESCRIPTION') }}</p>
+  {% for family in gallery %}
+    <h3 class="actions-builder-panel__palette-group">{{ iconFromLegacy(family.icon) }} {{ family.label }}</h3>
+    <div class="actions-builder-panel__palette">
+      {% for component in family.components %}
+        <button type="button" class="actions-builder-panel__component" data-ab-component="{{ component.id }}" title="{{ component.label|striptags }}">
+          <span class="actions-builder-panel__component-icon">{{ iconFromLegacy(component.icon ?: family.icon) }}</span>
+          <span class="actions-builder-panel__component-label">{{ component.label|raw }}</span>
+          {% if component.custom|default(false) %}<span class="actions-builder-panel__badge">{{ _t('ACTION_BUILDER_CUSTOM_BADGE') }}</span>{% endif %}
+        </button>
+      {% endfor %}
+    </div>
+  {% endfor %}
+</div>

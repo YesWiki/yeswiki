@@ -6,6 +6,7 @@ use Psr\Container\ContainerInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use YesWiki\Content\Service\PageManager;
 use YesWiki\Content\Service\PageSummary;
+use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\UserManager;
 use YesWiki\Kernel\Entity\Event;
 use YesWiki\Kernel\Service\DbService;
@@ -135,7 +136,12 @@ class MailSubscriptions implements EventSubscriberInterface
         $failed = [];
         /** @var array<string, true> $reasons */
         $reasons = [];
+        $aclService = $this->services->get(AclService::class);
         foreach ($this->subscribersAt($period) as $pageTag => $userNames) {
+            $userNames = array_values(array_filter($userNames, fn ($userName) => $aclService->hasAccess('read', $pageTag, $userName)));
+            if ($userNames === []) {
+                continue;
+            }
             try {
                 $page = $this->services->get(PageManager::class)->getOne($pageTag);
                 if (empty($page)) {

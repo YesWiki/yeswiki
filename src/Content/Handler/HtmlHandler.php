@@ -55,7 +55,7 @@ class HtmlHandler extends YesWikiHandler implements RegisteredHandler
                 return;
             }
 
-            echo "<div class=\"page\">\n" . $this->getService(MarkdownFormatterService::class)->format(PageBody::content($this->getService(PageContext::class)->getPage()['body'])) . "\n</div>\n";
+            echo "<div class=\"page\">\n" . $this->getService(MarkdownFormatterService::class)->formatPage($this->getService(PageContext::class)->getPage()) . "\n</div>\n";
         } else {
             return;
         }

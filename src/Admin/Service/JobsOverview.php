@@ -272,6 +272,7 @@ class JobsOverview
             'attempts' => $message['attempts'],
             'error' => $message['error'],
             'killedIn' => $message['killedIn'],
+            'killedInMode' => $message['killedIn'] === null ? null : QueueWording::mode($message['killedIn']),
             'since' => $this->ago($message['createdAt']),
             'replayable' => QueueTransport::replayableByHand($message['type']),
         ], $this->statistics->failed(self::LISTED));

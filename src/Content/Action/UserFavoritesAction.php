@@ -11,6 +11,7 @@ use YesWiki\Content\Service\PageManager;
 use YesWiki\Content\Service\PageSummary;
 use YesWiki\Core\YesWikiAction;
 use YesWiki\Files\Service\AttachedFilePaths;
+use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\AuthenticationService;
 use YesWiki\Kernel\Performable\RegisteredAction;
 use YesWiki\Kernel\Service\PageContext;
@@ -68,7 +69,11 @@ class UserFavoritesAction extends YesWikiAction implements RegisteredAction
     /** @param array<array-key, array<string, mixed>> $favorites */
     private function updateFavoritesWithTitleImagesAndEntries(array &$favorites): void
     {
+        $aclService = $this->getService(AclService::class);
         foreach ($favorites as $key => $favorite) {
+            if (!$aclService->hasAccess('read', $favorite['resource'])) {
+                continue;
+            }
             if ($this->entryManager->isEntry($favorite['resource'])) {
                 $entry = $this->entryManager->getOne($favorite['resource']);
                 if (!empty($entry)) {

@@ -135,7 +135,7 @@ class MigrationService
                     }
                     $this->container->get(Journal::class)->audit(Journal::MIGRATION_APPLIED, $vFile, [], 'migration');
                     $tripleStore->create($vFile, TripleStore::TYPE_URI, self::TRIPLES_MIGRATION_ID, '', '');
-                } catch (\Exception $e) {
+                } catch (\Throwable $e) {
                     $messages->add("Migration $className ($vDate) failed with error {$e->getMessage()}", 'AU_ERROR');
                 }
             }

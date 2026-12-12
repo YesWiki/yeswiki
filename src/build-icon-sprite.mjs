@@ -50,6 +50,7 @@ const EXTRAS = [
   'circle-dot',
   'text-spellcheck',
   'color-picker',
+  'link-off',
 ]
 const RENAMES = { loupe: 'search' }
 

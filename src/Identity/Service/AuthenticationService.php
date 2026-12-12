@@ -173,6 +173,19 @@ class AuthenticationService extends YesWikiController implements ActorSource, Ca
             : ['name' => $name, 'issued' => time(), 'remember' => false, 'generation' => $this->generationOf($name)];
     }
 
+    /** Runs $action as $name, then gives the request back to whoever was signed in, leaving cookies, session and CSRF token untouched. */
+    public function runAs(string $name, callable $action): mixed
+    {
+        $signedIn = $this->signedIn;
+        $this->actAs($name);
+        try {
+            return $action();
+        } finally {
+            $this->signedIn = $signedIn;
+            $this->loggedUserCache = null;
+        }
+    }
+
     /** The signed-in user's name, '' for nobody, never an address. */
     public function signedInName(): string
     {

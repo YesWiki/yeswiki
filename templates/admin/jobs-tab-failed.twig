@@ -21,7 +21,7 @@
             <td>{{ row.attempts }}</td>
             <td class="yw-jobs__error">
               {% if row.killedIn is not null %}
-                {{ _t('ADMIN_JOBS_KILLED_IN', { mode: row.killedIn }) }}
+                {{ _t('ADMIN_JOBS_KILLED_IN', { mode: row.killedInMode }) }}
               {% else %}
                 {% include '@core/admin/jobs-error.twig' with { error: row.error } only %}
               {% endif %}

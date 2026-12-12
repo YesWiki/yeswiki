@@ -18,8 +18,7 @@ mkdir -p javascripts/vendor/compressorjs && copy_js node_modules/compressorjs/di
 mkdir -p javascripts/vendor/leaflet && copy_js node_modules/leaflet/dist/leaflet.js javascripts/vendor/leaflet/leaflet.min.js
 mkdir -p styles/vendor/leaflet && copy_css node_modules/leaflet/dist/leaflet.css styles/vendor/leaflet/leaflet.css
 cp -f -r node_modules/leaflet/dist/images styles/vendor/leaflet
-mkdir -p javascripts/vendor/leaflet-markercluster && copy_js node_modules/leaflet.markercluster/dist/leaflet.markercluster.js javascripts/vendor/leaflet-markercluster/leaflet-markercluster.min.js
-mkdir -p styles/vendor/leaflet-markercluster && copy_css node_modules/leaflet.markercluster/dist/MarkerCluster.css styles/vendor/leaflet-markercluster/leaflet-markercluster.css
+mkdir -p javascripts/vendor/leaflet-markercluster && copy_js node_modules/leaflet.markercluster/dist/leaflet.markercluster-global.js javascripts/vendor/leaflet-markercluster/leaflet-markercluster.min.js
 mkdir -p javascripts/vendor/leaflet-providers && copy_js node_modules/leaflet-providers/leaflet-providers.js javascripts/vendor/leaflet-providers/leaflet-providers.js && cat javascripts/leaflet-providers-fallback.js >> javascripts/vendor/leaflet-providers/leaflet-providers.js
 mkdir -p javascripts/vendor/leaflet-fullscreen && copy_js node_modules/leaflet.fullscreen/dist/Control.FullScreen.umd.js javascripts/vendor/leaflet-fullscreen/leaflet-fullscreen.js
 mkdir -p styles/vendor/leaflet-fullscreen && copy_css node_modules/leaflet.fullscreen/dist/Control.FullScreen.css styles/vendor/leaflet-fullscreen/leaflet-fullscreen.css

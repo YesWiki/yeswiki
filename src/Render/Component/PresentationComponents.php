@@ -11,12 +11,12 @@ use YesWiki\Render\Service\PresentationRenderer;
 /** The shared Presentations, as palette cards. */
 class PresentationComponents implements ProvidesComponents
 {
-    /** id => [label key, icon]. */
+    /** id => [label key, icon, family]. */
     private const PRESENTATIONS = [
-        'card' => ['PRESENTATION_CARD', 'layout-grid'],
-        'list' => ['PRESENTATION_LIST', 'layout-list'],
-        'table' => ['PRESENTATION_TABLE', 'table'],
-        'timeline' => ['PRESENTATION_TIMELINE', 'history'],
+        'card' => ['PRESENTATION_CARD', 'layout-grid', 'card'],
+        'list' => ['PRESENTATION_LIST', 'layout-list', 'list'],
+        'table' => ['PRESENTATION_TABLE', 'table', 'table'],
+        'timeline' => ['PRESENTATION_TIMELINE', 'history', 'calendar'],
     ];
 
     public function __construct(private readonly SourceRegistry $sources)
@@ -31,8 +31,8 @@ class PresentationComponents implements ProvidesComponents
         }
 
         $components = [];
-        foreach (self::PRESENTATIONS as $id => [$labelKey, $icon]) {
-            $components[] = $this->presentation($id, $labelKey, $icon, $sources);
+        foreach (self::PRESENTATIONS as $id => [$labelKey, $icon, $family]) {
+            $components[] = $this->presentation($id, $labelKey, $icon, $sources)->family($family);
         }
 
         return $components;
@@ -49,8 +49,6 @@ class PresentationComponents implements ProvidesComponents
         }
 
         $component = Component::for("presentation-{$id}")
-            // every Source's tag: which one is written is decided by the `source` setting,
-            // and the rest are tags this component also answers to when reopened
             ->writes(...array_map(static fn (array $s) => $s['tag'], $sources))
             ->pin('template', $id)
             ->category(Category::Lists)
@@ -65,12 +63,6 @@ class PresentationComponents implements ProvidesComponents
                     ->default($sources[0]['tag']),
             );
 
-        // ...and what each Source needs to be told, shown only when it is the one chosen.
-        // The Presentation never learns what those settings are; it hands them through.
-        //
-        // In three courses, because declaration order is what the rail lays out: what the
-        // list is pointed at, then what it looks like, then which of its items to take.
-        // The one being built comes before the fine print about narrowing it down.
         return $component
             ->settings(...self::foldIn($sources, 'settings'))
             ->settings(...self::shapeSettings($id))

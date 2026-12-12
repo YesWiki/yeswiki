@@ -5,7 +5,6 @@ namespace YesWiki\Content\Handler;
 use YesWiki\Admin\Service\Onboarding;
 use YesWiki\Content\Controller\EntryController;
 use YesWiki\Content\Controller\FormController;
-use YesWiki\Content\Entity\PageBody;
 use YesWiki\Content\Entity\PageType;
 use YesWiki\Content\Entity\Translations;
 use YesWiki\Content\Service\ContentTypeResolver;
@@ -128,6 +127,12 @@ class ShowHandler extends YesWikiHandler implements RegisteredHandler
         $activityPub = $this->getService(ActivityPubService::class);
         if (!is_array($form) || !$activityPub->hasActor($form)) {
             return;
+        }
+        if (!$activityPub->publishes($form, $entry)) {
+            $this->getService(ActivityPubLog::class)->served((string)$form['id'], $this->getRequest(), 404);
+            http_response_code(404);
+            header('Content-type: application/activity+json; charset=UTF-8');
+            $this->getService(Redirector::class)->terminate((string)json_encode(['error' => 'Not found']));
         }
         $this->getService(ActivityPubLog::class)->served((string)$form['id'], $this->getRequest(), 200);
         header('Content-type: application/activity+json; charset=UTF-8');
@@ -294,7 +299,7 @@ class ShowHandler extends YesWikiHandler implements RegisteredHandler
                     $shown = $this->getService(PageContext::class)->getPage();
                     echo $entryController->view($this->getService(PageContext::class)->getTag(), ($shown['latest'] ?? 'Y') === 'Y' ? '' : (int)$shown['id']);
                 } else {
-                    echo $this->getService(MarkdownFormatterService::class)->format(PageBody::content($this->getService(PageContext::class)->getPage()['body']));
+                    echo $this->getService(MarkdownFormatterService::class)->formatPage($this->getService(PageContext::class)->getPage());
                 }
                 $this->getService(InclusionStack::class)->unregisterLast();
             }

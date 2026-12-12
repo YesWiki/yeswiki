@@ -12,7 +12,6 @@
 {{ include_javascript('javascripts/vendor/leaflet-providers/leaflet-providers.js') }}
 {{ include_javascript('javascripts/vendor/leaflet-fullscreen/leaflet-fullscreen.js') }}
 {% if map.cluster %}
-  {{ include_css('styles/vendor/leaflet-markercluster/leaflet-markercluster.css') }}
   {{ include_javascript('javascripts/vendor/leaflet-markercluster/leaflet-markercluster.min.js') }}
 {% endif %}
 {% if map.layers is not empty %}

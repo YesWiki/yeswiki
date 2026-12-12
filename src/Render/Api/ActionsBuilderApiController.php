@@ -5,6 +5,7 @@ namespace YesWiki\Render\Api;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use YesWiki\Core\YesWikiController;
+use YesWiki\Kernel\Component\Category;
 use YesWiki\Render\Component\ComponentRegistry;
 use YesWiki\Render\Component\ComponentSettings;
 
@@ -21,6 +22,12 @@ class ActionsBuilderApiController extends YesWikiController
         $needle = mb_strtolower($filter);
         $palette = [];
         foreach ($this->getService(ComponentRegistry::class)->palette() as $group) {
+            if ($needle === '' && $group['id'] === Category::Lists->value) {
+                continue;
+            }
+            if ($needle === '' && $group['id'] === Category::Writing->value && $this->getService(ComponentRegistry::class)->gallery() !== []) {
+                $group['components'] = self::withContentList($group['components']);
+            }
             $groupMatches = $needle === '' || str_contains(mb_strtolower((string)$group['label']), $needle);
             $group['components'] = array_values(array_filter(
                 $group['components'],
@@ -32,6 +39,35 @@ class ActionsBuilderApiController extends YesWikiController
         }
 
         return $this->html($this->render('@core/actions-builder/palette.twig', ['palette' => $palette, 'filter' => $filter]));
+    }
+
+    #[Route('/api/actions-builder/gallery', methods: ['GET'], options: ['acl' => ['public']])]
+    public function gallery(): Response
+    {
+        return $this->html($this->render('@core/actions-builder/gallery.twig', [
+            'gallery' => $this->getService(ComponentRegistry::class)->gallery(),
+        ]));
+    }
+
+    /**
+     * The writing components with the entry that opens the gallery of lists, after the wrappers.
+     *
+     * @param list<array<string, mixed>> $components
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function withContentList(array $components): array
+    {
+        $entry = [
+            'id' => 'contentlist',
+            'label' => _t('ACTION_BUILDER_CONTENT_LIST'),
+            'icon' => 'layout-list',
+            'gallery' => true,
+        ];
+        $at = array_search('tabs', array_column($components, 'id'), true);
+        array_splice($components, $at === false ? count($components) : (int)$at + 1, 0, [$entry]);
+
+        return $components;
     }
 
     #[Route('/api/actions-builder/settings', methods: ['GET'], options: ['acl' => ['public']])]

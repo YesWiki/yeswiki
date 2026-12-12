@@ -82,7 +82,10 @@ class PresentationCatalog
      */
     public function switcherFor(array $form): array
     {
-        return $this->group($this->fitting($form));
+        return $this->group(array_values(array_filter(
+            $this->fitting($form),
+            static fn (Presentation $presentation) => !in_array($presentation->category, Presentation::NOT_SWITCHABLE, true)
+        )));
     }
 
     /**
@@ -225,7 +228,7 @@ class PresentationCatalog
         $header = self::header($contents);
         $category = strtolower($header['category'] ?? '');
         if (!isset(Presentation::CATEGORIES[$category])) {
-            $category = Presentation::DEFAULT_CATEGORY;
+            $category = $custom ? 'other' : Presentation::DEFAULT_CATEGORY;
         }
         $requires = array_values(array_filter(array_map('trim', explode(',', $header['requires'] ?? ''))));
 

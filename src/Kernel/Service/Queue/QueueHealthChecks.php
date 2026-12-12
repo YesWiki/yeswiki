@@ -96,9 +96,9 @@ class QueueHealthChecks implements ProvidesHealthChecks
         $now = $this->clock->now()->getTimestamp();
         $respondsEarly = QueueRequestTrigger::respondsEarly();
         $sentence = $status->lastSeen === null || $status->since === null
-            ? _t('QUEUE_HEALTH_FALLBACK_NEVER', ['mode' => $status->mode->value])
+            ? _t('QUEUE_HEALTH_FALLBACK_NEVER', ['mode' => QueueWording::mode($status->mode->value)])
             : _t('QUEUE_HEALTH_FALLBACK_FAILED', [
-                'mode' => $status->mode->value,
+                'mode' => QueueWording::mode($status->mode->value),
                 'since' => QueueWording::duration($now - $status->since->getTimestamp()),
                 'idle' => QueueWording::duration($now - $status->lastSeen->getTimestamp()),
             ]);
@@ -186,14 +186,13 @@ class QueueHealthChecks implements ProvidesHealthChecks
         $sentences = [];
         foreach ($byMode as $mode => $counts) {
             $killedIn = QueueConsumerMode::tryFrom($mode);
-            // A `request` pass runs whatever the mode (a pinned backup, the jobs page's button, the fallback): killed in one, a message is not of a mode the wiki left.
             $key = match (true) {
                 $killedIn?->endsByItself() === false => 'QUEUE_HEALTH_KILLED_BLOCKING',
                 $killedIn === $current && $current->endsByItself() => 'QUEUE_HEALTH_KILLED_FAILED',
                 $killedIn === QueueConsumerMode::Request => 'QUEUE_HEALTH_KILLED_REQUEST_PASS',
                 default => 'QUEUE_HEALTH_KILLED_PREVIOUS',
             };
-            $sentences[] = _t($key, ['types' => $this->typesIn($counts), 'mode' => $mode, 'current' => $current->value]);
+            $sentences[] = _t($key, ['types' => $this->typesIn($counts), 'mode' => QueueWording::mode($mode), 'current' => QueueWording::mode($current->value)]);
         }
 
         /** @var array<string, array<string, int>> $stuck */
@@ -202,7 +201,7 @@ class QueueHealthChecks implements ProvidesHealthChecks
             $stuck[$claim['mode']][$claim['type']] = ($stuck[$claim['mode']][$claim['type']] ?? 0) + 1;
         }
         foreach ($stuck as $mode => $counts) {
-            $sentences[] = _t('QUEUE_HEALTH_KILLED_STUCK', ['types' => $this->typesIn($counts), 'mode' => $mode]);
+            $sentences[] = _t('QUEUE_HEALTH_KILLED_STUCK', ['types' => $this->typesIn($counts), 'mode' => QueueWording::mode($mode)]);
         }
 
         return $sentences === [] ? null : implode(' ', $sentences);

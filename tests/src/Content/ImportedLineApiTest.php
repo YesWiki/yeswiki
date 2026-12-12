@@ -6,6 +6,7 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use YesWiki\Content\Api\EntryApiController;
 use YesWiki\Content\Service\EntryManager;
 use YesWiki\Content\Service\FormManager;
+use YesWiki\Content\Service\PageManager;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\AuthenticationService;
 use YesWiki\Identity\Service\UserManager;
@@ -116,5 +117,20 @@ class ImportedLineApiTest extends YesWikiTestCase
 
         $this->expectException(AccessDeniedHttpException::class);
         $this->import(['bf_titre' => self::TITLE, 'bf_mail' => 'imported.line.api@example.com', 'mot_de_passe_wikini' => self::PASSWORD]);
+    }
+
+    public function testImportingAnAccountLeavesTheImporterConnectedAndGivesTheEntryToTheNewAccount(): void
+    {
+        $this->signInAsAdmin();
+        $services = $this->getWiki()->services;
+        $auth = $services->get(AuthenticationService::class);
+        $importer = $auth->getLoggedUserName();
+        $signedIn = (new \ReflectionProperty(AuthenticationService::class, 'signedIn'))->getValue($auth);
+
+        $this->import(['bf_titre' => self::TITLE, 'bf_mail' => 'imported.line.api@example.com', 'mot_de_passe_wikini' => self::PASSWORD]);
+
+        $this->assertSame($importer, $auth->getLoggedUserName());
+        $this->assertSame($signedIn, (new \ReflectionProperty(AuthenticationService::class, 'signedIn'))->getValue($auth), 'the importer\'s sign-in, its lifetime included, is left as it was');
+        $this->assertSame('ImportedLineApiAdherent', $services->get(PageManager::class)->getOwner($this->entries()[0]['tag']));
     }
 }

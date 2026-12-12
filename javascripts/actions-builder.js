@@ -215,6 +215,40 @@ document.addEventListener('input', (event) => {
   if (height) showHeight(height)
 })
 
+/** Pin a setting's help open, or let it go; only one stays pinned. */
+function pinHint(hint, pinned) {
+  for (const other of document.querySelectorAll('.yw-hint--pinned')) {
+    if (other === hint) continue
+    other.classList.remove('yw-hint--pinned')
+    other
+      .querySelector('.yw-hint__toggle')
+      ?.setAttribute('aria-expanded', 'false')
+  }
+  if (!hint) return
+  hint.classList.toggle('yw-hint--pinned', pinned)
+  hint
+    .querySelector('.yw-hint__toggle')
+    ?.setAttribute('aria-expanded', String(pinned))
+}
+
+document.addEventListener('click', (event) => {
+  const toggle = event.target.closest('.yw-hint__toggle')
+  if (toggle) {
+    const hint = toggle.closest('[data-yw-hint]')
+    pinHint(hint, !hint.classList.contains('yw-hint--pinned'))
+  } else if (!event.target.closest('.yw-hint__bubble')) {
+    pinHint(null, false)
+  }
+})
+
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return
+  const focused = document.activeElement?.closest('[data-yw-hint]')
+  if (!focused && !document.querySelector('.yw-hint--pinned')) return
+  pinHint(null, false)
+  if (focused) document.activeElement.blur()
+})
+
 /** Write a height field's choice into its value, and say it beside the slider. */
 function showHeight(field) {
   const range = field.querySelector('[data-ab-height-range]')

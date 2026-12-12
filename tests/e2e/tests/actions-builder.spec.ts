@@ -374,10 +374,10 @@ test('updating from a closing tag rewrites the opening one', async ({
   )
 
   await components(page).nth(1).click()
-  await page
-    .locator(`${PANEL} [data-ab-height-range]:visible`)
-    .first()
-    .fill('240')
+  const range = page.locator(`${PANEL} [data-ab-height-range]:visible`).first()
+  await expect(range).toBeVisible()
+  await expect(page.locator(`${PANEL} .htmx-settling`)).toHaveCount(0)
+  await range.fill('240')
 
   await expect
     .poll(async () => (await editorText(page)).split('\n')[0])

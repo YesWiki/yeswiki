@@ -6,6 +6,7 @@ use YesWiki\Content\Entity\PageBody;
 use YesWiki\Content\Service\PageManager;
 use YesWiki\Content\Service\TranslatableContent;
 use YesWiki\Core\YesWikiAction;
+use YesWiki\Identity\Service\AclService;
 use YesWiki\Kernel\Component\Category;
 use YesWiki\Kernel\Component\Component;
 use YesWiki\Kernel\Component\ProvidesComponents;
@@ -79,6 +80,9 @@ class TocAction extends YesWikiAction implements RegisteredAction, ProvidesCompo
     private function emit(): void
     {
         $tag = $this->getService(PageContext::class)->getTag();
+        if (!$this->getService(AclService::class)->hasAccess('read', $tag)) {
+            return;
+        }
         $pageManager = $this->getService(PageManager::class);
         $page = $pageManager->getOne($tag);
         $translatable = $this->getService(TranslatableContent::class);

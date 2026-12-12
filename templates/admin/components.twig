@@ -1,0 +1,50 @@
+{# Admin > Composants: which components the palette offers, by category, with two ready-made settings. #}
+{% extends "@core/dashboard/layout.twig" %}
+
+{% macro choice(component, hidden) %}
+  <label class="yw-components-admin__choice">
+    <input type="checkbox" name="shown[]" value="{{ component.id }}" {{ component.id in hidden ? '' : 'checked' }} data-yw-components-item>
+    <span class="yw-components-admin__icon">{{ iconFromLegacy(component.icon ?: 'stack-2') }}</span>
+    <span>{{ component.label|striptags }}</span>
+    {% if component.custom|default(false) %}<span class="actions-builder-panel__badge">{{ _t('ACTION_BUILDER_CUSTOM_BADGE') }}</span>{% endif %}
+  </label>
+{% endmacro %}
+
+{% block dashboard_content %}
+  <h1>{{ _t('DASHBOARD_ADMIN_COMPONENTS') }}</h1>
+  <p class="yw-dashboard__intro">{{ _t('ADMIN_COMPONENTS_INTRO') }}</p>
+
+  <form method="post" action="{{ url({ tag: 'admin/components' }) }}" hx-boost="false" class="yw-components-admin" data-yw-unsaved-guard>
+    <input type="hidden" name="csrf-token" value="{{ csrfToken({id: 'main', refresh: false}) }}">
+    <div class="yw-components-admin__presets">
+      <button type="submit" name="preset" value="minimal" class="yw-btn">{{ _t('ADMIN_COMPONENTS_MINIMAL') }}</button>
+      <button type="submit" name="preset" value="all" class="yw-btn">{{ _t('ADMIN_COMPONENTS_ALL') }}</button>
+    </div>
+
+    {% for group in groups %}
+      <fieldset class="yw-components-admin__category" data-yw-components-category>
+        <legend>
+          <label><input type="checkbox" data-yw-components-all> {{ group.label }}</label>
+        </legend>
+        {% if group.families is defined %}
+          {% for family in group.families %}
+            <h3 class="yw-components-admin__family">{{ iconFromLegacy(family.icon) }} {{ family.label }}</h3>
+            <div class="yw-components-admin__list">
+              {% for component in family.components %}{{ _self.choice(component, hidden) }}{% endfor %}
+            </div>
+          {% endfor %}
+        {% else %}
+          <div class="yw-components-admin__list">
+            {% for component in group.components %}{{ _self.choice(component, hidden) }}{% endfor %}
+          </div>
+        {% endif %}
+      </fieldset>
+    {% endfor %}
+
+    <button type="submit" class="yw-btn yw-btn--primary">{{ _t('SAVE') }}</button>
+  </form>
+
+  {{ include_css('styles/yw-admin.css') }}
+  {{ include_css('styles/yw-editor.css') }}
+  {{ include_javascript('javascripts/admin-components.js', false, true) }}
+{% endblock %}

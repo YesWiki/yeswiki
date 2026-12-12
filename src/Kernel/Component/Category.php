@@ -18,6 +18,8 @@ enum Category: string
 
     case Forms = 'forms';
 
+    case WikiLife = 'wikilife';
+
     case Admin = 'admin';
 
     case Lms = 'lms';
@@ -32,6 +34,7 @@ enum Category: string
             self::Lists => _t('COMPONENT_CATEGORY_LISTS'),
             self::Navigation => _t('COMPONENT_CATEGORY_NAVIGATION'),
             self::Forms => _t('COMPONENT_CATEGORY_FORMS'),
+            self::WikiLife => _t('COMPONENT_CATEGORY_WIKILIFE'),
             self::Admin => _t('COMPONENT_CATEGORY_ADMIN'),
             self::Lms => _t('COMPONENT_CATEGORY_LMS'),
             self::Other => _t('COMPONENT_CATEGORY_OTHER'),

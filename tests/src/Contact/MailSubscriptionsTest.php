@@ -8,6 +8,7 @@ use YesWiki\Contact\Service\MailSubscriptions;
 use YesWiki\Content\Entity\PageBody;
 use YesWiki\Content\Service\PageManager;
 use YesWiki\Core\YesWikiRuntime;
+use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\AuthenticationService;
 use YesWiki\Identity\Service\GroupManager;
 use YesWiki\Identity\Service\UserManager;
@@ -362,6 +363,19 @@ class MailSubscriptionsTest extends YesWikiTestCase
             'SELECT * FROM ' . $db->prefixTable('triples') . ' WHERE property LIKE ? AND value = ?',
             [MailSubscriptions::PROPERTY_PREFIX . '%', $userName]
         );
+    }
+
+    public function testAPageASubscriberCannotReadIsNotSentToThem(): void
+    {
+        $acls = $this->wiki->services->get(AclService::class);
+        $acls->save(self::PAGE_TAG, 'read', '@admins');
+        $this->subscriptions->subscribe(self::PAGE_TAG, self::ANN, 'day');
+
+        try {
+            $this->assertSame([], $this->sendCapturing('day'));
+        } finally {
+            $acls->delete(self::PAGE_TAG);
+        }
     }
 
     /**

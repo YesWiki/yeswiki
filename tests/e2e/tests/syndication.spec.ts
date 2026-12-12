@@ -6,7 +6,10 @@ import { attachConsole, watchConsole } from '../helpers/console'
 import { ADMIN_PASSWORD, ADMIN_USERNAME, login } from '../helpers/login'
 import { setPageContent } from '../helpers/page'
 
-test.skip(onReplicas(), "the feed fixture goes into the wiki's files/, which no replica serves")
+test.skip(
+  onReplicas(),
+  "the feed fixture goes into the wiki's files/, which no replica serves",
+)
 
 /** A feed, rendered as cards. */
 

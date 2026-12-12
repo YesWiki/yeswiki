@@ -37,6 +37,30 @@ class FormManagerNarrowReadsTest extends YesWikiTestCase
         );
     }
 
+    public function testFormsAreListedByLabelWhateverTheirIds(): void
+    {
+        $forms = $this->getWiki()->services->get(FormManager::class);
+        $names = ['Zoo test form', 'abeille test form', 'Écluse test form'];
+        $template = json_encode([['type' => 'texte', 'name' => 'bf_titre', 'label' => 'Titre']]);
+        $ids = [];
+        foreach (['Aaa first tag', 'Bbb second tag', 'Ccc third tag'] as $index => $label) {
+            $id = (string)$forms->findNewId();
+            $forms->create(['id' => $id, 'label' => $label, 'template' => $template, 'condition' => '']);
+            $forms->update(['id' => $id, 'label' => $names[$index], 'template' => $template, 'condition' => '']);
+            $ids[] = $id;
+        }
+
+        try {
+            $expected = ['abeille test form', 'Écluse test form', 'Zoo test form'];
+            $this->assertSame($expected, array_values(array_intersect($forms->getAllLabels(), $names)));
+            $this->assertSame($expected, array_values(array_intersect(array_column($forms->getAll(), 'label'), $names)));
+        } finally {
+            foreach ($ids as $id) {
+                $forms->delete($id);
+            }
+        }
+    }
+
     public function testItCostsOneQueryWhereGetAllCostsOnePerForm(): void
     {
         $wiki = $this->getWiki();

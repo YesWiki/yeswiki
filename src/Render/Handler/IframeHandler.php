@@ -151,7 +151,7 @@ class IframeHandler extends YesWikiHandler implements RegisteredHandler
                 . '</a>';
         }
 
-        $output .= $this->replaceLinksWithIframeIfNeeded($this->getService(MarkdownFormatterService::class)->format(PageBody::content(($this->getService(PageContext::class)->getPage() ?? [])['body'])));
+        $output .= $this->replaceLinksWithIframeIfNeeded($this->getService(MarkdownFormatterService::class)->formatPage($this->getService(PageContext::class)->getPage()));
 
         return $output;
     }

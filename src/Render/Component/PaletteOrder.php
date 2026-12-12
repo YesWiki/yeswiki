@@ -18,9 +18,9 @@ final class PaletteOrder
         ],
         'navigation' => ['nav', 'tagcloud', 'toc'],
         'forms' => ['bazar', 'reactions', 'search', 'contact', 'subscribe', 'unsubscribe'],
-        'admin' => [
-            'adminreactions', 'mychanges', 'mypages', 'userreactions', 'listusers', 'pageindex',
-            'pageonlyindex', 'recentcomments', 'recentchanges',
+        'wikilife' => [
+            'recentchanges', 'recentcomments', 'pageindex', 'pageonlyindex', 'mypages', 'mychanges',
+            'listusers', 'userreactions', 'adminreactions',
         ],
         'lms' => ['coursemenu', 'learnerdashboard'],
     ];

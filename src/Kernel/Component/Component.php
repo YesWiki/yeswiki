@@ -52,6 +52,10 @@ final class Component
 
     private ?string $wrappedExample = null;
 
+    private ?string $family = null;
+
+    private bool $custom = false;
+
     private function __construct(private readonly string $id)
     {
         $this->tags = [$id];
@@ -98,6 +102,23 @@ final class Component
     public function category(Category $category): self
     {
         return $this->with(fn (self $c) => $c->category = $category);
+    }
+
+    /** The family of a list of contents, which places it in the gallery of presentations: `list`, `card`, `table`, `calendar`, `map`, `print` or `other`. */
+    public function family(string $family): self
+    {
+        return $this->with(fn (self $c) => $c->family = $family);
+    }
+
+    public function familyOf(): ?string
+    {
+        return $this->family;
+    }
+
+    /** Drawn by a template this wiki added of its own. */
+    public function custom(): self
+    {
+        return $this->with(fn (self $c) => $c->custom = true);
     }
 
     /** A sentence under the name in the palette. */
@@ -239,6 +260,8 @@ final class Component
             'isWrapper' => $this->wrapper,
             'addOnly' => $this->addOnly,
             'wrappedContentExample' => $this->wrappedExample,
+            'family' => $this->family,
+            'custom' => $this->custom,
             'properties' => $properties,
             'groups' => array_map(static fn (SettingGroup $g) => $g->toArray(), $this->groups),
         ], static fn ($value) => !($value === null || $value === false || $value === []));
