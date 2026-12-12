@@ -6,6 +6,7 @@ use Symfony\Component\Security\Csrf\Exception\TokenNotFoundException;
 use YesWiki\Contact\Service\MailSubscriptions;
 use YesWiki\Core\Controller\AuthController;
 use YesWiki\Core\Controller\CsrfTokenController;
+use YesWiki\Core\Service\AclService;
 use YesWiki\Core\YesWikiAction;
 
 /**
@@ -21,6 +22,9 @@ class MailPeriodAction extends YesWikiAction
         }
         $userName = $this->getService(AuthController::class)->getLoggedUserName();
         $pageTag = $this->wiki->getPageTag();
+        if (!$this->getService(AclService::class)->hasAccess('read', $pageTag)) {
+            return '';
+        }
         $request = $this->getRequest();
         $messages = [];
 

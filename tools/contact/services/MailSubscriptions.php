@@ -2,6 +2,7 @@
 
 namespace YesWiki\Contact\Service;
 
+use YesWiki\Core\Service\AclService;
 use YesWiki\Core\Service\PageManager;
 use YesWiki\Core\Service\TripleStore;
 use YesWiki\Core\Service\UserManager;
@@ -21,7 +22,8 @@ class MailSubscriptions
         protected TripleStore $tripleStore,
         protected PageManager $pageManager,
         protected UserManager $userManager,
-        protected Wiki $wiki
+        protected Wiki $wiki,
+        protected AclService $aclService
     ) {
     }
 
@@ -93,7 +95,8 @@ class MailSubscriptions
         $header = '[' . str_replace(['/wakka.php?wiki=', 'http://', 'https://', '/?'], '', $this->wiki->config['base_url']) . ']';
         $sent = 0;
         foreach ($this->subscribersAt($period) as $pageTag => $userNames) {
-            $page = $this->pageManager->getOne($pageTag);
+            $userNames = array_filter($userNames, fn ($userName) => $this->aclService->hasAccess('read', $pageTag, $userName));
+            $page = $userNames === [] ? null : $this->pageManager->getOne($pageTag);
             if (empty($page)) {
                 continue;
             }

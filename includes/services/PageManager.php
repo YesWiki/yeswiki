@@ -544,13 +544,11 @@ class PageManager
     }
 
     /**
-     * use Guard to checkACL for entries.
+     * Blanks the entry fields the reader may not read, in rows loaded straight from the pages table.
      *
      * @param string|null $userNameForCheckingACL if empty uses the connected user
-     *
-     * @return array $pages
      */
-    private function checkEntriesACL(array $pages, ?string $tag = null, ?string $userNameForCheckingACL = null): array
+    public function checkEntriesACL(array $pages, ?string $tag = null, ?string $userNameForCheckingACL = null): array
     {
         if ($this->wiki->UserIsAdmin($userNameForCheckingACL)) {
             return $pages;

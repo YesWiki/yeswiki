@@ -3,8 +3,7 @@
 $GLOBALS['tocaction'] = 0;
 
 $tag = $this->GetPageTag();
-$page = $this->LoadPage($tag);
-$toc_body = $page['body'];
+$toc_body = $this->page['body'] ?? '';
 $class = $this->GetParameter('class');
 $closed = $this->GetParameter('closed');
 $title = $this->GetParameter('title');

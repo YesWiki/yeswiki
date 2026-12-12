@@ -20,10 +20,12 @@ if (!class_exists('\YesWiki\WikiniFormatter')) {
         // in-line boxes stack
         // array(0 => array(tag => 'span', attr => array('style' => 'color: red;', 'onmouseover' => 'alert(\'Hello World !\')')))
         public $inLineStack = [];
+        public $runActions;
 
-        public function __construct(&$wiki)
+        public function __construct(&$wiki, bool $runActions = true)
         {
             $this->wiki = &$wiki;
+            $this->runActions = $runActions;
         }
 
         public function &getInstance(&$wiki)
@@ -375,6 +377,9 @@ if (!class_exists('\YesWiki\WikiniFormatter')) {
                     // events / action
                     // process this regex before "indented text" regex to permits linebreak and space in action tag formatting
                     elseif (preg_match("/^\{\{(.*?)\}\}$/s", $thing, $matches)) {
+                        if (!$this->runActions) {
+                            return htmlspecialchars($thing, ENT_COMPAT, YW_CHARSET);
+                        }
                         if ($matches[1]) {
                             $this->br = 0;
 
@@ -539,5 +544,5 @@ if (!class_exists('\YesWiki\WikiniFormatter')) {
     } // class WikiniFormatter
 }
 
-$form = new WikiniFormatter($this);
+$form = new WikiniFormatter($this, $runActions ?? true);
 echo $form->format($text);

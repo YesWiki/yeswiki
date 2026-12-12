@@ -1,5 +1,11 @@
 <?php
 
+if (!empty($this->page) && !$this->HasAccess('read')) {
+    echo $this->Header() . $this->render('@templates/alert-message.twig', ['type' => 'danger', 'message' => _t('DENY_READ')]) . $this->Footer();
+
+    return;
+}
+
 $output = '<body class="yeswiki-render">' . "\n"
     . '<div class="container">' . "\n"
     . '<div class="yeswiki-page-widget page-widget page" ' . $this->Format('{{doubleclic iframe="1"}}') . '>' . "\n";

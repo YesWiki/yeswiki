@@ -9,9 +9,13 @@ use YesWiki\Bazar\Service\EntryOptionsService;
 use YesWiki\Bazar\Service\FormManager;
 use YesWiki\Bazar\Service\SearchManager;
 use YesWiki\Core\Controller\AuthController;
+use YesWiki\Core\Exception\ExitException;
 use YesWiki\Core\Service\AclService;
+use YesWiki\Core\Service\CommentService;
 use YesWiki\Core\Service\PageManager;
+use YesWiki\Core\Service\TripleStore;
 use YesWiki\Core\Service\UserManager;
+use YesWiki\Tags\Service\TagsManager;
 use YesWiki\Test\Core\YesWikiTestCase;
 
 require_once 'tests/YesWikiTestCase.php';
@@ -22,6 +26,8 @@ require_once 'tests/YesWikiTestCase.php';
 class HiddenFieldDisclosureTest extends YesWikiTestCase
 {
     private const OWNER = 'HiddenFieldDisclosureOwner';
+    private const KEYWORD = 'hiddenfielddisclosurekeyword';
+    private const TAG_URI = 'http://outils-reseaux.org/_vocabulary/tag';
     private const TEMPLATE = "texte***bf_titre***Titre***60***255*** *** ***text***1*** *** *** * *** * *** *** *** ***\n"
         . "texte***bf_secret***Secret***60***255*** *** ***text***0*** *** ***@admins*** * *** *** *** ***\n"
         . "texte***bf_mine***Mine***60***255*** *** ***text***0*** *** ***%*** * *** *** *** ***\n"
@@ -99,6 +105,9 @@ class HiddenFieldDisclosureTest extends YesWikiTestCase
         $this->wiki->lang = 'fr';
         $this->wiki->tag = $this->savedTag;
         $this->wiki->request = $this->savedRequest;
+        $this->wiki->method = 'show';
+        $this->wiki->page = null;
+        $this->wiki->services->get(TripleStore::class)->delete(self::$anonymousTag, self::TAG_URI, self::KEYWORD, '', '');
         $this->wiki->services->get(AuthController::class)->logout();
     }
 
@@ -250,5 +259,71 @@ class HiddenFieldDisclosureTest extends YesWikiTestCase
         $page = $this->wiki->services->get(PageManager::class)->getOne(self::$ownedTag, null, false);
 
         $this->assertSame('ownersecret', json_decode($page['body'], true)['bf_secret']);
+    }
+
+    public function testATagListingServesNoHiddenField()
+    {
+        $this->wiki->services->get(TripleStore::class)->create(self::$anonymousTag, self::TAG_URI, self::KEYWORD, '', '');
+
+        $pages = $this->wiki->services->get(TagsManager::class)->getPagesByTags(self::KEYWORD);
+
+        $this->assertSame([self::$anonymousTag], array_column($pages, 'tag'));
+        $this->assertStringNotContainsString('topsecret', $pages[0]['body']);
+        $this->assertStringNotContainsString('hidden@example.org', $pages[0]['body']);
+    }
+
+    public function testTheRecentChangesFeedServesNoHiddenField()
+    {
+        $this->wiki->method = 'xml';
+        $output = '';
+        $vars = ['plugin_output_new' => &$output];
+        try {
+            $this->wiki->runFileInBuffer('tools/rss/actions/recentchangesrssplus.php', $vars);
+        } catch (ExitException $e) {
+        } finally {
+            while (ob_get_level() > 1) {
+                ob_end_clean();
+            }
+        }
+
+        $this->assertStringContainsString(self::$anonymousTag, $output);
+        $this->assertStringNotContainsString('topsecret', $output);
+        $this->assertStringNotContainsString('hidden@example.org', $output);
+    }
+
+    public function testTheEntryPageShowsTheContactButtonButNeverTheAddress()
+    {
+        $this->wiki->tag = self::$anonymousTag;
+        $email = $this->wiki->services->get(FormManager::class)->findFieldFromNameOrPropertyName('bf_mail', self::$formId);
+        $entry = $this->wiki->services->get(EntryManager::class)->getOne(self::$anonymousTag);
+
+        $this->assertFalse($email->canRead($entry));
+        $this->assertSame('', $entry['bf_mail']);
+        $html = $email->renderStaticIfPermitted($entry);
+        $this->assertStringContainsString('modalbox', $html);
+        $this->assertStringNotContainsString('hidden@example.org', $html);
+    }
+
+    public function testACommentShowsItsActionsWithoutRunningThem()
+    {
+        $this->wiki->tag = self::$anonymousTag;
+        $body = 'Nice {{bazarliste id="' . self::$formId . '" template="tableau"}}';
+
+        $html = $this->wiki->services->get(CommentService::class)->formatBody($body);
+
+        $this->assertStringContainsString('{{bazarliste', $html);
+        $this->assertStringNotContainsString('hidden@example.org', $html);
+        $this->assertStringNotContainsString('Public title', $html);
+    }
+
+    public function testACommentPageShowsItsActionsWithoutRunningThem()
+    {
+        $this->wiki->tag = 'HiddenFieldDisclosureComment';
+        $this->wiki->page = ['tag' => 'HiddenFieldDisclosureComment', 'comment_on' => self::$anonymousTag, 'body' => '{{bazarliste}}'];
+
+        $html = $this->wiki->Format('{{bazarliste id="' . self::$formId . '" template="tableau"}}', 'wakka', 'HiddenFieldDisclosureComment');
+
+        $this->assertStringContainsString('{{bazarliste', $html);
+        $this->assertStringNotContainsString('Public title', $html);
     }
 }

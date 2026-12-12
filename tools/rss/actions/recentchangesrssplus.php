@@ -19,7 +19,12 @@ if (!$this->UserIsAdmin()) {
     $readableFilter = empty($aclRequest) ? '' : ' and (' . $aclRequest . ')';
 }
 
-if ($pages = $this->LoadAll('select tag, time, user, owner, LEFT(body,500) as body from ' . $this->config['table_prefix'] . "pages where latest = 'Y' and comment_on = ''" . $readableFilter . ' order by time desc limit ' . $max)) {
+$pages = $this->LoadAll('select tag, time, user, owner, body from ' . $this->config['table_prefix'] . "pages where latest = 'Y' and comment_on = ''" . $readableFilter . ' order by time desc limit ' . (int)$max);
+$pages = array_map(
+    fn ($page) => ['body' => mb_substr($page['body'], 0, 500)] + $page,
+    $this->services->get(YesWiki\Core\Service\PageManager::class)->checkEntriesACL($pages)
+);
+if ($pages) {
     if (!($link = $this->GetParameter('link'))) {
         $link = $this->config['root_page'];
     }
