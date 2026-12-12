@@ -645,7 +645,7 @@ class JobsControllerTest extends YesWikiTestCase
             'a backlog' => ['queue-backlog', 'request', '', ['consume', 'docs']],
             'php limit' => ['queue-php-limit', 'request', '', ['consume', 'docs']],
             'failures' => ['queue-failed', 'request', '', ['retry-all', 'view-failed', 'ignore-all']],
-            'killed messages' => ['queue-killed', 'request', '', ['view-failed', 'consume', 'docs']],
+            'killed messages' => ['queue-killed', 'request', '', ['view-failed', 'docs']],
             'an overdue task' => ['queue-task-overdue', 'request', '', ['consume', 'view-tasks']],
             'the api mode with no secret' => ['queue-config', 'api', '', ['secret', 'docs']],
             'the api mode with a secret' => ['queue-config', 'api', 'a-secret', ['docs']],
@@ -666,6 +666,21 @@ class JobsControllerTest extends YesWikiTestCase
 
         $this->assertSame([$id], array_column($alerts, 'id'));
         $this->assertSame($buttons, $alerts[0]['actions']);
+    }
+
+    public function testAKilledAlertOffersAPassOnlyWhenAMessageIsStuck(): void
+    {
+        $this->settings = QueueTestKit::settings('request');
+        $health = $this->healthOf(HealthCheck::named('queue-killed')->linkedTo('admin/jobs')->runs(static fn (): string => 'wrong'));
+        $this->kit->db->query(
+            "INSERT INTO {$this->kit->schema->table()} (queue_name, message_type, body, headers, created_at, available_at, delivered_at, delivered_by, delivered_mode, attempts)"
+            . ' VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            ['default', QueueTestMessage::class, '{}', '{}', '2026-10-22 12:00:00', '2026-10-22 12:00:00', '2026-10-22 12:00:00', 'token', 'request', 0]
+        );
+
+        $alerts = $this->overview($health)->status()['alerts'];
+
+        $this->assertSame(['view-failed', 'consume', 'docs'], $alerts[0]['actions'], 'the next pass is what declares a stuck message failed');
     }
 
     // --- Actions on messages that are not what the admin saw ----------------------------------

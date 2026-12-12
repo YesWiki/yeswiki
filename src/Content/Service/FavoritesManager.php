@@ -26,17 +26,8 @@ class FavoritesManager
         if (empty($tag)) {
             throw new \Exception('tag should not be empty !');
         }
-        $value = "%\\\"user\\\":\\\"{$userName}\\\"%";
-        $triples = $this->tripleStore->getMatching(
-            $tag,
-            self::TYPE_URI,
-            $value,
-            '=',
-            '=',
-            'LIKE'
-        );
 
-        return count($triples) > 0;
+        return $this->ofUser($userName, $tag) !== [];
     }
 
     /**
@@ -47,17 +38,24 @@ class FavoritesManager
         if (empty($userName)) {
             throw new \Exception('userName should not be empty !');
         }
-        $value = "%\\\"user\\\":\\\"{$userName}\\\"%";
-        $triples = $this->tripleStore->getMatching(
-            null,
-            self::TYPE_URI,
-            $value,
-            '=',
-            '=',
-            'LIKE'
-        );
 
-        return $triples;
+        return $this->ofUser($userName, null);
+    }
+
+    /**
+     * The favorite triples recorded for exactly $userName, on $tag or on any page.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function ofUser(string $userName, ?string $tag): array
+    {
+        $triples = $this->tripleStore->getMatching($tag, self::TYPE_URI, '%"user":"' . $userName . '"%', '=', '=', 'LIKE');
+
+        return array_values(array_filter($triples, static function (array $triple) use ($userName): bool {
+            $value = json_decode((string)($triple['value'] ?? ''), true);
+
+            return is_array($value) && ($value['user'] ?? null) === $userName;
+        }));
     }
 
     public function areFavoritesActivated(): bool

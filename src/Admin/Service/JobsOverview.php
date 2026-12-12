@@ -168,7 +168,7 @@ class JobsOverview
     }
 
     /**
-     * The buttons an alert gets: a pass for what waits, the failures tab for what failed, the modes documentation for a mode.
+     * The buttons an alert gets: a pass for what waits or is stuck, the failures tab for what failed, the modes documentation for a mode.
      *
      * @return list<string>
      */
@@ -177,7 +177,7 @@ class JobsOverview
         return match ($finding->check->id()) {
             'queue-stalled', 'queue-backlog', 'queue-php-limit' => ['consume', 'docs'],
             'queue-failed' => ['retry-all', 'view-failed', 'ignore-all'],
-            'queue-killed' => ['view-failed', 'consume', 'docs'],
+            'queue-killed' => $this->statistics->expiredClaims() === [] ? ['view-failed', 'docs'] : ['view-failed', 'consume', 'docs'],
             'queue-task-overdue' => ['consume', 'view-tasks'],
             'queue-config' => $this->settings->mode() === QueueConsumerMode::Api && $this->settings->consumeSecret() === ''
                 ? ['secret', 'docs']
