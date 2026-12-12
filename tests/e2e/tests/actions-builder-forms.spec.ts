@@ -30,6 +30,18 @@ const pickForm = async (page: Page, label: string) => {
 }
 
 /** One of the selects made of the chosen form's fields. */
+/** Types into the palette's search until the narrowed list is the one shown, whenever the palette finishes loading. */
+const searchPalette = async (page: Page, query: string) => {
+  await expect(async () => {
+    const search = page.locator(`${PANEL} input[type="text"]`).first()
+    await search.fill('')
+    await search.fill(query)
+    await expect(
+      page.locator(`${PANEL} [data-ab-component="section"]`),
+    ).toHaveCount(0, { timeout: 2000 })
+  }).toPass()
+}
+
 const fieldSelect = (page: Page) =>
   page.locator(`${PANEL} .yw-form-group.form-field select`).first()
 
@@ -43,10 +55,7 @@ test("a list offers this wiki's forms, and writes the one picked", async ({
 
   await toolbarButton(page, 'yw-component').click()
   await expect(page.locator(PANEL)).toBeVisible()
-  await page.locator(`${PANEL} input[type="text"]`).first().fill('Cartes')
-  await expect(
-    page.locator(`${PANEL} [data-ab-component="section"]`),
-  ).toHaveCount(0)
+  await searchPalette(page, 'Cartes')
   await page
     .locator(`${PANEL} .actions-builder-panel__component`)
     .first()
@@ -374,10 +383,7 @@ test('the form picker at the bottom of the rail shows every form in the rail its
   await editorReady(page)
 
   await toolbarButton(page, 'yw-component').click()
-  await page.locator(`${PANEL} input[type="text"]`).first().fill('création')
-  await expect(
-    page.locator(`${PANEL} [data-ab-component="section"]`),
-  ).toHaveCount(0)
+  await searchPalette(page, 'création')
   await page
     .locator(`${PANEL} .actions-builder-panel__component`)
     .first()
