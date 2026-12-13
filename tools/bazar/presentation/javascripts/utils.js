@@ -26,3 +26,21 @@ export function deepGet(obj, path) {
   if (path.length === 0) return obj
   return deepGet(obj[path[0]], path.slice(1))
 }
+
+/** Text made safe to insert as HTML or inside a quoted attribute. */
+export function escapeHtml(text) {
+  return String(text ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
+/** A URL field value as a link when it is an http(s) URL, as escaped text otherwise. */
+export function linkHtml(url) {
+  if (!url) return ''
+  return /^https?:\/\//i.test(url)
+    ? `<a href="${escapeHtml(url)}" class="newtab">${escapeHtml(url)}</a>`
+    : escapeHtml(url)
+}

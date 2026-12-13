@@ -42,7 +42,24 @@ class LinkField extends BazarField
     {
         $value = $this->getValue($entry);
 
-        return [$this->propertyName => $value !== 'https://' ? $value : null];
+        return [$this->propertyName => self::cleanUrl(is_string($value) ? $value : '')];
+    }
+
+    /** An http(s) URL safe to print in an attribute, a scheme-less address read as https, null for anything else. */
+    public static function cleanUrl(string $value): ?string
+    {
+        $value = trim($value);
+        if ($value === '' || $value === 'https://') {
+            return null;
+        }
+        if (!preg_match('/^[a-z][a-z0-9+.-]*:(?!\d)/i', $value)) {
+            $value = 'https://' . ltrim($value, '/');
+        }
+        if (!preg_match('/^https?:\/\/[^\/\s]/i', $value)) {
+            return null;
+        }
+
+        return preg_replace_callback('/[\s"\'<>`\\\\{}|^]/', fn ($m) => rawurlencode($m[0]), $value);
     }
 
     public function getDisplayVideo(): bool

@@ -39,7 +39,7 @@ if (!empty($file)) {
     $att->desc = 'background image ' . $file;
     $att->height = $height;
     $att->width = $width;
-    $fullFilename = $att->GetFullFilename();
+    $fullFilename = $att->GetReadableFullFilename() ?: null;
 }
 
 // container class

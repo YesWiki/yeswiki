@@ -2,6 +2,7 @@ import SpinnerLoader from './SpinnerLoader.js'
 import DynTable from './DynTable.js'
 import TemplateRenderer from './TemplateRenderer.js'
 import Waiter from '../Waiter.js'
+import { escapeHtml } from '../utils.js'
 
 const componentName = 'BazarTable'
 
@@ -513,6 +514,7 @@ const componentParams = {
                 addLink,
                 idx: titleIdx,
                 fieldName,
+                escape: ['link', 'tags'].includes(field.type),
               }),
               footer: '',
               visible,
@@ -591,7 +593,13 @@ const componentParams = {
         }
       })
     },
-    renderCell({ fieldtype = '', fieldName = '', addLink = false, idx = -1 }) {
+    renderCell({
+      fieldtype = '',
+      fieldName = '',
+      addLink = false,
+      idx = -1,
+      escape = false,
+    }) {
       return (data, type, row) => {
         if (type === 'sort' || type === 'filter') {
           return typeof data === 'object' && 'export' in data
@@ -720,13 +728,18 @@ const componentParams = {
           })
         }
 
+        const cellData = escape ? escapeHtml(formattedData) : formattedData
+        const cellType =
+          fieldtype === 'link' && !/^https?:\/\//i.test(formattedData)
+            ? ''
+            : fieldtype
         return TemplateRenderer.render(
           'BazarTable',
           this,
           'rendercell',
           {
             anchorData,
-            fieldtype,
+            fieldtype: cellType,
             addLink,
             entryId: 'entryIdAnchor',
             fieldName,
@@ -739,7 +752,7 @@ const componentParams = {
               idx === 0 && row?.icon && row.icon.length > 0 ? 'iconAnchor' : '',
           },
           [
-            [/anchorData/g, formattedData.replace(/\n/g, '<br/>')],
+            [/anchorData/g, cellData.replace(/\n/g, '<br/>')],
             [/entryIdAnchor/g, row?.id_fiche],
             [/anchorUrl/g, row?.url],
             [/lightslategray/g, row?.color],

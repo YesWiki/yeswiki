@@ -101,7 +101,7 @@ class SectionAction extends YesWikiAction
             $att->desc = 'background image ' . $file;
             $att->height = preg_match('/^(\d+)(px)?$/', $height ?? '', $pixels) ? $pixels[1] : '';
             $att->width = $width;
-            $fullFilename = $att->GetFullFilename();
+            $fullFilename = $att->GetReadableFullFilename() ?: null;
         }
 
         $class = $this->arguments['class'] ?? '';

@@ -35,21 +35,16 @@ class TagsField extends EnumField
 
         $value = $this->getValue($entry);
 
-        $allTags = $tagsManager->getAll();
-        if (is_array($allTags)) {
-            foreach ($allTags as $tag) {
-                $response[] = _convert(str_replace('\'', '&#39;', $tag['value']), 'ISO-8859-15');
-            }
-        }
-        if (isset($response)) {
-            sort($response);
-            $allTags = '\'' . implode('\',\'', $response) . '\'';
-        } else {
-            $allTags = '';
-        }
+        $storedTags = $tagsManager->getAll();
+        $allTags = array_map(
+            fn ($tag) => self::escapeTag(_convert($tag['value'], 'ISO-8859-15')),
+            is_array($storedTags) ? $storedTags : []
+        );
+        sort($allTags);
+        $allTags = json_encode(array_values($allTags), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
 
         $script = '$(function(){
-            var tagsexistants = [' . $allTags . '];
+            var tagsexistants = ' . $allTags . ';
             var pagetag = $(\'.bazar-form .yeswiki-input-pagetag[name="' . $this->getName() . '"]\');
             pagetag.tagsinput({
                 typeahead: {
@@ -90,15 +85,12 @@ class TagsField extends EnumField
             $GLOBALS['delete_tags'] = true;
         }
 
-        $tags = explode(',', $value);
+        $tags = self::cleanTags(is_string($value) ? $value : '');
         foreach ($tags as $tag) {
-            $tag = trim($tag);
-            if ($tag != '') {
-                $tripleStore->create($entry['id_fiche'], 'http://outils-reseaux.org/_vocabulary/tag', _convert($tag, YW_CHARSET, true), '', '');
-            }
+            $tripleStore->create($entry['id_fiche'], 'http://outils-reseaux.org/_vocabulary/tag', _convert($tag, YW_CHARSET, true), '', '');
         }
 
-        return [$this->propertyName => $value];
+        return [$this->propertyName => implode(',', $tags)];
     }
 
     protected function renderStatic($entry)
@@ -110,7 +102,7 @@ class TagsField extends EnumField
         if (count($tags) > 0 && !empty($tags[0])) {
             sort($tags);
             $tags = array_map(function ($tag) {
-                return '<a class="tag-label label label-info" rel="nofollow" href="' . $GLOBALS['wiki']->href('listpages', $GLOBALS['wiki']->config['root_page'], 'tags=' . urlencode(trim($tag))) . '" title="' . _t('TAGS_SEE_ALL_PAGES_WITH_THIS_TAGS') . '">' . $tag . '</a>';
+                return '<a class="tag-label label label-info" rel="nofollow" href="' . htmlspecialchars($GLOBALS['wiki']->href('listpages', $GLOBALS['wiki']->config['root_page'], 'tags=' . urlencode(trim($tag))), ENT_QUOTES) . '" title="' . _t('TAGS_SEE_ALL_PAGES_WITH_THIS_TAGS') . '">' . self::escapeTag(trim($tag)) . '</a>';
             }, $tags);
 
             return $this->render('@bazar/fields/tags.twig', [
@@ -119,6 +111,21 @@ class TagsField extends EnumField
         }
 
         return '';
+    }
+
+    /** Non-empty, trimmed tags of a comma-separated value, with any markup removed. */
+    public static function cleanTags(string $value): array
+    {
+        return array_values(array_filter(
+            array_map(fn ($tag) => trim(str_replace(['<', '>', '"'], '', strip_tags($tag))), explode(',', $value)),
+            fn ($tag) => $tag !== ''
+        ));
+    }
+
+    /** A tag as HTML text; tags saved from pages are already entity-encoded, so entities are not encoded twice. */
+    public static function escapeTag(string $tag): string
+    {
+        return htmlspecialchars($tag, ENT_QUOTES, YW_CHARSET, false);
     }
 
     public function getName()

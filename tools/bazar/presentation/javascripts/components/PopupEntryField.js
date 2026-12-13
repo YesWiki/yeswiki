@@ -1,4 +1,5 @@
 import EntryField from './EntryField.js'
+import { escapeHtml, linkHtml } from '../utils.js'
 
 export default {
   props: [
@@ -49,7 +50,13 @@ export default {
         case 'listefiches':
         case 'listefichesliees':
         case 'tags': {
-          const values = value.split(',').map((v) => this.field.options[v])
+          const values = value
+            .split(',')
+            .map((v) =>
+              this.type === 'tags'
+                ? escapeHtml(this.field.options[v] ?? v)
+                : this.field.options[v],
+            )
           return values.length === 0
             ? ''
             : values.length === 1
@@ -57,11 +64,9 @@ export default {
               : values
         }
         case 'email':
-          return '' // security
+          return ''
         case 'link':
-          return value
-            ? `<a href="${encodeURI(value)}" class="newtab">${value}</a>`
-            : ''
+          return linkHtml(value)
         default:
           return value
       }
