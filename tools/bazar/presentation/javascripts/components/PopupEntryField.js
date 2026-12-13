@@ -54,7 +54,7 @@ export default {
             .split(',')
             .map((v) =>
               this.type === 'tags'
-                ? escapeHtml(this.field.options[v] ?? v)
+                ? (this.field.options[v] ?? escapeHtml(v))
                 : this.field.options[v],
             )
           return values.length === 0

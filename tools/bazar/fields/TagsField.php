@@ -125,7 +125,7 @@ class TagsField extends EnumField
     /** A tag as HTML text; tags saved from pages are already entity-encoded, so entities are not encoded twice. */
     public static function escapeTag(string $tag): string
     {
-        return htmlspecialchars($tag, ENT_QUOTES, YW_CHARSET, false);
+        return htmlspecialchars($tag, ENT_NOQUOTES, YW_CHARSET, false);
     }
 
     public function getName()
@@ -147,9 +147,7 @@ class TagsField extends EnumField
         $tripleStore = $this->getService(TripleStore::class);
 
         $rawOptions = $tripleStore->getMatching(null, 'http://outils-reseaux.org/_vocabulary/tag');
-        $this->options = array_map(function ($rawOption) {
-            return $rawOption['value'];
-        }, $rawOptions);
-        $this->options = array_combine($this->options, $this->options);
+        $keywords = array_column($rawOptions, 'value');
+        $this->options = array_combine($keywords, array_map(fn ($keyword) => self::escapeTag($keyword), $keywords));
     }
 }

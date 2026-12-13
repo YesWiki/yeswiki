@@ -33,7 +33,7 @@ export default {
         case 'tags': {
           const values = value
             .split(',')
-            .map((v) => escapeHtml(this.field.options[v] ?? v))
+            .map((v) => this.field.options[v] ?? escapeHtml(v))
           return values.length <= 1 ? values[0] : values
         }
         case 'email':

@@ -514,7 +514,9 @@ const componentParams = {
                 addLink,
                 idx: titleIdx,
                 fieldName,
-                escape: ['link', 'tags'].includes(field.type),
+                escape:
+                  field.type === 'link' ||
+                  (field.type === 'tags' && !displayvaluesinsteadofkeys),
               }),
               footer: '',
               visible,

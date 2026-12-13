@@ -6,6 +6,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use YesWiki\Bazar\Field\LinkField;
 use YesWiki\Bazar\Field\TagsField;
 use YesWiki\Bazar\Service\FormManager;
+use YesWiki\Core\Service\TripleStore;
 use YesWiki\Test\Core\YesWikiTestCase;
 
 require_once 'tests/YesWikiTestCase.php';
@@ -28,6 +29,7 @@ class LinkAndTagsFieldMarkupTest extends YesWikiTestCase
 
     protected function tearDown(): void
     {
+        $this->wiki->services->get(TripleStore::class)->delete('LinkAndTagsFieldMarkupTest', 'http://outils-reseaux.org/_vocabulary/tag', null, '', '');
         if ($this->formId !== null) {
             $this->wiki->services->get(FormManager::class)->delete($this->formId);
         }
@@ -81,6 +83,14 @@ class LinkAndTagsFieldMarkupTest extends YesWikiTestCase
 
         $this->assertStringNotContainsString('<img', $html);
         $this->assertStringContainsString('&lt;img src=x onerror=alert(1)&gt;', $html);
+    }
+
+    public function testATagOfferedAsAFacetIsText()
+    {
+        $this->wiki->services->get(TripleStore::class)->create('LinkAndTagsFieldMarkupTest', 'http://outils-reseaux.org/_vocabulary/tag', self::PAYLOAD, '', '');
+        $field = $this->field('tags***bf_tags***Mots clés*** *** *** *** *** ***0*** *** *** * *** * *** *** *** ***');
+
+        $this->assertSame('&lt;img src=x onerror=alert(1)&gt;', $field->getOptions()[self::PAYLOAD]);
     }
 
     public function testAStoredVideoLinkIsPrintedAsText()
