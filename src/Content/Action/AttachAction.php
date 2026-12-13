@@ -5,6 +5,7 @@ namespace YesWiki\Content\Action;
 use YesWiki\Content\Service\FileManager;
 use YesWiki\Content\Service\PositioningRewriter;
 use YesWiki\Core\YesWikiAction;
+use YesWiki\Files\Service\AttachedFileAccess;
 use YesWiki\Files\Service\AttachedFilePaths;
 use YesWiki\Files\Service\ImageResizer;
 use YesWiki\Files\Service\Storage;
@@ -206,7 +207,7 @@ class AttachAction extends YesWikiAction implements RegisteredAction, ProvidesCo
 
         $fullFilename = $request->fileTag !== ''
             ? $this->getService(FileManager::class)->getPhysicalPath($request->fileTag)
-            : $this->paths()->fullFilename($request->file);
+            : $this->getService(AttachedFileAccess::class)->readableFullFilename($request->file);
 
         if (empty($fullFilename) || !$this->getService(Storage::class)->exists($fullFilename)) {
             return '<div class="yw-alert yw-alert--danger">' . _t('ATTACH_PARAM_FILE_NOT_FOUND') . ' (' . htmlspecialchars($request->file) . ')</div>';

@@ -59,16 +59,25 @@ class TagsField extends EnumField
         ]);
     }
 
-    /**
-     * The value is all this writes now.
-     *
-     * It used to keep a second index of its own beside it, as `_vocabulary/tag` triples. The
-     * keywords of every Content are indexed once, by `SearchIndexer`, from the body this returns
-     * (ticket 62).
-     */
+    /** The cleaned value is all this writes; `SearchIndexer` indexes the keywords from the body. */
     public function formatValuesBeforeSave($entry)
     {
-        return [$this->propertyName => $this->getValue($entry)];
+        $value = $this->getValue($entry);
+
+        return [$this->propertyName => $value === null ? null : implode(',', self::cleanTags($value))];
+    }
+
+    /**
+     * Non-empty, trimmed tags of a comma-separated value, with any markup removed.
+     *
+     * @return list<string>
+     */
+    public static function cleanTags(string $value): array
+    {
+        return array_values(array_filter(
+            array_map(fn ($tag) => trim(str_replace(['<', '>', '"'], '', strip_tags($tag))), explode(',', $value)),
+            fn ($tag) => $tag !== ''
+        ));
     }
 
     protected function renderStatic($entry)
@@ -109,6 +118,6 @@ class TagsField extends EnumField
     private function loadOptionsFromTags(): void
     {
         $keywords = array_column($this->getService(TagsManager::class)->getAll(), 'value');
-        $this->options = array_combine($keywords, $keywords);
+        $this->options = array_combine($keywords, array_map(fn ($keyword) => htmlspecialchars((string)$keyword, ENT_NOQUOTES, 'UTF-8', false), $keywords));
     }
 }

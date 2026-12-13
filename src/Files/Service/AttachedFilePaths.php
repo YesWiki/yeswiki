@@ -110,11 +110,7 @@ class AttachedFilePaths
     public function fullFilename(string $file, bool $newName = false): string
     {
         $page = $this->pageContext->getPage() ?? [];
-        $pageDate = $this->compactDate(
-            isset($page['time'])
-                ? $page['time']
-                : ($this->pageContext->getTag() === 'root' ? date('Y-m-d H:i:s') : null)
-        );
+        $pageDate = $this->compactDate($page['time'] ?? null);
 
         $parts = [];
         if (!preg_match('`^((.+)/)?(.*)\.(.*)$`', str_replace(' ', '_', $file), $match)) {
@@ -150,27 +146,21 @@ class AttachedFilePaths
         $name = preg_quote($rawName, '`');
         $extension = preg_quote($ext, '`');
 
-        $isActionBuilderPreview = $this->pageContext->getTag() === 'root';
         $included = (string)($this->inclusionStack->getAll()[0] ?? '');
-        if (!$isActionBuilderPreview && $pagePart === '' && $included !== '' && strcasecmp($included, (string)$this->pageContext->getTag()) !== 0) {
+        if ($pagePart === '' && $included !== '' && strcasecmp($included, (string)$this->pageContext->getTag()) !== 0) {
             $inIncludedPage = $this->searchOwnedBy($included, $name, $extension);
             if ($inIncludedPage !== '') {
                 return $inIncludedPage;
             }
         }
 
-        if ($isActionBuilderPreview) {
-            $searchPattern = '`' . $name . '_\d{14}_\d{14}\.' . $extension . '$`';
-        } elseif ($this->safeMode) {
+        if ($this->safeMode) {
             $searchPattern = '`^' . preg_quote($pageTag, '`') . '_' . $name . '_\d{14}_\d{14}\.' . $extension . '$`';
         } else {
             $searchPattern = '`^' . $name . '_\d{14}_\d{14}\.' . $extension . '$`';
         }
 
         $files = $this->searchFiles($searchPattern, $path);
-        if ($isActionBuilderPreview && count($files) > 0) {
-            return $path . '/' . $files[0]['realname'];
-        }
 
         return $this->newestOf($files, $path);
     }

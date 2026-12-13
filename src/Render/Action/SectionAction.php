@@ -5,6 +5,7 @@ namespace YesWiki\Render\Action;
 use YesWiki\Content\Service\FileManager;
 use YesWiki\Content\Service\PositioningRewriter;
 use YesWiki\Core\YesWikiAction;
+use YesWiki\Files\Service\AttachedFileAccess;
 use YesWiki\Files\Service\AttachedFilePaths;
 use YesWiki\Files\Service\Storage;
 use YesWiki\Identity\Service\AclService;
@@ -478,7 +479,7 @@ class SectionAction extends YesWikiAction implements RegisteredAction, ProvidesC
                     return '<div class="yw-alert yw-alert--danger"><strong>' . _t('ATTACH_ACTION_BACKGROUNDIMAGE') . '</strong> : '
                         . _t('ATTACH_PARAM_FILE_MUST_BE_IMAGE') . '.</div>' . "\n";
                 }
-                $fullFilename = $paths->fullFilename($file);
+                $fullFilename = $this->getService(AttachedFileAccess::class)->readableFullFilename($file);
                 $imageUrl = $fullFilename === '' ? null : $this->getService(Storage::class)->url($fullFilename);
             }
 
