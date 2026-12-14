@@ -437,6 +437,7 @@ return [
     'EDIT_CONFIG_HINT_DEBUG' => 'Activate debug mode (\'yes\'/\'no\')',
     'EDIT_CONFIG_HINT_DEFAULT_LANGUAGE' => 'Default language (fr or en or ... auto = navigator\'s language)',
     'EDIT_CONFIG_HINT_CONTACT_FROM' => 'E-mail address used as sender for messages from entries (should be the one used in SMTP settings)',
+    'EDIT_CONFIG_HINT_CONTACT_FROM_NAME' => 'Name shown as the sender of the e-mails the site sends (the name of the organisation, for instance), also used as signature; empty: the sending address',
     'EDIT_CONFIG_HINT_MAIL_CUSTOM_MESSAGE' => 'Custom message for e-mail sending',
     'EDIT_CONFIG_HINT_PASSWORD_FOR_EDITING' => 'Asked password to modify forms (see doc on spam management)',
     'EDIT_CONFIG_HINT_PASSWORD_FOR_EDITING_MESSAGE' => 'Message displayed above the password asked password to modify forms (see doc on spam management)',

@@ -522,6 +522,7 @@ return [
     'EDIT_CONFIG_HINT_DEBUG' => 'Activer le mode de debug (yes ou no)',
     'EDIT_CONFIG_HINT_DEFAULT_LANGUAGE' => 'Langue par défaut (fr ou en ou ... auto = langue du navigateur)',
     'EDIT_CONFIG_HINT_CONTACT_FROM' => 'Utilisateur indiqué comme émetteur du mail (pour éviter les spams doit être le même que l\'utilisateur smtp)',
+    'EDIT_CONFIG_HINT_CONTACT_FROM_NAME' => 'Nom affiché comme expéditeur des e-mails envoyés par le site (par exemple le nom de l\'association), qui sert aussi de signature ; vide : l\'adresse d\'envoi',
     'EDIT_CONFIG_HINT_MAIL_CUSTOM_MESSAGE' => 'Message personnalisé des mails envoyés depuis l\'action contact',
     'EDIT_CONFIG_HINT_PASSWORD_FOR_EDITING' => 'Mot de passe demandé pour modifier les pages (voir doc gestion des spams)',
     'EDIT_CONFIG_HINT_PASSWORD_FOR_EDITING_MESSAGE' => 'Message informatif pour demander le mot de passe (voir doc gestion des spams)',

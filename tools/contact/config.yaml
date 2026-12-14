@@ -8,6 +8,7 @@ parameters:
   contact_smtp_verify_peer: true
   contact_use_long_wiki_urls_in_emails: false
   contact_reply_to: ''
+  contact_from_name: ''
   contact_dkim_domain: ''
   contact_dkim_selector: ''
   contact_dkim_private_key: ''
@@ -24,6 +25,7 @@ parameters:
     - 'contact_smtp_secure'
     - 'contact_smtp_verify_peer'
     - 'contact_from'
+    - 'contact_from_name'
     - 'contact_reply_to'
     - 'contact_dkim_domain'
     - 'contact_dkim_selector'
