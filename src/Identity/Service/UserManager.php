@@ -173,6 +173,14 @@ class UserManager implements UserProviderInterface, PasswordUpgraderInterface, C
         return $users;
     }
 
+    /** Refuses a name that a group member list would read as an ACL sign or as two lines. */
+    private static function refuseAclSignedName(string $name): void
+    {
+        if (preg_match('/^[!#@*+%]|[\r\n]/', $name)) {
+            throw new \Exception(_t('USER_THIS_IS_NOT_A_VALID_NAME') . '.');
+        }
+    }
+
     /**
      * @param array<string, mixed>|string $wikiNameOrUser array to create the wiki or wikiname
      * @param string                      $email          optional if parameters are passed as an array
@@ -223,6 +231,7 @@ class UserManager implements UserProviderInterface, PasswordUpgraderInterface, C
         if (empty($wikiName)) {
             throw new \Exception("'Name' parameter of UserManager->create should not be empty!");
         }
+        self::refuseAclSignedName($wikiName);
 
         if (!empty($this->getOneByName($wikiName))) {
             throw new UserNameAlreadyUsedException();
@@ -277,6 +286,7 @@ class UserManager implements UserProviderInterface, PasswordUpgraderInterface, C
         if ($tag === '' || $email === '') {
             throw new \Exception('createLinked needs a tag and an email');
         }
+        self::refuseAclSignedName($tag);
         $taken = $this->getOneByName($tag);
         if ($taken !== null) {
             throw new UserNameAlreadyUsedException();

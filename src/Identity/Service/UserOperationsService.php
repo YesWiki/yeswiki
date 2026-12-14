@@ -26,7 +26,7 @@ class UserOperationsService extends YesWikiController
      *
      * @var string
      */
-    public const PATTERN_USER_NAME = '^[^!#@<>\\\\\/][^<>\\\\\/]{2,}$';
+    public const PATTERN_USER_NAME = '^[^!#@*+%<>\\\\\/\\s][^<>\\\\\/\\r\\n]{2,}$';
 
     /** @var array<string, mixed> */
     private array $limitations = [];

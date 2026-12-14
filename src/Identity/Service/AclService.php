@@ -73,7 +73,10 @@ class AclService implements CachesTheDatabase
     public function isAdmin(?string $user = null): bool
     {
         if ($user === null) {
-            $user = $this->authenticationService->getLoggedUserName();
+            $user = $this->authenticationService->getLoggedUser()['name'] ?? '';
+        }
+        if ($user === '') {
+            return false;
         }
         if (!array_key_exists($user, $this->isAdminCache)) {
             $this->isAdminCache[$user] = $this->userManager->isInGroup(ADMIN_GROUP, $user, false);

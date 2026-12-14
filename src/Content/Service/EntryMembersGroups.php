@@ -111,7 +111,7 @@ class EntryMembersGroups implements EventSubscriberInterface
             $linked = $this->container->get(EntryManager::class)->getOne($tag, false, null, true, true);
             $name = $linked ? (string)($linked['nomwiki'] ?? '') : '';
             $name = $name !== '' ? $name : $tag;
-            if ($this->users->userExist($name)) {
+            if (!preg_match('/^[*+%]/', $name) && $this->users->userExist($name)) {
                 $accounts[] = $name;
             }
         }

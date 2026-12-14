@@ -21,7 +21,7 @@ class TripleApiTest extends YesWikiTestCase
     private const RESOURCE = 'TriplesApiTestPage';
     private const OWNER = 'TriplesApiOwner';
     private const OTHER = 'TriplesApiOther';
-    private const WILDCARD = '%wner';
+    private const WILDCARD = 'TriplesApiO_ner';
     private const GROUP_MEMBER = 'TriplesApiAdmin';
 
     private \YesWiki\Core\YesWikiRuntime $wiki;
@@ -141,7 +141,7 @@ class TripleApiTest extends YesWikiTestCase
         );
     }
 
-    /** `%wner` is a LIKE wildcard that matches `TriplesApiOwner`; only the exact check keeps it out. */
+    /** `TriplesApiO_ner` is a LIKE pattern that matches `TriplesApiOwner`; only the exact check keeps it out. */
     public function testANameHoldingASqlWildcardDoesNotMatchAnotherUsersTriples(): void
     {
         $this->logIn(self::WILDCARD);

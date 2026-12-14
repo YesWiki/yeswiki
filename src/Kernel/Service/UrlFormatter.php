@@ -157,12 +157,20 @@ class UrlFormatter
         return $href;
     }
 
+    /** Tells whether a URL runs code or embeds content when followed, once decoded as a browser decodes an href. */
+    public static function isScriptUrl(string $url): bool
+    {
+        $decoded = html_entity_decode($url, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        return preg_match('/^(javascript|vbscript|data):/i', (string)preg_replace('/[\x00-\x20]+/', '', $decoded)) === 1;
+    }
+
     /**
      * Handle a string that could be a valid URL, a yeswiki short link (`Tag/method?x=1`), or anything else (anchor, relative URL): short links are completed into real URLs, everything else passes through (historic generateLink()).
      */
     public function generateLink(mixed $link): ?string
     {
-        if (empty($link)) {
+        if (empty($link) || self::isScriptUrl((string)$link)) {
             return null;
         }
         $linkParts = $this->extractLinkParts($link);

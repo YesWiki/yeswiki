@@ -383,7 +383,7 @@ class AttachAction extends YesWikiAction implements RegisteredAction, ProvidesCo
             $linkParts = $this->getService(UrlFormatter::class)->extractLinkParts($request->link);
             if (!empty($linkParts['tag'])) {
             }
-            $link = '<a href="' . $this->getService(UrlFormatter::class)->generateLink($request->link) . '"' . $classDataForLinks . '>';
+            $link = '<a href="' . htmlspecialchars($this->getService(UrlFormatter::class)->generateLink($request->link) ?? '', ENT_QUOTES, YW_CHARSET, false) . '"' . $classDataForLinks . '>';
         } elseif (empty($request->nofullimagelink)) {
             $link = '<a href="' . $this->fileUrl($request, $fullFilename, true) . '"' . $classDataForLinks . '>';
         }
