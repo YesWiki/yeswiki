@@ -91,13 +91,13 @@ class GroupManagerTest extends YesWikiTestCase
         $group_name = self::groupName();
         $users = [];
         for ($i = 0; $i < 5; $i++) {
-            array_push($users, StringUtilService::generateRandomString(10));
+            array_push($users, StringUtilService::generateRandomString(10, self::CHARS_FOR_GROUP));
         }
         $groupManager->addMembers($group_name, $users);
         $this->assertEquals($groupManager->getMembers($group_name), $users);
         $users = [];
         for ($i = 0; $i < 2; $i++) {
-            array_push($users, StringUtilService::generateRandomString(10));
+            array_push($users, StringUtilService::generateRandomString(10, self::CHARS_FOR_GROUP));
         }
         $groupManager->updateMembers($group_name, $users);
         $this->assertEquals($groupManager->getMembers($group_name), $users);
