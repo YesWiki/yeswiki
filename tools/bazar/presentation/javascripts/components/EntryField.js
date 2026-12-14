@@ -1,4 +1,4 @@
-import { escapeHtml, linkHtml } from '../utils.js'
+import { escapeHtml, fieldValueHtml, linkHtml } from '../utils.js'
 
 export default {
   props: ['entry', 'prop', 'fallbackProp'],
@@ -41,7 +41,7 @@ export default {
         case 'link':
           return linkHtml(value)
         default:
-          return value
+          return fieldValueHtml(this.type, value)
       }
     },
     field() {

@@ -516,6 +516,14 @@ class Wiki
         return $href;
     }
 
+    /** Tells whether a URL runs code or embeds content when followed, once decoded as a browser decodes an href. */
+    public static function isScriptUrl(string $url): bool
+    {
+        $decoded = html_entity_decode($url, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+        return preg_match('/^(javascript|vbscript|data):/i', preg_replace('/[\x00-\x20]+/', '', $decoded)) === 1;
+    }
+
     /**
      * Handle string that could be a valid url, a yeswiki short link, or anything else (anchor, relative url..).
      *
@@ -527,7 +535,7 @@ class Wiki
      */
     public function generateLink($link): ?string
     {
-        if (empty($link)) {
+        if (empty($link) || self::isScriptUrl($link)) {
             return null;
         }
         $linkParts = $this->extractLinkParts($link);
@@ -651,7 +659,7 @@ class Wiki
             $link = 'mailto:' . $link;
         }
 
-        if (preg_match('/^(javascript|vbscript|data):/i', preg_replace('/[\x00-\x20]+/', '', $link))) {
+        if (self::isScriptUrl($link)) {
             return htmlspecialchars($text, ENT_COMPAT, YW_CHARSET);
         }
 
@@ -1057,7 +1065,10 @@ class Wiki
         static $cache = [];
 
         if ($user === null) {
-            $user = $this->getUserName();
+            $user = $this->services->get(AuthController::class)->getLoggedUser()['name'] ?? '';
+        }
+        if ($user === '') {
+            return false;
         }
         if (!array_key_exists($user, $cache)) {
             $cache[$user] = $this->services->get(UserManager::class)->isInGroup(ADMIN_GROUP, $user, false);

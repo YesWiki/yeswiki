@@ -37,6 +37,14 @@ export function escapeHtml(text) {
     .replace(/'/g, '&#39;')
 }
 
+/** Field types whose value is purified on save, so it may be inserted as HTML. */
+export const HTML_FIELD_TYPES = ['text', 'textelong', 'titre']
+
+/** A field value as HTML: kept for the purified types, escaped for any other. */
+export function fieldValueHtml(type, value) {
+  return HTML_FIELD_TYPES.includes(type) ? value : escapeHtml(value)
+}
+
 /** A URL field value as a link when it is an http(s) URL, as escaped text otherwise. */
 export function linkHtml(url) {
   if (!url) return ''

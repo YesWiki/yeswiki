@@ -34,7 +34,7 @@ class UserController extends YesWikiController
      *
      * @var string
      */
-    public const PATTERN_USER_NAME = '^[^!#@<>\\\\\/][^<>\\\\\/]{2,}$';
+    public const PATTERN_USER_NAME = '^[^!#@*+%<>\\\\\/\\s][^<>\\\\\/\\r\\n]{2,}$';
 
     private $limitations;
 

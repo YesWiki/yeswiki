@@ -405,6 +405,10 @@ class UserControllerTest extends YesWikiTestCase
             'forbidden begin !' => ['begin', '!', 10, true],
             'forbidden begin #' => ['begin', '#', 10, true],
             'forbidden begin @' => ['begin', '@', 10, true],
+            'forbidden begin *' => ['begin', '*', 10, true],
+            'forbidden begin +' => ['begin', '+', 10, true],
+            'forbidden begin %' => ['begin', '%', 10, true],
+            'forbidden line break' => ['thirdplace', "\n", 10, true],
             'contain @' => ['thirdplace', '@', 10, false],
         ];
     }

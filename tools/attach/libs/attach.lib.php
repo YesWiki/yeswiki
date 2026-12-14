@@ -423,7 +423,7 @@ if (!class_exists('attach')) {
                 if ($linkParts) {
                     $this->wiki->services->get(LinkTracker::class)->forceAddIfNotIncluded($linkParts['tag']);
                 }
-                $link = '<a href="' . $this->wiki->generateLink($this->link) . '"' . $classDataForLinks . '>';
+                $link = '<a href="' . htmlspecialchars($this->wiki->generateLink($this->link) ?? '', ENT_QUOTES, YW_CHARSET, false) . '"' . $classDataForLinks . '>';
             } else {
                 if (empty($this->nofullimagelink) or !$this->nofullimagelink) {
                     $link = '<a href="' . $this->GetScriptPath() . $fullFilename . '"' . $classDataForLinks . '>';

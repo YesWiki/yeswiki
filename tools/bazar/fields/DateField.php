@@ -95,7 +95,6 @@ class DateField extends BazarField
                 $this->getService(DateService::class)->followId($entry['id_fiche']);
             }
             if (!$this->getService(DateService::class)->canRegisterMultipleEntries($entry)) {
-                // clean data from entry because not possible to create repetition
                 if (isset($entry['bf_date_fin_evenement_data'])) {
                     unset($entry['bf_date_fin_evenement_data']);
                 }
@@ -106,7 +105,10 @@ class DateField extends BazarField
                 }
             }
         }
-        $value = $this->getValue($entry);
+        $value = trim((string)$this->getValue($entry));
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/', $value)) {
+            $value = '';
+        }
         if (!empty($value) && isset($entry[$this->propertyName . '_allday']) && $entry[$this->propertyName . '_allday'] == 0
              && isset($entry[$this->propertyName . '_hour']) && isset($entry[$this->propertyName . '_minutes'])) {
             $value = $this->getService(CoreDateService::class)->getDateTimeWithRightTimeZone("$value {$entry[$this->propertyName . '_hour']}:{$entry[$this->propertyName . '_minutes']}")->format('c');
@@ -159,8 +161,6 @@ class DateField extends BazarField
 
     protected function getValue($entry)
     {
-        // TODO see if it is necessary to look for $_REQUEST
-        // do not take default for this field
         return $entry[$this->propertyName] ?? null;
     }
 }

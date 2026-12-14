@@ -151,6 +151,9 @@ class GroupController extends YesWikiController
         if (str_starts_with($member, '!')) {
             $member = substr($member, 1);
         }
+        if (preg_match('/^[*+%#]/', $member)) {
+            return 1;
+        }
         if (str_starts_with($member, '@')) {
             if (!$this->groupExists($member)) {
                 return 2;

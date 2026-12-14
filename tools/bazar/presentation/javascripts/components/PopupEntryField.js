@@ -1,5 +1,5 @@
 import EntryField from './EntryField.js'
-import { escapeHtml, linkHtml } from '../utils.js'
+import { escapeHtml, fieldValueHtml, linkHtml } from '../utils.js'
 
 export default {
   props: [
@@ -68,7 +68,7 @@ export default {
         case 'link':
           return linkHtml(value)
         default:
-          return value
+          return fieldValueHtml(this.type, value)
       }
     },
     field() {

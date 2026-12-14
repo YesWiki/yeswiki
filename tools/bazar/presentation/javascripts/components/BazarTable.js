@@ -2,7 +2,7 @@ import SpinnerLoader from './SpinnerLoader.js'
 import DynTable from './DynTable.js'
 import TemplateRenderer from './TemplateRenderer.js'
 import Waiter from '../Waiter.js'
-import { escapeHtml } from '../utils.js'
+import { escapeHtml, HTML_FIELD_TYPES } from '../utils.js'
 
 const componentName = 'BazarTable'
 
@@ -514,9 +514,7 @@ const componentParams = {
                 addLink,
                 idx: titleIdx,
                 fieldName,
-                escape:
-                  field.type === 'link' ||
-                  (field.type === 'tags' && !displayvaluesinsteadofkeys),
+                escape: !HTML_FIELD_TYPES.includes(field.type),
               }),
               footer: '',
               visible,
