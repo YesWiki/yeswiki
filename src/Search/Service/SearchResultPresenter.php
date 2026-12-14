@@ -6,6 +6,7 @@ use YesWiki\Content\Entity\ContentTypeSchema;
 use YesWiki\Kernel\Database\SqlParameters;
 use YesWiki\Kernel\Service\DbService;
 use YesWiki\Kernel\Service\UrlFormatter;
+use YesWiki\Search\Entity\SearchHit;
 
 /** Turns index rows into what a result list shows (ticket 26). */
 class SearchResultPresenter
@@ -31,16 +32,18 @@ class SearchResultPresenter
     }
 
     /**
-     * @param list<array{tag: string, title: string, content_type: string, form_id: string, updated_at: string}> $rows
+     * @param list<SearchHit|array{tag: string, title: string, content_type: string, form_id: string, updated_at: string}> $rows
      *
-     * @return list<array{tag: string, title: string, url: string, content_type: string, excerpt: string, parent: string}>
+     * @return list<array{tag: string, title: string, url: string, content_type: string, excerpt: string, excerpt_html: ?string, parent: string}>
      */
     public function present(array $rows, string $phrase): array
     {
+        $excerptsHtml = array_map(static fn (SearchHit|array $row): ?string => $row instanceof SearchHit ? $row->excerptHtml : null, $rows);
+        $rows = array_map(static fn (SearchHit|array $row): array => $row instanceof SearchHit ? $row->toRow() : $row, $rows);
         $parents = $this->parentsOf($rows);
 
         $results = [];
-        foreach ($rows as $row) {
+        foreach ($rows as $index => $row) {
             $type = $row['content_type'];
             $parent = $parents[$row['tag']] ?? '';
 
@@ -49,7 +52,8 @@ class SearchResultPresenter
                 'title' => $this->titleOf($row, $parent),
                 'url' => $this->urlOf($row),
                 'content_type' => $type,
-                'excerpt' => $this->excerpt($row['tag'], $phrase),
+                'excerpt' => $excerptsHtml[$index] === null ? $this->excerpt($row['tag'], $phrase) : '',
+                'excerpt_html' => $excerptsHtml[$index],
                 'parent' => $parent,
             ];
         }
@@ -150,8 +154,8 @@ class SearchResultPresenter
             . (mb_strlen($text) > $from + self::EXCERPT_WINDOW ? ' …' : '');
     }
 
-    /** Stored enum keys swapped for their labels, word by word. */
-    private function labelled(string $text): string
+    /** Stored enum keys swapped for their labels, word by word; plain text in, plain text out (labels are not escaped). */
+    public function labelled(string $text): string
     {
         if ($text === '') {
             return '';

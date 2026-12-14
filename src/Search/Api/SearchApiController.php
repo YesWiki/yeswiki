@@ -14,6 +14,10 @@ use YesWiki\Core\YesWikiController;
 use YesWiki\Kernel\Service\AssetRegistry;
 use YesWiki\Kernel\Service\UrlFormatter;
 use YesWiki\Render\Service\PresentationRenderer;
+use YesWiki\Search\Entity\SearchEngine;
+use YesWiki\Search\Entity\SearchHit;
+use YesWiki\Search\Entity\SearchRequest;
+use YesWiki\Search\Service\SearchEngineSelector;
 use YesWiki\Search\Service\SearchIndexQuery;
 use YesWiki\Search\Service\SearchResultPresenter;
 
@@ -44,20 +48,23 @@ class SearchApiController extends YesWikiController
             $sort = '';
         }
 
-        $query = $this->getService(SearchIndexQuery::class);
-        $found = $phrase === '' && $tags === []
-            ? $query->all($type === '' ? null : $type, $limit, ($page - 1) * $limit, [], $sort, $formId)
-            : $query->search($phrase, $type === '' ? null : $type, $limit, ($page - 1) * $limit, $tags, $sort, $formId);
-
         $withFacets = $request->query->get('facets') !== '0';
-        $facets = $withFacets ? $query->facets($phrase) : [];
-        $forms = $withFacets && isset($facets['entry']) ? $this->formFacets($query->formFacets($phrase)) : [];
+        $searchRequest = new SearchRequest($phrase, $type === '' ? null : $type, $formId, $tags, $sort, $limit, ($page - 1) * $limit);
+        [$found, $facets, $formCounts] = $this->getService(SearchEngineSelector::class)->answer(
+            static function (SearchEngine $engine) use ($searchRequest, $phrase, $withFacets): array {
+                $found = $engine->search($searchRequest);
+                $facets = $withFacets ? $engine->facets($phrase) : [];
+
+                return [$found, $facets, $withFacets && isset($facets['entry']) ? $engine->formFacets($phrase) : []];
+            }
+        );
+        $forms = $formCounts === [] ? [] : $this->formFacets($formCounts);
 
         $rendered = '';
         $this->getService(AssetRegistry::class)->capture(
             fn (): string => $this->getService(PresentationRenderer::class)->render(
                 $display,
-                $this->items($found['results'], $phrase),
+                $this->items($found->hits, $phrase),
                 ['columns' => 3]
             ),
             $rendered
@@ -66,15 +73,15 @@ class SearchApiController extends YesWikiController
         $response = new Response($this->render('@core/search-results.twig', [
             'phrase' => $phrase,
             'rendered' => $rendered,
-            'found' => count($found['results']),
+            'found' => count($found->hits),
             'facets' => $facets,
             'forms' => $forms,
             'form' => $formId,
             'exports' => $this->exports($phrase, $type, $formId, $sort),
-            'total' => $found['total'],
-            'capped' => $found['capped'],
+            'total' => $found->total,
+            'capped' => $found->capped,
             'page' => $page,
-            'pages' => (int)ceil($found['total'] / $limit),
+            'pages' => (int)ceil($found->total / $limit),
             'limit' => $limit,
             'type' => $type,
             'display' => $display,
@@ -126,24 +133,24 @@ class SearchApiController extends YesWikiController
     }
 
     /**
-     * @param list<array{tag: string, title: string, content_type: string, form_id: string, updated_at: string}> $rows
+     * @param list<SearchHit> $hits
      *
      * @return list<Item>
      */
-    private function items(array $rows, string $phrase): array
+    private function items(array $hits, string $phrase): array
     {
         $items = [];
         $pages = $this->getService(PageManager::class);
         $images = $this->getService(ContentImage::class);
-        foreach ($this->getService(SearchResultPresenter::class)->present($rows, $phrase) as $index => $result) {
+        foreach ($this->getService(SearchResultPresenter::class)->present($hits, $phrase) as $index => $result) {
             $page = $pages->getOne($result['tag']);
             $items[] = new Item(
                 id: $result['tag'],
                 title: $result['title'],
-                description: $result['excerpt'] === '' ? null : htmlspecialchars($result['excerpt'], ENT_QUOTES),
-                image: $page === null ? null : $images->urlFor($page, $result['content_type'], (string)($rows[$index]['form_id'] ?? '')),
+                description: $result['excerpt_html'] ?? ($result['excerpt'] === '' ? null : htmlspecialchars($result['excerpt'], ENT_QUOTES)),
+                image: $page === null ? null : $images->urlFor($page, $result['content_type'], $hits[$index]->formId),
                 url: $result['url'],
-                date: ($rows[$index]['updated_at'] ?? '') === '' ? null : str_replace(' ', 'T', (string)$rows[$index]['updated_at']),
+                date: $hits[$index]->updatedAt === '' ? null : str_replace(' ', 'T', $hits[$index]->updatedAt),
                 badge: _t('SEARCH_TYPE_' . strtoupper($result['content_type'])),
             );
         }

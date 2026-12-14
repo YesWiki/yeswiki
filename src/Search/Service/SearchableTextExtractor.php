@@ -188,7 +188,7 @@ class SearchableTextExtractor
     }
 
     /** The ACL bucket a field's `read_access` belongs in. */
-    private static function bucketKeyFor(string $readAccess): string
+    public static function bucketKeyFor(string $readAccess): string
     {
         $entries = array_filter(array_map('trim', preg_split('/[\n,]+/', $readAccess) ?: []));
 
