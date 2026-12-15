@@ -347,9 +347,8 @@ class UserField extends BazarField
                 if (substr($groupName, 0, 1) !== '@') {
                     // field name
                     $field = $formManager->findFieldFromNameOrPropertyName($groupName, $entry['id_typeannonce']);
-                    if (!empty($field) && !empty($entry[$field->getPropertyName()])) {
-                        $groupsNamesFromField = explode(',', $entry[$field->getPropertyName()]);
-                        foreach ($groupsNamesFromField as $groupNameFromField) {
+                    if (!empty($field)) {
+                        foreach ($this->groupNamesChosenIn($field, $entry) as $groupNameFromField) {
                             if ($this->userMustBeAddedToGroup($wikiName, $groupNameFromField, $forceGroupCreation, $userManager, $existingsGroups)) {
                                 $groupsNames[] = $groupNameFromField;
                             }
@@ -372,6 +371,25 @@ class UserField extends BazarField
                 $wiki->SetGroupACL($groupName, $previousACL . $wikiName);
             }
         }
+    }
+
+    /** Group names picked in a field: only an admin may name one the field does not offer. */
+    private function groupNamesChosenIn(BazarField $field, array $entry): array
+    {
+        $value = $entry[$field->getPropertyName()] ?? '';
+        if (!is_string($value) || $value === '') {
+            return [];
+        }
+        $names = explode(',', $value);
+        if ($this->getWiki()->UserIsAdmin()) {
+            return $names;
+        }
+        if (!$field instanceof EnumField || $field instanceof TagsField) {
+            return [];
+        }
+        $options = $field->getOptions() ?? [];
+
+        return array_values(array_filter($names, fn ($name) => array_key_exists($name, $options)));
     }
 
     private function userMustBeAddedToGroup(

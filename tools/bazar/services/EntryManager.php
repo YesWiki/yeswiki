@@ -536,6 +536,7 @@ class EntryManager
     /**
      * prepare la requete d'insertion ou de MAJ de la fiche en supprimant
      * de la valeur POST les valeurs inadequates et en formattant les champs.
+     * Seuls les champs du formulaire peuvent remplir la cle sendmail.
      *
      * @param $data current raw entry values
      *
@@ -551,6 +552,7 @@ class EntryManager
         if (empty($form)) {
             throw new \Exception('No form with id: ' . $data['id_typeannonce']);
         }
+        unset($data['sendmail']);
 
         foreach ($form['prepared'] as $bazarField) {
             if ($bazarField instanceof BazarField

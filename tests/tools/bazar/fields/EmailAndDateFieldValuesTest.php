@@ -74,4 +74,22 @@ class EmailAndDateFieldValuesTest extends YesWikiTestCase
 
         $this->assertSame($expected, $field->formatValuesBeforeSave(['bf_date_ouverture' => $value])['bf_date_ouverture']);
     }
+
+    public static function storedInvalidDates(): array
+    {
+        return [
+            'markup' => ['<img src=x onerror=alert(1)>'],
+            'words' => ['next tuesday'],
+        ];
+    }
+
+    #[DataProvider('storedInvalidDates')]
+    public function testAStoredInvalidDateRendersAsEmpty(string $stored)
+    {
+        $field = $this->field('jour***bf_date_ouverture***Ouverture*** *** *** ***allday*** ***0*** *** *** * *** * *** *** *** ***');
+        $entry = ['id_fiche' => 'InvalidDateEntry', 'id_typeannonce' => $this->formId, 'bf_date_ouverture' => $stored];
+
+        $this->assertSame('', $field->renderStaticIfPermitted($entry));
+        $this->assertStringNotContainsString('onerror', $field->renderInputIfPermitted($entry));
+    }
 }

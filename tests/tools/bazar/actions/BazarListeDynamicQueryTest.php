@@ -2,6 +2,8 @@
 
 namespace YesWiki\Test\Bazar\Actions;
 
+use Symfony\Component\HttpFoundation\Request;
+use YesWiki\Bazar\Controller\ApiController;
 use YesWiki\Bazar\Service\BazarListService;
 use YesWiki\Bazar\Service\EntryManager;
 use YesWiki\Bazar\Service\FormManager;
@@ -100,5 +102,29 @@ class BazarListeDynamicQueryTest extends YesWikiTestCase
         ]), 'bf_titre');
         sort($titles);
         $this->assertSame(['E2', 'E3'], $titles);
+    }
+
+    public static function necessaryFieldsSpellings(): array
+    {
+        return [
+            'necessaryfields as a string' => ['necessaryfields', 'bf_a,bf_b'],
+            'necessary_fields as a string' => ['necessary_fields', 'bf_a, bf_b'],
+            'necessary_fields as an array' => ['necessary_fields', ['bf_a', 'bf_b']],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('necessaryFieldsSpellings')]
+    public function testTheApiReadsNecessaryFieldsWhateverTheirShape(string $name, string|array $value)
+    {
+        $wiki = $this->getWiki();
+        $wiki->request = Request::create($wiki->config['base_url'], 'GET', ['id' => self::$formId, $name => $value]);
+
+        $response = $wiki->services->get(ApiController::class)->getBazarListData();
+
+        $this->assertSame(200, $response->getStatusCode());
+        $fields = json_decode($response->getContent(), true)['fieldMapping'] ?? null;
+        $this->assertIsArray($fields);
+        $this->assertContains('bf_a', $fields);
+        $this->assertContains('bf_b', $fields);
     }
 }
