@@ -399,7 +399,7 @@ class UserField extends BazarField
         UserManager $userManager,
         array $existingsGroups
     ) {
-        if (!preg_match('/^[A-Za-z0-9]+$/', $groupName)) {
+        if (!preg_match('/^[A-Za-z0-9]+$/D', $groupName)) {
             return false;
         }
         if (strtolower($groupName) === ADMIN_GROUP && !$this->getWiki()->UserIsAdmin()) {
