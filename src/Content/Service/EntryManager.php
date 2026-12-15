@@ -629,6 +629,7 @@ class EntryManager
 
     /**
      * prepare la requete d'insertion ou de MAJ de la fiche en supprimant de la valeur POST les valeurs inadequates et en formattant les champs.
+     * Seuls les champs du formulaire peuvent remplir la cle sendmail.
      *
      * @param array<string, mixed> $data         current raw entry values
      * @param array<string, mixed> $previousData the stored entry, whose already empty required fields are tolerated
@@ -645,6 +646,7 @@ class EntryManager
         if (empty($form)) {
             throw new \Exception('No form with id: ' . $data['form_id']);
         }
+        unset($data['sendmail']);
 
         foreach ($form['prepared'] as $bazarField) {
             if ($bazarField instanceof BazarField
