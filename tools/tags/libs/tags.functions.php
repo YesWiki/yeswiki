@@ -273,6 +273,7 @@ function read_ebook_cover_image($source): array
         curl_setopt($curl, CURLOPT_FOLLOWLOCATION, false);
         curl_setopt($curl, CURLOPT_CONNECTTIMEOUT, 10);
         curl_setopt($curl, CURLOPT_TIMEOUT, 20);
+        curl_setopt($curl, CURLOPT_MAXFILESIZE, 10 * 1024 * 1024);
         $content = curl_exec($curl);
         $status = curl_getinfo($curl, CURLINFO_HTTP_CODE);
         if ($content === false || $status < 200 || $status >= 300) {
