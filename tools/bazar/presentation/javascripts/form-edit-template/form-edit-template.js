@@ -31,7 +31,8 @@ import {
   formatJsonDataIntoWikiText,
 } from './yeswiki-syntax-converter.js'
 import {
-  copyMultipleSelectValues,
+  copySelectValues,
+  resetClonedField,
   mapFieldsConf,
   addAdvancedAttributesSection,
   adjustDefaultAcls,
@@ -76,7 +77,34 @@ window.formBuilderFields = {
   custom,
 }
 
+let $fieldToDuplicate = $()
+
+/** Adds to a rendered field the buttons and behaviours formBuilder does not provide. */
+function setupField($field) {
+  addAdvancedAttributesSection($field)
+  initListOrFormIdAttribute($field)
+  adjustJqueryBuilderUI($field)
+}
+
+/** Remembers which field is being duplicated, since formBuilder only hands over the copy. */
+function rememberFieldToDuplicate(event) {
+  const $button = $(event.target).closest('.copy-button')
+  if ($button.length) $fieldToDuplicate = $button.closest('.form-field')
+}
+
+/** Makes a duplicated field behave like one added from the palette. */
+function onCloneField(clone) {
+  const $clone = $(clone)
+  copySelectValues($fieldToDuplicate, $clone)
+  resetClonedField($clone)
+  setTimeout(() => setupField($clone), 0)
+}
+
 function initializeFormbuilder() {
+  const container = document.getElementById('form-builder-container')
+  container.addEventListener('click', rememberFieldToDuplicate, true)
+  container.addEventListener('touchstart', rememberFieldToDuplicate, true)
+
   // Define an entire group of fields to be added to the stage at a time.
   const inputSets = Object.values(formBuilderFields)
     .map((conf) => conf.set)
@@ -84,7 +112,7 @@ function initializeFormbuilder() {
 
   const typeUserEvents = {}
   Object.keys(formBuilderFields).forEach((field) => {
-    typeUserEvents[field] = { onclone: copyMultipleSelectValues }
+    typeUserEvents[field] = { onclone: onCloneField }
   })
 
   // FormBuilder conf
@@ -143,9 +171,7 @@ function initializeFormbuilder() {
       // Timeout to wait the field ot be rendered
       setTimeout(() => {
         const $field = $(`#${renderedFieldId}`)
-        addAdvancedAttributesSection($field)
-        initListOrFormIdAttribute($field)
-        adjustJqueryBuilderUI($field)
+        setupField($field)
 
         // disable bf_titre identifier edition
         $field.find('.fld-name').each(function () {
