@@ -15,6 +15,7 @@ use YesWiki\Identity\Service\Guard;
 use YesWiki\Identity\Service\SignIn\AccountLinkKeys;
 use YesWiki\Identity\Service\UserManager;
 use YesWiki\Kernel\Routing\ReservedTags;
+use YesWiki\Kernel\Database\SqlParameters;
 use YesWiki\Kernel\Service\CachesTheDatabase;
 use YesWiki\Kernel\Service\DbService;
 use YesWiki\Kernel\Service\EventDispatcher;
@@ -611,7 +612,15 @@ class PageManager implements CachesTheDatabase
         unset($this->typeCache[$tag]);
         $this->aclService->forget($tag);
 
-        $this->dbService->query("DELETE FROM {$this->dbService->prefixTable('pages')} WHERE tag = ? OR (parent = ? AND parent <> '')", [$tag, $tag]);
+        $comments = $this->commentThread((string)$tag, false);
+        foreach ([$tag, ...$comments] as $gone) {
+            $this->dbService->query("DELETE FROM {$this->dbService->prefixTable('pages')} WHERE tag = ?", [$gone]);
+        }
+        foreach ($comments as $comment) {
+            $this->forget($comment);
+            $this->aclService->forget($comment);
+            $this->tripleStore->deleteAll($comment, '');
+        }
         if (!self::isGroupTag((string)$tag)) {
             $this->tripleStore->deleteAll($tag, '');
         }
@@ -620,7 +629,27 @@ class PageManager implements CachesTheDatabase
 
         $errors = $this->eventDispatcher->yesWikiDispatch('page.deleted', [
             'id' => $tag,
+            'comments' => $comments,
         ]);
+    }
+
+    /** @return list<string> the comments on a tag and all the answers to them, parents first */
+    public function commentThread(string $tag, bool $currentOnly = true): array
+    {
+        $pages = $this->dbService->prefixTable('pages');
+        $found = [];
+        $parents = [$tag];
+        while ($parents !== []) {
+            $children = array_column($this->dbService->loadAll(
+                "SELECT DISTINCT tag FROM {$pages} WHERE parent <> '' AND parent IN (" . SqlParameters::placeholders(count($parents)) . ')'
+                . ($currentOnly ? " AND latest = 'Y'" : ''),
+                $parents
+            ), 'tag');
+            $parents = array_values(array_diff(array_map('strval', $children), $found, [$tag]));
+            $found = [...$found, ...$parents];
+        }
+
+        return $found;
     }
 
     /**
@@ -883,6 +912,7 @@ class PageManager implements CachesTheDatabase
         $this->ownersCache[$tag] = $user;
 
         unset($this->pageCache[$tag], $this->rawPageCache[$tag]);
+        $this->container->get(SearchIndexer::class)->followRights((string)$tag);
     }
 
     /**

@@ -2,14 +2,16 @@
 
 namespace YesWiki\Search\Service;
 
+use YesWiki\Content\Entity\PageType;
 use YesWiki\Content\Service\TranslatableContent;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Kernel\Database\SqlFragment;
 use YesWiki\Kernel\Database\SqlParameters;
+use YesWiki\Kernel\Service\CachesTheDatabase;
 use YesWiki\Kernel\Service\DbService;
 
 /** Reads the search index (ticket 18 / ADR-0015). */
-class SearchIndexQuery
+class SearchIndexQuery implements CachesTheDatabase
 {
     public const DEFAULT_LIMIT = 20;
     public const MAX_LIMIT = 200;
@@ -51,6 +53,13 @@ class SearchIndexQuery
         $this->aclService = $aclService;
         $this->schema = $schema;
         $this->translator = $translator;
+    }
+
+    /** The readable field ACLs are those of one reader, so the next request works them out again. */
+    public function startNewRequest(): void
+    {
+        $this->readableAclHashes = null;
+        $this->singleAclBucket = null;
     }
 
     /**
@@ -348,8 +357,13 @@ class SearchIndexQuery
 
             $this->languagePredicate(),
 
-            $this->aclService->aclColumnPredicate("{$table}.page_read_acl", "{$table}.owner"),
+            $this->aclService->aclColumnPredicate("{$table}.page_read_acl", "{$table}.owner", $table),
         ];
+
+        $readableComments = $this->aclService->readableCommentFilter("{$table}.tag");
+        if (!$readableComments->isEmpty()) {
+            $clauses[] = SqlFragment::all(' OR ', SqlFragment::of("{$table}.content_type <> ?", [PageType::COMMENT]), $readableComments);
+        }
 
         if ($groups !== []) {
             array_unshift($clauses, SqlFragment::of($this->dbService->dialect()->searchMatchExpression($table, $groups)));

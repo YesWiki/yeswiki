@@ -109,7 +109,9 @@ class RecentListingsAclTest extends YesWikiTestCase
     {
         $editor = $this->userManager->getOneByName(self::EDITOR);
         $this->assertNotNull($editor);
+        $this->pageManager->setOwner(self::RESTRICTED_TAG, self::adminName());
         $this->authenticationService->login($editor);
+        $this->assertFalse($this->aclService->hasAccess('read', self::RESTRICTED_TAG));
 
         $output = $this->runAction(new MychangesAction(), []);
 

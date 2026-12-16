@@ -8,13 +8,13 @@ use YesWiki\Content\Entity\Translations;
 use YesWiki\Content\Exception\ListInUseException;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Kernel\Routing\ReservedTags;
+use YesWiki\Kernel\Service\CachesTheDatabase;
 use YesWiki\Kernel\Service\DbService;
 use YesWiki\Kernel\Service\HibernationService;
 use YesWiki\Kernel\Service\HtmlPurifierService;
-use YesWiki\Kernel\Service\RequestScopedState;
 use YesWiki\Kernel\Service\StringUtilService;
 
-class ListManager implements RequestScopedState
+class ListManager implements CachesTheDatabase
 {
     protected DbService $dbService;
     protected HtmlPurifierService $htmlPurifierService;

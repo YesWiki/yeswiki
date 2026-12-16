@@ -46,15 +46,16 @@ class SearchIndexSubscriber implements EventSubscriberInterface
             return;
         }
 
-        $this->indexer()->enqueue([$tag]);
+        $this->indexer()->enqueue([$tag, ...$this->commentsOf($event)]);
     }
 
     /** Deleting is safe to do inline: it is one `DELETE ... */
     public function onContentDeleted(Event $event): void
     {
-        $tag = $this->tagOf($event);
-        if ($tag !== '') {
-            $this->indexer()->delete($tag);
+        foreach ([$this->tagOf($event), ...$this->commentsOf($event)] as $tag) {
+            if ($tag !== '') {
+                $this->indexer()->delete($tag);
+            }
         }
     }
 
@@ -74,6 +75,12 @@ class SearchIndexSubscriber implements EventSubscriberInterface
         $data = $event->getData();
 
         return (string)($data['id'] ?? $data['data']['tag'] ?? '');
+    }
+
+    /** @return list<string> the comments that went or came back with the Content */
+    private function commentsOf(Event $event): array
+    {
+        return array_values(array_map('strval', (array)($event->getData()['comments'] ?? [])));
     }
 
     private function indexer(): SearchIndexer

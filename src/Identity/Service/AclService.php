@@ -11,6 +11,7 @@ use YesWiki\Kernel\Database\SqlParameters;
 use YesWiki\Kernel\Service\CachesTheDatabase;
 use YesWiki\Kernel\Service\DbService;
 use YesWiki\Kernel\Service\HibernationService;
+use YesWiki\Search\Service\SearchIndexer;
 
 class AclService implements CachesTheDatabase
 {
@@ -60,6 +61,7 @@ class AclService implements CachesTheDatabase
         $this->cache = [];
         $this->metadataAclsCache = [];
         $this->isAdminCache = [];
+        $this->commentedPages = [];
     }
 
     /**
@@ -280,7 +282,7 @@ class AclService implements CachesTheDatabase
     /** Forget what this page's stored ACLs were. */
     public function forget(string $tag): void
     {
-        unset($this->metadataAclsCache[$tag], $this->cache[$tag]);
+        unset($this->metadataAclsCache[$tag], $this->cache[$tag], $this->commentedPages[$tag]);
     }
 
     /**
@@ -312,6 +314,7 @@ class AclService implements CachesTheDatabase
         });
 
         $this->container->get(PageManager::class)->forget($tag);
+        $this->container->get(SearchIndexer::class)->followRights($tag);
     }
 
     /**
@@ -395,7 +398,7 @@ class AclService implements CachesTheDatabase
         return $access;
     }
 
-    /** Whether $user may read the page a comment hangs on, through all its replies; true for a page that is not a comment. */
+    /** Whether $user may read the page a comment hangs on, through all its replies; true for a page that is not a comment, false once that page is gone. */
     private function mayReadWhatACommentHangsOn(string $tag, string $user): bool
     {
         $seen = [$tag => true];
@@ -408,7 +411,8 @@ class AclService implements CachesTheDatabase
             $root = $parent;
         }
 
-        return $root === $tag || $this->hasAccess('read', $root, $user);
+        return $root === $tag
+            || ($this->container->get(PageManager::class)->getOne($root, null, true, true) !== null && $this->hasAccess('read', $root, $user));
     }
 
     /** The page a comment is posted on, '' for a page that is not a comment. */
@@ -584,98 +588,70 @@ class AclService implements CachesTheDatabase
         );
     }
 
-    /**
-     * create request for ACL.
-     *
-     * @return SqlFragment the predicate and the values it binds (ticket 31)
-     */
+    /** The read predicate over the latest rows of `pages`, with the values it binds. */
     public function updateRequestWithACL(): SqlFragment
     {
-        return $this->buildReadAclPredicate(
-            $this->dbService->jsonExtract('metadata', '$.acls.read'),
-            'owner',
-            true
+        $acl = $this->dbService->jsonExtract('metadata', '$.acls.read');
+
+        return $this->buildReadAclPredicate($acl, 'owner', $this->dbService->prefixTable('pages') . " WHERE latest = 'Y'", "{$acl} IS NULL");
+    }
+
+    /** The read predicate over a table whose column holds read ACLs as text, '' meaning `default_read_acl`. */
+    public function aclColumnPredicate(string $aclColumn, string $ownerColumn, string $table): SqlFragment
+    {
+        return $this->buildReadAclPredicate($aclColumn, $ownerColumn, $table, "{$aclColumn} = ''");
+    }
+
+    /** The comments whose thread starts on a page the reader may read; empty for an admin. */
+    public function readableCommentFilter(string $tagColumn): SqlFragment
+    {
+        $readable = $this->readableFilter();
+        if ($readable->isEmpty()) {
+            return SqlFragment::empty();
+        }
+
+        $pages = $this->dbService->prefixTable('pages');
+
+        return SqlFragment::of(
+            "{$tagColumn} IN (WITH RECURSIVE readable_comments(tag) AS ("
+            . "SELECT c.tag FROM {$pages} c WHERE c.latest = 'Y' AND c.parent IN ("
+            . "SELECT tag FROM {$pages} WHERE latest = 'Y' AND parent = '' AND tag <> '' AND {$readable->sql})"
+            . " UNION SELECT r.tag FROM {$pages} r INNER JOIN readable_comments t ON r.parent = t.tag WHERE r.latest = 'Y'"
+            . ') SELECT tag FROM readable_comments)',
+            $readable->params
         );
     }
 
     /**
-     * The same "may the current user read this row?" predicate, over a column that already holds the *effective* read ACL as plain text rather than a JSON path into `metadata`.
+     * Reads the distinct ACLs of $source and keeps the rows whose list check() grants, so that listing and opening follow one rule.
+     *
+     * @param string $source    the table the ACLs are read from, with its condition if any
+     * @param string $isDefault SQL telling a row that has no ACL of its own
      */
-    public function aclColumnPredicate(string $aclColumn, string $ownerColumn): SqlFragment
+    private function buildReadAclPredicate(string $readAclExpr, string $ownerColumn, string $source, string $isDefault): SqlFragment
     {
-        return $this->buildReadAclPredicate($aclColumn, $ownerColumn, false);
-    }
-
-    /**
-     * @param string $readAclExpr      SQL expression yielding the row's read ACL
-     * @param string $ownerColumn      SQL expression yielding the row's owner
-     * @param bool   $nullMeansDefault whether an absent ACL falls back to `default_read_acl`
-     *                                 Returns a SqlFragment rather than a string (ticket 31): this predicate is pasted into
-     *                                 queries built elsewhere -- PageManager::getAll(), SearchManager, SearchIndexQuery::where()
-     *                                 -- so the values it needs have no way to reach the call that executes the statement unless
-     *                                 they travel with the SQL. That is the whole reason these were the last escape() calls in
-     *                                 live code.
-     */
-    private function buildReadAclPredicate(string $readAclExpr, string $ownerColumn, bool $nullMeansDefault): SqlFragment
-    {
-        $neededACL = ['*'];
-
-        $user = $this->authenticationService->getLoggedUser();
-        $userName = '';
-        if (!empty($user)) {
-            $userName = $user['name'];
-            $neededACL[] = '+';
-            $neededACL[] = $userName;
-            $groups = $this->container->get(GroupOperationsService::class)->getAll();
-            foreach ($groups as $group) {
-                if (!empty($userName) && $this->userManager->isInGroup($group, $userName, true)) {
-                    $neededACL[] = '@' . $group;
-                }
+        $exactAcl = $this->dbService->dialect()->exactText($readAclExpr);
+        $granted = [];
+        foreach ($this->dbService->loadAll("SELECT DISTINCT {$exactAcl} AS acl FROM {$source}") as $row) {
+            $acl = (string)($row['acl'] ?? '');
+            if ($acl !== '' && $this->check($acl)) {
+                $granted[] = $acl;
             }
         }
 
-        $suffix = SqlParameters::LIKE_CLAUSE_SUFFIX;
-        $contains = static fn (string $needle): array => [SqlParameters::likeContains($needle)];
-
-        $granted = array_map(
-            fn (string $acl): SqlFragment => SqlFragment::of("{$readAclExpr} LIKE ?{$suffix}", $contains($acl)),
-            $neededACL
-        );
-        $denied = array_map(
-            fn (string $acl): SqlFragment => SqlFragment::of("{$readAclExpr} NOT LIKE ?{$suffix}", $contains('!' . $acl)),
-            $neededACL
-        );
-        $matchesNeededAcl = SqlFragment::all(
-            ' AND ',
-            SqlFragment::all(' OR ', ...$granted)->wrappedIn('(', ')'),
-            ...$denied
-        );
-
-        $hasExplicitMatchingAcl = SqlFragment::all(
-            ' AND ',
-            SqlFragment::of("({$readAclExpr} IS NOT NULL)"),
-            $matchesNeededAcl
-        )->wrappedIn('(', ')');
-
-        if (!empty($user)) {
-            $ownerMatch = SqlFragment::of(
-                "(({$readAclExpr} LIKE ?{$suffix} AND {$readAclExpr} NOT LIKE ?{$suffix})"
-                . " AND {$ownerColumn} = ?)",
-                [SqlParameters::likeContains('%'), SqlParameters::likeContains('!%'), $userName]
-            );
-            $hasExplicitMatchingAcl = SqlFragment::all(' OR ', $hasExplicitMatchingAcl, $ownerMatch)
-                ->wrappedIn('(', ')');
+        $clauses = [];
+        $default = $this->params->has('default_read_acl') ? $this->params->get('default_read_acl') : '*';
+        if ($this->check(is_string($default) ? $default : '*')) {
+            $clauses[] = SqlFragment::of("({$isDefault})");
+        }
+        if ($granted !== []) {
+            $clauses[] = SqlFragment::of("{$exactAcl} IN (" . SqlParameters::placeholders(count($granted)) . ')', $granted);
+        }
+        $userName = (string)($this->authenticationService->getLoggedUser()['name'] ?? '');
+        if ($userName !== '') {
+            $clauses[] = SqlFragment::of($this->dbService->dialect()->exactText($ownerColumn) . ' = ?', [$userName]);
         }
 
-        $defaultReadAcl = $this->params->has('default_read_acl') ? $this->params->get('default_read_acl') : '*';
-        if ($nullMeansDefault && $this->check(is_string($defaultReadAcl) ? $defaultReadAcl : '*')) {
-            return SqlFragment::all(
-                ' OR ',
-                SqlFragment::of("({$readAclExpr} IS NULL)"),
-                $hasExplicitMatchingAcl
-            )->wrappedIn('(', ')');
-        }
-
-        return $hasExplicitMatchingAcl;
+        return $clauses === [] ? SqlFragment::of('(1 = 0)') : SqlFragment::all(' OR ', ...$clauses)->wrappedIn('(', ')');
     }
 }

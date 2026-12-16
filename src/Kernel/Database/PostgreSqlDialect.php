@@ -75,6 +75,11 @@ class PostgreSqlDialect implements SqlDialect
         return '"' . str_replace('"', '""', $identifier) . '"';
     }
 
+    public function exactText(string $expression): string
+    {
+        return $expression;
+    }
+
     public function collateClause(): string
     {
         return '';

@@ -3,7 +3,6 @@
 namespace YesWiki\Search\Service;
 
 use Psr\Container\ContainerInterface;
-use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use YesWiki\Content\Entity\ContentTypeSchema;
 use YesWiki\Content\Entity\PageBody;
 use YesWiki\Content\Entity\PageType;
@@ -20,13 +19,13 @@ class SearchableTextExtractor
     public const TYPE_FORM = PageType::FORM;
     public const TYPE_COMMENT = PageType::COMMENT;
 
-    private ContainerInterface $container;
-    private ParameterBagInterface $params;
+    private const NOBODY = '!*';
 
-    public function __construct(ContainerInterface $container, ParameterBagInterface $params)
+    private ContainerInterface $container;
+
+    public function __construct(ContainerInterface $container)
     {
         $this->container = $container;
-        $this->params = $params;
     }
 
     /**
@@ -260,11 +259,11 @@ class SearchableTextExtractor
     }
 
     /**
-     * The row's effective read ACL, defaults already resolved.
+     * The row's own read ACL, '' when it follows `default_read_acl`; a blank list grants nobody, as AclService reads it.
      *
      * @param array<string, mixed> $row
      */
-    private function readAclOf(array $row): string
+    public function readAclOf(array $row): string
     {
         $metadata = $row['metadatas'] ?? null;
         if (!is_array($metadata)) {
@@ -272,13 +271,11 @@ class SearchableTextExtractor
             $metadata = is_array($decoded) ? $decoded : [];
         }
 
-        $acl = $metadata['acls']['read'] ?? '';
-        if (trim((string)$acl) !== '') {
-            return (string)$acl;
+        $acl = $metadata['acls']['read'] ?? null;
+        if ($acl === null) {
+            return '';
         }
 
-        $default = $this->params->has('default_read_acl') ? $this->params->get('default_read_acl') : '*';
-
-        return is_scalar($default) ? (string)$default : '*';
+        return trim((string)$acl) === '' ? self::NOBODY : (string)$acl;
     }
 }

@@ -47,6 +47,9 @@ interface SqlDialect
      */
     public function renameTables(array $renames): array;
 
+    /** The text of an expression, compared byte for byte whatever its collation. */
+    public function exactText(string $expression): string;
+
     /** Collation clause for case-insensitive comparison ('' where the driver needs none). */
     public function collateClause(): string;
 

@@ -3,6 +3,9 @@
 namespace YesWiki\Search\Service;
 
 use Symfony\Component\Messenger\MessageBusInterface;
+use YesWiki\Content\Entity\ContentTypeSchema;
+use YesWiki\Content\Entity\PageBody;
+use YesWiki\Content\Entity\PageType;
 use YesWiki\Kernel\Database\SqlParameters;
 use YesWiki\Kernel\Service\DbService;
 use YesWiki\Kernel\Service\Queue\QueueStatistics;
@@ -76,6 +79,26 @@ class SearchIndexer
         );
     }
 
+    /** Puts a Content's read ACL and owner in its rows at once, then queues the rest of its reindexing. */
+    public function followRights(string $tag): void
+    {
+        if (!$this->schema->exists()) {
+            return;
+        }
+        $row = $this->dbService->loadSingle(
+            "SELECT owner, metadata FROM {$this->dbService->prefixTable('pages')} WHERE tag = ? AND latest = 'Y' LIMIT 1",
+            [$tag]
+        );
+        if ($row === null) {
+            return;
+        }
+        $this->dbService->query(
+            "UPDATE {$this->schema->table()} SET page_read_acl = ?, owner = ? WHERE tag = ?",
+            [$this->extractor->readAclOf($row), (string)($row['owner'] ?? ''), $tag]
+        );
+        $this->enqueue([$tag]);
+    }
+
     /** Follow a rename. */
     public function rename(string $oldTag, string $newTag): void
     {
@@ -111,11 +134,16 @@ class SearchIndexer
         }
     }
 
-    /** Queue every entry of a form -- what a form save or delete costs. */
+    /** Queue every Content a form describes -- what a form save or delete costs. */
     public function enqueueForm(string $formId): int
     {
         if (!$this->schema->exists() || $formId === '') {
             return 0;
+        }
+
+        $types = $this->typesDescribedBy($formId);
+        if ($types !== []) {
+            return $this->enqueueLatest($this->dbService->quoteIdentifier('type') . ' IN (' . SqlParameters::placeholders(count($types)) . ')', $types);
         }
 
         $formIdExpr = $this->dbService->jsonExtract('body', '$.form_id');
@@ -133,6 +161,17 @@ class SearchIndexer
         return $this->enqueueLatest();
     }
 
+    /** Drops the rows of Contents that no longer have a current version. */
+    public function forgetDeleted(): void
+    {
+        if (!$this->schema->exists()) {
+            return;
+        }
+        foreach ([$this->schema->table(), $this->schema->keywordsTable()] as $table) {
+            $this->dbService->query("DELETE FROM {$table} WHERE tag NOT IN (SELECT tag FROM {$this->dbService->prefixTable('pages')} WHERE latest = 'Y')");
+        }
+    }
+
     /** How many Contents the index currently holds. */
     public function indexedCount(): int
     {
@@ -147,6 +186,24 @@ class SearchIndexer
     public function pending(): int
     {
         return $this->queue->waitingOfType(ReindexContent::class);
+    }
+
+    /** @return list<string> the types of Content a built-in form describes, none for an ordinary form */
+    private function typesDescribedBy(string $formId): array
+    {
+        $forms = $this->dbService->loadAll(
+            "SELECT body FROM {$this->dbService->prefixTable('pages')} WHERE latest = 'Y' AND {$this->dbService->quoteIdentifier('type')} = ?",
+            [PageType::FORM]
+        );
+        foreach ($forms as $form) {
+            $body = PageBody::decode($form['body'] ?? null);
+            $contentType = (string)($body[ContentTypeSchema::CONTENT_TYPE] ?? '');
+            if ((string)($body['id'] ?? '') === $formId && ContentTypeSchema::isBuiltIn($contentType)) {
+                return $contentType === PageType::PAGE ? [PageType::PAGE, PageType::COMMENT] : [$contentType];
+            }
+        }
+
+        return [];
     }
 
     /**

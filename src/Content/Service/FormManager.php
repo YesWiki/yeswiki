@@ -15,13 +15,13 @@ use YesWiki\Files\Service\ImageResizer;
 use YesWiki\Files\Service\LocalFiles;
 use YesWiki\Files\Service\Storage;
 use YesWiki\Identity\Service\AclService;
+use YesWiki\Kernel\Service\CachesTheDatabase;
 use YesWiki\Kernel\Service\DbService;
 use YesWiki\Kernel\Service\EventDispatcher;
 use YesWiki\Kernel\Service\HibernationService;
-use YesWiki\Kernel\Service\RequestScopedState;
 use YesWiki\Kernel\Service\TripleStore;
 
-class FormManager implements RequestScopedState
+class FormManager implements CachesTheDatabase
 {
     // A form's tag is renameable; when it's renamed, the old tag is kept resolvable via
     // this triple (resource=old tag, value=new tag) so previously published references to

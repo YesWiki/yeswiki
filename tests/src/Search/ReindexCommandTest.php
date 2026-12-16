@@ -70,7 +70,7 @@ class ReindexCommandTest extends YesWikiTestCase
     {
         $tester = $this->runCommand(['--form' => '7']);
 
-        $this->assertStringContainsString('2 entrie(s) of form 7 queued.', $tester->getDisplay());
+        $this->assertStringContainsString('2 Content(s) of form 7 queued.', $tester->getDisplay());
         $this->assertSame(2, $this->indexer->pending());
         $this->assertSame([ReindexContent::UNIQUE_KEY_PREFIX . 'PageA', ReindexContent::UNIQUE_KEY_PREFIX . 'PageB'], $this->queuedKeys());
     }

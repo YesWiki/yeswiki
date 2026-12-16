@@ -194,7 +194,7 @@ class FileApiController extends YesWikiController
             if (!$aclService->hasAccess('read', $tag)) {
                 continue;
             }
-            $entry = $fileManager->getOne($tag);
+            $entry = $fileManager->getReadable($tag);
             if (empty($entry)) {
                 continue;
             }

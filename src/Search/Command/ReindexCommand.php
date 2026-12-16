@@ -31,7 +31,7 @@ class ReindexCommand extends Command
             ->setDescription('Build or repair the search index (ticket 18)')
             ->addOption('all', null, InputOption::VALUE_NONE, 'Queue every Content')
             ->addOption('rebuild', null, InputOption::VALUE_NONE, 'Drop and recreate the index tables, then queue everything')
-            ->addOption('form', null, InputOption::VALUE_REQUIRED, 'Queue one form\'s entries')
+            ->addOption('form', null, InputOption::VALUE_REQUIRED, 'Queue what one form describes')
             ->addOption('status', null, InputOption::VALUE_NONE, 'Report how much is outstanding and exit');
     }
 
@@ -57,6 +57,8 @@ class ReindexCommand extends Command
         } elseif (!$schema->exists()) {
             $output->writeln('Creating the index tables...');
             $schema->create();
+        } else {
+            $indexer->forgetDeleted();
         }
 
         if ($input->getOption('rebuild') || $input->getOption('all')) {
@@ -65,7 +67,7 @@ class ReindexCommand extends Command
 
         $form = (string)$input->getOption('form');
         if ($form !== '') {
-            $output->writeln($indexer->enqueueForm($form) . " entrie(s) of form {$form} queued.");
+            $output->writeln($indexer->enqueueForm($form) . " Content(s) of form {$form} queued.");
         }
 
         $output->writeln('<info>' . $indexer->pending() . ' Content(s) waiting in the background queue; run ./yeswicli messenger:consume --drain to reindex them now.</info>');

@@ -228,7 +228,7 @@ class BodyStorageBenchCommand extends Command
             ? $db->jsonExtract('metadata', '$.acls.read')
             : $db->jsonExtractText('metadata', '$.acls.read');
 
-        $fragment = $this->services->get(AclService::class)->aclColumnPredicate($expression, 'owner');
+        $fragment = $this->services->get(AclService::class)->aclColumnPredicate($expression, 'owner', $this->corpus($native));
 
         $sql = $fragment->sql;
         foreach ($fragment->params as $value) {

@@ -72,6 +72,11 @@ class MySqlDialect implements SqlDialect
         return '`' . str_replace('`', '``', $identifier) . '`';
     }
 
+    public function exactText(string $expression): string
+    {
+        return "CAST({$expression} AS BINARY)";
+    }
+
     public function collateClause(): string
     {
         return ' COLLATE utf8mb4_unicode_ci';

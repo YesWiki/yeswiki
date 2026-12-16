@@ -8,6 +8,7 @@ use Symfony\Component\HttpFoundation\File\UploadedFile;
 use YesWiki\Content\Entity\PageType;
 use YesWiki\Files\Service\Storage;
 use YesWiki\Identity\Service\AclService;
+use YesWiki\Identity\Service\Guard;
 use YesWiki\Kernel\Service\HtmlPurifierService;
 use YesWiki\Kernel\Service\RuntimeConfig;
 use YesWiki\Kernel\Service\TripleStore;
@@ -162,6 +163,18 @@ class FileManager
         $body = is_array($page['body'] ?? null) ? $page['body'] : [];
 
         return array_merge(['tag' => $tag], $body);
+    }
+
+    /** @return array<string, mixed>|null the file as getOne() gives it, the fields the visitor may not read blanked */
+    public function getReadable(string $tag): ?array
+    {
+        $page = $this->pageManager->getOne($tag, null, true, true);
+        if (empty($page) || ($page['type'] ?? null) !== PageType::FILE) {
+            return null;
+        }
+        $body = $this->container->get(Guard::class)->checkAcls($page, $tag)['body'] ?? [];
+
+        return array_merge(['tag' => $tag], is_array($body) ? $body : []);
     }
 
     public function getPhysicalPath(string $tag): ?string

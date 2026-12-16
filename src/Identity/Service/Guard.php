@@ -4,6 +4,7 @@ namespace YesWiki\Identity\Service;
 
 use YesWiki\Content\Entity\ContentTypeSchema;
 use YesWiki\Content\Entity\PageBody;
+use YesWiki\Content\Entity\PageType;
 use YesWiki\Content\Entity\Translations;
 use YesWiki\Content\Field\BazarField;
 use YesWiki\Content\Field\EmailField;
@@ -75,7 +76,7 @@ class Guard
             $body = is_array($rawBody) ? $rawBody : PageBody::decode(is_string($rawBody) ? $rawBody : null);
 
             if ($body) {
-                $form = $this->formManager->getOne($body['form_id']);
+                $form = $this->formDescribing((string)($page['type'] ?? ''), $body);
                 if ($form) {
                     $redactedFields = [];
                     foreach ($form['prepared'] as $field) {
@@ -97,6 +98,25 @@ class Guard
         }
 
         return $page;
+    }
+
+    /**
+     * The form whose fields a row holds: its type's own form, else the one its body names.
+     *
+     * @param array<string, mixed> $body
+     *
+     * @return array<string, mixed>|null
+     */
+    private function formDescribing(string $type, array $body): ?array
+    {
+        if ($type === PageType::COMMENT) {
+            $type = PageType::PAGE;
+        }
+        if (ContentTypeSchema::isBuiltIn($type)) {
+            return $this->formManager->getByContentType($type);
+        }
+
+        return empty($body['form_id']) ? null : $this->formManager->getOne($body['form_id']);
     }
 
     private const USER_ALWAYS_HIDDEN_FIELDS = ['password', 'activation_status', 'activation_key', ...self::USER_LINK_KEYS];

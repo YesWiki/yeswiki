@@ -9,6 +9,7 @@ use YesWiki\Content\Controller\EntryController;
 use YesWiki\Content\Service\EntryManager;
 use YesWiki\Core\ApiResponse;
 use YesWiki\Core\YesWikiController;
+use YesWiki\Identity\Service\AclService;
 use YesWiki\Kernel\Service\UrlFormatter;
 
 class RelationApiController extends YesWikiController
@@ -30,23 +31,33 @@ class RelationApiController extends YesWikiController
         }
         $entries = $this->getService(EntryManager::class)->search($options, true, true);
         foreach ($entries as $k => $e) {
-            $entryCache[$e['bf_fiche1']] = isset($entryCache[$e['bf_fiche1']]) ?
-                $entryCache[$e['bf_fiche1']] :
-                $this->getService(EntryManager::class)->getOne($e['bf_fiche1']);
-            $entryCache[$e['bf_fiche2']] = isset($entryCache[$e['bf_fiche2']]) ?
-                $entryCache[$e['bf_fiche2']] :
-                $this->getService(EntryManager::class)->getOne($e['bf_fiche2']);
-            $entries[$k]['entry1'] = $entryCache[$e['bf_fiche1']];
-            $entries[$k]['entry2'] = $entryCache[$e['bf_fiche2']];
+            foreach (['entry1' => 'bf_fiche1', 'entry2' => 'bf_fiche2'] as $key => $field) {
+                $tag = (string)($e[$field] ?? '');
+                if (!array_key_exists($tag, $entryCache)) {
+                    $entryCache[$tag] = $tag !== '' && $this->getService(AclService::class)->hasAccess('read', $tag)
+                        ? $this->getService(EntryManager::class)->getOne($tag)
+                        : null;
+                }
+                $entries[$k][$key] = $entryCache[$tag];
+            }
         }
 
         return new ApiResponse(empty($entries) ? null : $entries);
     }
 
-    /** Create a qrcode relation entry linking two scanned Bazar entries (ticket 14). */
+    /** Create a qrcode relation entry linking two scanned Bazar entries the visitor may read (ticket 14). */
     #[Route('/api/relations', methods: ['POST'], options: ['acl' => ['public']])]
     public function createRelation(): ApiResponse
     {
+        foreach (['bf_fiche1', 'bf_fiche2'] as $field) {
+            $tag = $_POST[$field] ?? '';
+            if (!is_string($tag)) {
+                throw new BadRequestHttpException();
+            }
+            if ($tag !== '') {
+                $this->denyAccessUnlessGranted('read', $tag);
+            }
+        }
         $entry = $this->getService(EntryManager::class)->create(
             $this->getService(\YesWiki\Kernel\Service\RuntimeConfig::class)['qrcode_config']['relation_form_id'],
             $_POST,

@@ -19,6 +19,7 @@ use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\AuthenticationService;
 use YesWiki\Identity\Service\CsrfTokenChecker;
 use YesWiki\Identity\Service\GroupOperationsService;
+use YesWiki\Identity\Service\Guard;
 use YesWiki\Kernel\Service\CurrentRequest;
 use YesWiki\Kernel\Service\DbService;
 use YesWiki\Render\Service\MarkdownFormatterService;
@@ -49,9 +50,10 @@ class PageApiController extends YesWikiController
             . ($limit > 0 ? " LIMIT {$limit} OFFSET {$offset}" : '');
         $pages = $dbService->loadAll($sql, [PageType::PAGE, ...$readable->params]);
 
+        $guard = $this->getService(Guard::class);
         $pagesWithTag = [];
         foreach ($pages as $page) {
-            $pagesWithTag[$page['tag']] = $page;
+            $pagesWithTag[$page['tag']] = $columns === '*' ? $guard->checkAcls($page, $page['tag']) : $page;
         }
 
         return new ApiResponse(empty($pagesWithTag) ? null : $pagesWithTag);
@@ -66,6 +68,7 @@ class PageApiController extends YesWikiController
         if (!$page) {
             return new ApiResponse(null, Response::HTTP_NOT_FOUND);
         }
+        $page = $this->withoutUnreadableFields($page);
 
         $revisionView = $this->getService(RevisionView::class);
         $page = $revisionView->rendering($page) + $page;
@@ -74,6 +77,20 @@ class PageApiController extends YesWikiController
         }
 
         return new ApiResponse($page);
+    }
+
+    /**
+     * The page with the fields its reader may not read blanked; PageManager already did it for entries and accounts.
+     *
+     * @param array<string, mixed> $page
+     *
+     * @return array<string, mixed>
+     */
+    private function withoutUnreadableFields(array $page): array
+    {
+        return in_array($page['type'] ?? '', [PageType::PAGE, PageType::FILE, PageType::COMMENT], true)
+            ? $this->getService(Guard::class)->checkAcls($page, (string)$page['tag'])
+            : $page;
     }
 
     #[Route('/api/pages/{tag}', methods: ['POST'], options: ['acl' => ['+']])]
@@ -91,7 +108,7 @@ class PageApiController extends YesWikiController
 
         $page = $pageManager->getOne($tag);
 
-        return new ApiResponse($page, Response::HTTP_OK);
+        return new ApiResponse($page ? $this->withoutUnreadableFields($page) : $page, Response::HTTP_OK);
     }
 
     /** Sets layout keys of a page's Metadata, checked by the rules of its edit screen, an empty value removing its key. */

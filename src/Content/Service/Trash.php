@@ -44,7 +44,7 @@ class Trash
             'by' => $this->container->get(AuthenticationService::class)->getLoggedUserName(),
             'type' => $type,
             'title' => $this->container->get(PageSummary::class)->title($page),
-            'comments' => $this->commentTagsOf($tag),
+            'comments' => $this->pages->commentThread($tag),
             'triples' => $this->triplesOf($tag),
             'with' => array_values(array_diff($with, [$tag])),
             'partOf' => $partOf,
@@ -58,7 +58,7 @@ class Trash
         $this->forget([$tag, ...$record['comments']]);
 
         $this->container->get(Journal::class)->audit('content.trash', $tag, ['type' => $type]);
-        $this->container->get(EventDispatcher::class)->yesWikiDispatch('page.deleted', ['id' => $tag]);
+        $this->container->get(EventDispatcher::class)->yesWikiDispatch('page.deleted', ['id' => $tag, 'comments' => $record['comments']]);
 
         return true;
     }
@@ -167,16 +167,16 @@ class Trash
         }
 
         $this->container->get(Journal::class)->audit('content.restore', $tag, ['type' => $record['type']]);
-        $this->announceRestored($tag, $record['type']);
+        $this->announceRestored($tag, $record['type'], $record['comments']);
 
         return true;
     }
 
-    /** Tells the index, the caches, webhooks and ActivityPub that the content exists again, as they were told it went. */
-    private function announceRestored(string $tag, string $type): void
+    /** @param list<string> $comments those that came back with it; tells the index, the caches, webhooks and ActivityPub that the content exists again, as they were told it went */
+    private function announceRestored(string $tag, string $type, array $comments): void
     {
         $events = $this->container->get(EventDispatcher::class);
-        $events->yesWikiDispatch('page.created', ['id' => $tag, 'data' => ['tag' => $tag]]);
+        $events->yesWikiDispatch('page.created', ['id' => $tag, 'data' => ['tag' => $tag], 'comments' => $comments]);
         if ($type === PageType::ENTRY) {
             $entry = $this->container->get(EntryManager::class)->getOne($tag, false, null, false, true);
             if (is_array($entry)) {
@@ -214,22 +214,6 @@ class Trash
         }
     }
 
-    /** @return list<string> the comments on a tag and the answers to them, parents first */
-    private function commentTagsOf(string $tag): array
-    {
-        $pages = $this->db->prefixTable('pages');
-        $found = [];
-        $parents = [$tag];
-        while ($parents !== []) {
-            $placeholders = implode(', ', array_fill(0, count($parents), '?'));
-            $children = array_column($this->db->loadAll("SELECT DISTINCT tag FROM {$pages} WHERE latest = 'Y' AND parent <> '' AND parent IN ({$placeholders})", $parents), 'tag');
-            $parents = array_values(array_diff(array_map('strval', $children), $found, [$tag]));
-            $found = [...$found, ...$parents];
-        }
-
-        return $found;
-    }
-
     /** @return list<array{0: string, 1: string}> */
     private function triplesOf(string $tag): array
     {
@@ -245,8 +229,8 @@ class Trash
         foreach ($tags as $tag) {
             $this->pages->forget($tag);
             $this->triples->forget($tag, '');
+            $this->container->get(\YesWiki\Identity\Service\AclService::class)->forget($tag);
         }
-        $this->container->get(\YesWiki\Identity\Service\AclService::class)->forget($tags[0] ?? '');
     }
 
     /** @return array{at: string, by: string, type: string, title: string, comments: list<string>, triples: list<array{0: string, 1: string}>, with: list<string>, partOf: string}|null */
