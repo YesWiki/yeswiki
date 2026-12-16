@@ -452,13 +452,15 @@ class AclService
         return $request;
     }
 
-    /** Returns the SQL testing that an ACL list holds this value as a whole line; the visibility signs match anywhere. */
+    /** Returns the SQL testing that an ACL list holds this value as a whole line, or for * and + that an entry outside comments starts with it. */
     private function aclLineMatches(string $value, string $negation, string $not = ''): string
     {
-        $escaped = $this->dbService->escape($this->escapeLikeValue($negation . $value));
         if (in_array($value, ['*', '+'], true)) {
-            return " list {$not}LIKE \"%$escaped%\"";
+            $blank = "[ \t\r]*";
+
+            return " list {$not}REGEXP '(^|\n)$blank([^# \t\r\n][^\n]*,$blank)?{$negation}[$value]'";
         }
+        $escaped = $this->dbService->escape($this->escapeLikeValue($negation . $value));
 
         return " CONCAT(CHAR(10), REPLACE(REPLACE(list, CHAR(13), ''), ' ', ''), CHAR(10)) {$not}LIKE CONCAT('%', CHAR(10), \"$escaped\", CHAR(10), '%')";
     }
