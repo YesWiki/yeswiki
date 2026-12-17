@@ -3,6 +3,7 @@
 namespace YesWiki\Test\Core\Controller;
 
 use PHPUnit\Framework\Attributes\CoversMethod;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -13,6 +14,7 @@ use YesWiki\Content\Service\PageManager;
 use YesWiki\Core\YesWikiRuntime;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\AuthenticationService;
+use YesWiki\Identity\Service\GroupManager;
 use YesWiki\Identity\Service\UserManager;
 use YesWiki\Kernel\Service\SignedTokens;
 use YesWiki\Test\Core\YesWikiTestCase;
@@ -299,6 +301,72 @@ class ApiControllerFilesTest extends YesWikiTestCase
                 }
             }
         }
+    }
+
+    /** @return array<string, array{string, string, string, bool}> */
+    public static function uploadedContents(): array
+    {
+        $page = '<!DOCTYPE html><html><body><script>alert(1)</script></body></html>';
+
+        return [
+            'a page named as a text' => ['page.txt', $page, 'text/plain; charset=utf-8', false],
+            'a page named as json' => ['page.json', $page, 'text/plain; charset=utf-8', false],
+            'an svg' => ['drawing.svg', '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>', 'image/svg+xml', true],
+        ];
+    }
+
+    #[DataProvider('uploadedContents')]
+    public function testAnUploadedFileIsNeverSentAsAPageOfTheWiki(string $filename, string $content, string $type, bool $sandboxed): void
+    {
+        $services = $this->getWiki()->services;
+        $admin = $services->get(GroupManager::class)->getMembers('admins')[0];
+        $tmpPath = sys_get_temp_dir() . '/ApiControllerFilesTest-' . uniqid() . '-' . $filename;
+        file_put_contents($tmpPath, $content);
+        $tag = null;
+
+        try {
+            $response = $services->get(AuthenticationService::class)->runAs($admin, function () use ($services, $tmpPath, $filename, &$tag): Response {
+                $request = Request::create('/api/files', 'POST', ['pageTag' => self::PRIVATE_PAGE_TAG]);
+                $request->files->set('upFile', new UploadedFile($tmpPath, $filename, null, null, true));
+                $controller = $services->get(FileApiController::class);
+                $tag = json_decode($this->jsonBody($controller->uploadFile($request)), true)['tag'];
+
+                return $controller->downloadFile(Request::create("/api/files/$tag/download"), $tag);
+            });
+
+            $this->assertSame($type, $response->headers->get('Content-Type'));
+            $this->assertSame('nosniff', $response->headers->get('X-Content-Type-Options'));
+            $this->assertSame($sandboxed, str_contains((string)$response->headers->get('Content-Security-Policy'), 'sandbox'));
+        } finally {
+            if ($tag !== null) {
+                $services->get(FileManager::class)->delete($tag);
+            }
+            if (file_exists($tmpPath)) {
+                unlink($tmpPath);
+            }
+        }
+    }
+
+    #[DataProvider('servedTypes')]
+    public function testOnlyMediaAndPdfKeepTheirType(string $stored, string $served): void
+    {
+        $this->assertSame($served, FileManager::servedMimeType($stored));
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function servedTypes(): array
+    {
+        return [
+            'html' => ['text/html', 'text/plain; charset=utf-8'],
+            'html, in capitals with a charset' => ['Text/HTML; charset=utf-8', 'text/plain; charset=utf-8'],
+            'xhtml' => ['application/xhtml+xml', 'application/octet-stream'],
+            'xml' => ['text/xml', 'text/plain; charset=utf-8'],
+            'a script' => ['application/javascript', 'application/octet-stream'],
+            'a picture' => ['image/webp', 'image/webp'],
+            'a video' => ['video/mp4', 'video/mp4'],
+            'a pdf' => ['application/pdf', 'application/pdf'],
+            'nothing' => ['', 'application/octet-stream'],
+        ];
     }
 
     /**

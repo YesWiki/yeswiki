@@ -155,6 +155,34 @@ Attention : tous les dossiers `private` n'importe où dans l'arborescence
 seront inaccessibles publiquement.
 :::
 
+### Protéger le dossier files
+
+Le dossier `files` contient les fichiers déposés par les visiteurs. Le serveur
+web ne doit jamais les servir comme des pages du wiki, sinon un fichier piégé
+pourrait exécuter du JavaScript dans le navigateur d'un administrateur.
+
+Sous Apache, YesWiki écrit un fichier `files/.htaccess` à l'installation ou à la
+mise à jour. Il faut que la configuration d'Apache l'autorise (`AllowOverride
+All`). Activez aussi le module `mod_headers`, qui bloque les scripts des images
+SVG.
+
+Le binaire de YesWiki et l'image Docker contiennent déjà ces règles. Si vous
+avez écrit votre propre configuration nginx, ajoutez ce bloc avant les autres
+blocs `location` qui utilisent une expression régulière :
+
+```nginx
+location ~* ^/files/.*\.svg$ {
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox" always;
+}
+
+location ~ ^/files/.*_$ {
+    types { }
+    default_type application/octet-stream;
+    add_header X-Content-Type-Options "nosniff" always;
+}
+```
+
 ### Mettre une herse sur son wiki
 
 Il est parfois nécessaire de protéger l'accès de tout un wiki (par exemple pour

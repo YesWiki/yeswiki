@@ -94,8 +94,9 @@ class EntryManager
      *
      * @param array<string, mixed> $form
      * @param array<string, mixed> $entry
+     * @param bool                 $wasPublic whether anyone could read the entry before the change
      */
-    private function announce(string $event, array $form, array $entry, bool $imported): void
+    private function announce(string $event, array $form, array $entry, bool $imported, bool $wasPublic = false): void
     {
         $this->container->get(EventDispatcher::class)->yesWikiDispatch($event, [
             'id' => $entry['tag'] ?? '',
@@ -103,6 +104,7 @@ class EntryManager
 
             'form' => $form,
             'imported' => $imported,
+            'was_public' => $wasPublic,
         ]);
     }
 
@@ -447,6 +449,7 @@ class EntryManager
             throw new \Exception("cannot update entry '{$data['tag']}': it does not exist");
         }
         $data['form_id'] = $previousData['form_id'];
+        $wasPublic = $this->container->get(PublicEntries::class)->isPublic((string)$tag);
 
         $form = $this->container->get(FormManager::class)->getOne($data['form_id']);
 
@@ -481,7 +484,7 @@ class EntryManager
         }
 
         $isExternalEntry = !empty($this->tripleStore->getMatching($data['tag'], TripleStore::SOURCE_URL_URI, null, '=', '=', ''));
-        $this->announce('entry.updated', $form, $data, $isExternalEntry);
+        $this->announce('entry.updated', $form, $data, $isExternalEntry, $wasPublic);
 
         return $data;
     }
@@ -583,13 +586,14 @@ class EntryManager
         $form = $this->container->get(FormManager::class)->getOne($entryToDelete['form_id']);
 
         $isExternalEntry = !empty($this->tripleStore->getMatching($tag, TripleStore::SOURCE_URL_URI, null, '=', '=', ''));
+        $wasPublic = $this->container->get(PublicEntries::class)->isPublic((string)$tag);
 
         if ($toTrash) {
             $this->container->get(Trash::class)->trash($tag, [], $trashedWith);
         } else {
             $this->pageManager->deleteOrphaned($tag);
         }
-        $this->announce('entry.deleted', $form, $entryToDelete, $isExternalEntry);
+        $this->announce('entry.deleted', $form, $entryToDelete, $isExternalEntry, $wasPublic);
     }
 
     /** Legacy entry body keys => their plain-English replacements (ticket 27, ADR-0010). */

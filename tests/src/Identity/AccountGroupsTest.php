@@ -5,6 +5,7 @@ namespace YesWiki\Test\Identity;
 use YesWiki\Content\Controller\FormController;
 use YesWiki\Content\Entity\ContentTypeSchema;
 use YesWiki\Content\Service\FormManager;
+use YesWiki\Content\Service\ListManager;
 use YesWiki\Content\Service\PageManager;
 use YesWiki\Identity\Service\AccountGroups;
 use YesWiki\Identity\Service\AclService;
@@ -28,6 +29,8 @@ class AccountGroupsTest extends YesWikiTestCase
 
     /** @var list<string> */
     private array $groupNames = [];
+
+    private ?string $listId = null;
 
     protected function setUp(): void
     {
@@ -62,6 +65,9 @@ class AccountGroupsTest extends YesWikiTestCase
                 AccountGroups::FORM_PROPERTY => '',
             ]);
         }
+        if ($this->listId !== null) {
+            $services->get(PageManager::class)->deleteOrphaned($this->listId);
+        }
         parent::tearDown();
     }
 
@@ -86,6 +92,31 @@ class AccountGroupsTest extends YesWikiTestCase
         }
 
         return $name;
+    }
+
+    /**
+     * A field of the User form that offers these groups.
+     *
+     * @return array<string, string>
+     */
+    private function fieldOffering(string ...$groups): array
+    {
+        $this->listId = 'ListAccountGroups' . $this->suffix;
+        $nodes = array_map(static fn (string $group): array => ['id' => $group, 'label' => $group], array_values($groups));
+        $this->getWiki()->services->get(ListManager::class)->create('Account groups', $nodes, $this->listId);
+
+        return ['type' => 'checkbox', 'name' => 'bf_groupes', 'label' => 'Groupes', 'linked_object' => $this->listId];
+    }
+
+    /** @param array<string, string> $field the stored name of the field is its property name */
+    private function pick(string $name, array $field, string $groups): void
+    {
+        $services = $this->getWiki()->services;
+        $prepared = $services->get(FormManager::class)->findFieldFromNameOrPropertyName($field['name'], (string)($this->userForm['id'] ?? ''));
+        $this->assertNotNull($prepared);
+        $user = $services->get(UserManager::class)->getOneByName($name);
+        $this->assertNotNull($user);
+        $services->get(UserManager::class)->update($user, [$prepared->getPropertyName() => $groups]);
     }
 
     private function createAccount(): string
@@ -156,20 +187,46 @@ class AccountGroupsTest extends YesWikiTestCase
     {
         $first = $this->group('First');
         $second = $this->group('Second');
-        $this->configureUserForm('bf_groupes', [['type' => 'texte', 'name' => 'bf_groupes', 'label' => 'Groupes']]);
+        $field = $this->fieldOffering($first, $second);
+        $this->configureUserForm('bf_groupes', [$field]);
         $name = $this->createAccount();
-        $userManager = $this->getWiki()->services->get(UserManager::class);
 
-        $user = $userManager->getOneByName($name);
-        $this->assertNotNull($user);
-        $userManager->update($user, ['bf_groupes' => $first]);
+        $this->pick($name, $field, $first);
         $this->assertTrue($this->isMember($first, $name));
 
-        $user = $userManager->getOneByName($name);
-        $this->assertNotNull($user);
-        $userManager->update($user, ['bf_groupes' => $second]);
+        $this->pick($name, $field, $second);
         $this->assertTrue($this->isMember($second, $name));
         $this->assertTrue($this->isMember($first, $name), 'the account stays in a group its field no longer names');
+    }
+
+    public function testAnAccountCannotPickAGroupItsFieldDoesNotOffer(): void
+    {
+        $offered = $this->group('Offered');
+        $kept = $this->group('Kept');
+        $field = $this->fieldOffering($offered);
+        $this->configureUserForm('bf_groupes', [$field]);
+        $name = $this->createAccount();
+
+        $this->pick($name, $field, "{$offered},{$kept}");
+
+        $this->assertTrue($this->isMember($offered, $name));
+        $this->assertFalse($this->isMember($kept, $name));
+    }
+
+    public function testAFreeTextFieldNamesGroupsForAnAdminOnly(): void
+    {
+        $services = $this->getWiki()->services;
+        $group = $this->group('Typed');
+        $field = ['type' => 'texte', 'name' => 'bf_groupes', 'label' => 'Groupes'];
+        $this->configureUserForm('bf_groupes', [$field]);
+        $name = $this->createAccount();
+
+        $this->pick($name, $field, $group);
+        $this->assertFalse($this->isMember($group, $name));
+
+        $admin = $services->get(GroupManager::class)->getMembers('admins')[0];
+        $services->get(AuthenticationService::class)->runAs($admin, fn () => $this->pick($name, $field, $group));
+        $this->assertTrue($this->isMember($group, $name));
     }
 
     public function testTheFormCannotMakeAnAccountAnAdmin(): void

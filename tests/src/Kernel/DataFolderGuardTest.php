@@ -32,7 +32,8 @@ class DataFolderGuardTest extends TestCase
         DataFolderGuard::provision($this->instance);
 
         foreach (DataFolderGuard::FOLDERS as $folder) {
-            $this->assertSame(DataFolderGuard::block(), file_get_contents("{$this->instance}/{$folder}/.htaccess"));
+            $expected = DataFolderGuard::block() . ($folder === 'files' ? "\n" . DataFolderGuard::uploadsBlock() : '');
+            $this->assertSame($expected, file_get_contents("{$this->instance}/{$folder}/.htaccess"));
         }
         $this->assertFileDoesNotExist($this->instance . '/private/.htaccess', 'private/ has its own, stricter rule');
         $this->assertStringContainsString('Require all denied', DataFolderGuard::block());
@@ -55,7 +56,17 @@ class DataFolderGuardTest extends TestCase
         $written = DataFolderGuard::guard($this->instance);
 
         $this->assertSame(['cache', 'custom', 'files'], $written);
-        $this->assertSame("Options -Indexes\nAddType image/webp .webp\n\n" . DataFolderGuard::block(), file_get_contents($this->instance . '/files/.htaccess'));
+        $this->assertSame("Options -Indexes\nAddType image/webp .webp\n\n" . DataFolderGuard::block() . "\n" . DataFolderGuard::uploadsBlock(), file_get_contents($this->instance . '/files/.htaccess'));
+    }
+
+    public function testAFolderThatAlreadyRefusesPhpOnlyGetsTheRulesItLacks(): void
+    {
+        foreach (DataFolderGuard::FOLDERS as $folder) {
+            file_put_contents("{$this->instance}/{$folder}/.htaccess", DataFolderGuard::block());
+        }
+
+        $this->assertSame(['files'], DataFolderGuard::guard($this->instance));
+        $this->assertSame(DataFolderGuard::block() . "\n" . DataFolderGuard::uploadsBlock(), file_get_contents($this->instance . '/files/.htaccess'));
     }
 
     public function testGuardingTwiceWritesOnce(): void

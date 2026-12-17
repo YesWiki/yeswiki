@@ -17,6 +17,9 @@ use YesWiki\Kernel\Service\SignedTokens;
 
 class FileApiController extends YesWikiController
 {
+    /** What an image opened on its own may do: draw itself, and run nothing. */
+    private const SVG_POLICY = "; default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox";
+
     /** Ceiling on a `?width=`/`?height=`: they name a file on disk and arrive in a URL. */
     private const MAX_RESIZE = 4000;
 
@@ -94,9 +97,7 @@ class FileApiController extends YesWikiController
         return $entry;
     }
 
-    /**
-     * Consolidated download route (ticket 17, replaces tools/attach's DownloadHandler/ doDownload(), which performed NO ownership ACL check at all -- the only external gate was AclService::hasAccess('read') with no tag argument, checking whatever page the current URL happened to resolve to instead of the file's own ACL).
-     */
+    /** Sends a stored file to whoever may read it, never as a page of the wiki. */
     #[Route('/api/files/{tag}/download', methods: ['GET'], options: ['acl' => ['public']])]
     public function downloadFile(Request $request, string $tag): Response
     {
@@ -111,7 +112,7 @@ class FileApiController extends YesWikiController
 
         $filename = $entry['original_filename'] ?? basename($path);
 
-        $mimeType = $entry['mime_type'] ?: 'application/octet-stream';
+        $mimeType = FileManager::servedMimeType((string)($entry['mime_type'] ?? ''));
         $resized = $this->resizedCopy($request, $path);
         if ($resized !== null) {
             $path = $resized;
@@ -138,7 +139,8 @@ class FileApiController extends YesWikiController
                 'Content-Disposition' => $disposition . '; filename="' . $filename . '"',
                 'Content-Length' => (string)$storage->fileSize($path),
                 'Cache-Control' => 'no-store, no-cache, must-revalidate',
-                'Content-Security-Policy' => "frame-ancestors 'self'",
+                'X-Content-Type-Options' => 'nosniff',
+                'Content-Security-Policy' => "frame-ancestors 'self'" . ($mimeType === 'image/svg+xml' ? self::SVG_POLICY : ''),
                 'X-Frame-Options' => 'SAMEORIGIN',
             ]
         );

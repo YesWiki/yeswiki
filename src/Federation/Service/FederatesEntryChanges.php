@@ -3,9 +3,10 @@
 namespace YesWiki\Federation\Service;
 
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use YesWiki\Content\Service\PublicEntries;
 use YesWiki\Kernel\Entity\Event;
 
-/** Publishes an entry's changes to the form's ActivityPub followers. */
+/** Publishes to the form's ActivityPub followers what anyone may read of an entry's changes. */
 class FederatesEntryChanges implements EventSubscriberInterface
 {
     /** Event name to ActivityStreams verb. */
@@ -15,8 +16,10 @@ class FederatesEntryChanges implements EventSubscriberInterface
         'entry.deleted' => 'Delete',
     ];
 
-    public function __construct(private readonly ActivityPubService $activityPub)
-    {
+    public function __construct(
+        private readonly ActivityPubService $activityPub,
+        private readonly PublicEntries $publicEntries,
+    ) {
     }
 
     /**
@@ -42,6 +45,12 @@ class FederatesEntryChanges implements EventSubscriberInterface
             return;
         }
 
-        $this->activityPub->notifyFollowers($form, $entry, $verb);
+        $wasPublic = (bool)($data['was_public'] ?? false);
+        $public = $verb === 'Delete' ? null : $this->publicEntries->find((string)($entry['tag'] ?? ''));
+        if ($public !== null) {
+            $this->activityPub->notifyFollowers($form, $public, $wasPublic ? 'Update' : 'Create');
+        } elseif ($wasPublic) {
+            $this->activityPub->notifyFollowers($form, $entry, 'Delete');
+        }
     }
 }

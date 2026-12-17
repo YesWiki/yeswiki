@@ -134,6 +134,19 @@ class FileManager
         return 'other';
     }
 
+    /** The type a stored file is sent with, so that nothing somebody uploaded is displayed as a page of the wiki. */
+    public static function servedMimeType(string $mimeType): string
+    {
+        $type = strtolower(trim(explode(';', $mimeType)[0]));
+        if (preg_match('#^(image|audio|video)/[a-z0-9.+-]+$#', $type) === 1 || $type === 'application/pdf') {
+            return $type;
+        }
+
+        return str_starts_with($type, 'text/') || $type === 'application/json'
+            ? 'text/plain; charset=utf-8'
+            : 'application/octet-stream';
+    }
+
     public function isFileTag(string $tag): bool
     {
         if (empty($tag)) {

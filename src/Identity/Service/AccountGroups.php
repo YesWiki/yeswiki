@@ -3,6 +3,9 @@
 namespace YesWiki\Identity\Service;
 
 use YesWiki\Content\Entity\ContentTypeSchema;
+use YesWiki\Content\Field\BazarField;
+use YesWiki\Content\Field\EnumField;
+use YesWiki\Content\Field\TagsField;
 use YesWiki\Content\Service\FormManager;
 
 /** Adds an account to the groups a form names: `@group`, `+@group` to create it, or a field whose values are group names. */
@@ -52,8 +55,7 @@ class AccountGroups
                 $candidates = [substr($name, 1)];
             } else {
                 $field = $this->formManager->findFieldFromNameOrPropertyName($name, $formId);
-                $value = $field === null ? '' : ($values[$field->getPropertyName()] ?? '');
-                $candidates = is_array($value) ? $value : explode(',', (string)$value);
+                $candidates = $field instanceof BazarField ? $this->chosenIn($field, $values) : [];
             }
             foreach ($candidates as $candidate) {
                 $candidate = trim((string)$candidate);
@@ -67,6 +69,31 @@ class AccountGroups
             $previous = in_array($name, $existing, true) ? $this->groups->getMembersText($name) . "\n" : '';
             $this->groups->setMembersFromAclText($name, $previous . $wikiName);
         }
+    }
+
+    /**
+     * The group names picked in a field: only an admin may name one the field does not offer.
+     *
+     * @param array<string, mixed> $values
+     *
+     * @return list<string>
+     */
+    private function chosenIn(BazarField $field, array $values): array
+    {
+        $value = $values[$field->getPropertyName()] ?? '';
+        $names = array_map(
+            static fn (mixed $name): string => is_scalar($name) ? trim((string)$name) : '',
+            array_values(is_array($value) ? $value : explode(',', (string)$value))
+        );
+        if ($this->aclService->isAdmin()) {
+            return $names;
+        }
+        if (!$field instanceof EnumField || $field instanceof TagsField) {
+            return [];
+        }
+        $offered = $field->getOptions();
+
+        return array_values(array_filter($names, static fn (string $name): bool => array_key_exists($name, $offered)));
     }
 
     /**

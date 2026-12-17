@@ -80,12 +80,120 @@ class HttpSignatureServiceTest extends TestCase
             'id' => self::ACTOR,
             'publicKey' => ['id' => self::ACTOR . '#main-key', 'owner' => self::ACTOR, 'publicKeyPem' => $this->keyPair()[1]],
         ]);
-        $service->useClient(new MockHttpClient(fn () => new MockResponse($actor)));
+        $service->useClient(new MockHttpClient(fn () => $this->activityPubResponse($actor)));
 
         return $service;
     }
 
-    private function signedRequest(int $date, string $signedHeaders = '(request-target) date digest', string $algorithm = 'rsa-sha256', ?string $target = null): Request
+    private function activityPubResponse(string $body, string $type = 'application/activity+json; charset=utf-8'): MockResponse
+    {
+        return new MockResponse($body, ['response_headers' => ['Content-Type' => $type]]);
+    }
+
+    /**
+     * A verifier that finds each document at its own address.
+     *
+     * @param array<string, array<string, mixed>> $documents
+     */
+    private function verifierServing(array $documents, string $type = 'application/activity+json'): ClockedHttpSignatureService
+    {
+        $verifier = $this->verifier(time());
+        $verifier->useClient(new MockHttpClient(
+            fn ($method, $url) => $this->activityPubResponse((string)json_encode($documents[explode('#', $url)[0]]), $type)
+        ));
+
+        return $verifier;
+    }
+
+    /**
+     * @param array<string, mixed> $more
+     *
+     * @return array<string, mixed>
+     */
+    private function keyDocument(string $keyId, string $owner, string $pem, array $more = []): array
+    {
+        return $more + ['publicKey' => ['id' => $keyId, 'owner' => $owner, 'publicKeyPem' => $pem]];
+    }
+
+    private function otherPublicKey(): string
+    {
+        $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+        $this->assertNotFalse($key);
+        $details = openssl_pkey_get_details($key);
+        $this->assertNotFalse($details);
+
+        return (string)$details['key'];
+    }
+
+    public function testAKeyDocumentCannotClaimAnActorThatDoesNotListTheKey(): void
+    {
+        $file = 'https://them.example/files/avatar.json';
+        $verifier = $this->verifierServing([
+            $file => $this->keyDocument("{$file}#main-key", self::ACTOR, $this->keyPair()[1]),
+            self::ACTOR => $this->keyDocument(self::ACTOR . '#main-key', self::ACTOR, $this->otherPublicKey(), ['id' => self::ACTOR]),
+        ]);
+
+        $this->expectExceptionMessage('does not match actor public key id');
+        $verifier->verifySignature($this->signedRequest(time(), keyId: "{$file}#main-key"));
+    }
+
+    public function testAKeyDocumentReusingTheKeyIdOfTheActorIsCheckedAgainstTheActorsOwnKey(): void
+    {
+        $key = self::ACTOR . '/main-key';
+        $verifier = $this->verifierServing([
+            $key => $this->keyDocument($key, self::ACTOR, $this->keyPair()[1]),
+            self::ACTOR => $this->keyDocument($key, self::ACTOR, $this->otherPublicKey(), ['id' => self::ACTOR]),
+        ]);
+
+        $this->expectExceptionMessage('Signature verification failed');
+        $verifier->verifySignature($this->signedRequest(time(), keyId: $key));
+    }
+
+    public function testAKeyServedApartFromItsActorIsAcceptedWhenTheActorListsIt(): void
+    {
+        $key = self::ACTOR . '/main-key';
+        $document = $this->keyDocument($key, self::ACTOR, $this->keyPair()[1], ['id' => self::ACTOR]);
+        $verifier = $this->verifierServing([$key => $document, self::ACTOR => $document]);
+
+        $this->assertSame(self::ACTOR, $verifier->verifySignature($this->signedRequest(time(), keyId: $key)));
+    }
+
+    public function testAnActorDocumentWithoutItsIdIsRefused(): void
+    {
+        $verifier = $this->verifierServing([self::ACTOR => $this->keyDocument(self::ACTOR . '#main-key', self::ACTOR, $this->keyPair()[1])]);
+
+        $this->expectExceptionMessage('not the one found at its address');
+        $verifier->verifySignature($this->signedRequest(time()));
+    }
+
+    #[DataProvider('contentTypes')]
+    public function testOnlyADocumentServedAsActivityPubNamesAnActor(string $type, bool $accepted): void
+    {
+        $verifier = $this->verifierServing(
+            [self::ACTOR => $this->keyDocument(self::ACTOR . '#main-key', self::ACTOR, $this->keyPair()[1], ['id' => self::ACTOR])],
+            $type
+        );
+        if (!$accepted) {
+            $this->expectExceptionMessage('is not served as an ActivityPub document');
+        }
+
+        $this->assertSame(self::ACTOR, $verifier->verifySignature($this->signedRequest(time())));
+    }
+
+    /** @return array<string, array{string, bool}> */
+    public static function contentTypes(): array
+    {
+        return [
+            'activity+json' => ['application/activity+json', true],
+            'ld+json with the profile' => ['application/ld+json; profile="https://www.w3.org/ns/activitystreams"', true],
+            'ld+json without it' => ['application/ld+json', false],
+            'an uploaded json file' => ['application/json', false],
+            'an uploaded text file' => ['text/plain; charset=utf-8', false],
+            'nothing' => ['', false],
+        ];
+    }
+
+    private function signedRequest(int $date, string $signedHeaders = '(request-target) date digest', string $algorithm = 'rsa-sha256', ?string $target = null, string $keyId = self::ACTOR . '#main-key'): Request
     {
         $headers = [
             'host' => 'wiki.example',
@@ -104,8 +212,8 @@ class HttpSignatureServiceTest extends TestCase
         }
         openssl_sign(implode("\n", $lines), $signature, $this->keyPair()[0], OPENSSL_ALGO_SHA256);
         $request->headers->set('Signature', sprintf(
-            'keyId="%s#main-key",algorithm="%s",headers="%s",signature="%s"',
-            self::ACTOR,
+            'keyId="%s",algorithm="%s",headers="%s",signature="%s"',
+            $keyId,
             $algorithm,
             $signedHeaders,
             base64_encode((string)$signature)
@@ -200,7 +308,7 @@ class HttpSignatureServiceTest extends TestCase
         $verifier->useClient(new MockHttpClient(function ($method, $url, $options) use (&$sent, $actor) {
             $sent = $options['normalized_headers'];
 
-            return new MockResponse($actor);
+            return $this->activityPubResponse($actor);
         }));
 
         $verifier->verifySignature($this->signedRequest($now), ['keyId' => 'https://us.example/actors/1#main-key', 'privateKey' => $this->keyPair()[0]]);

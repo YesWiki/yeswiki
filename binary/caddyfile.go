@@ -269,6 +269,14 @@ func site(address, instance, frontController string) string {
 	@static path *.js *.css *.png *.jpg *.jpeg *.gif *.ico *.woff *.woff2 *.svg
 	header @static Cache-Control "public, max-age=15778463"
 
+	header /files/* X-Content-Type-Options nosniff
+	@uploadedsvg path_regexp (?i)^/files/.*\.svg$
+	header @uploadedsvg Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox"
+	@uploadeddocument path_regexp ^/files/.*(_|\.mm)$
+	header @uploadeddocument Content-Type application/octet-stream
+	@uploadedpdf path_regexp (?i)^/files/.*\.pdf_$
+	header @uploadedpdf Content-Type application/pdf
+
 	@probes path /healthz /readyz
 	handle @probes {
 		rewrite * /%[3]s

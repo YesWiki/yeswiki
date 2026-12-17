@@ -71,6 +71,20 @@ func TestTheRulesThatMustSurviveAreThere(t *testing.T) {
 	}
 }
 
+func TestAnUploadedFileIsNeverServedAsAPage(t *testing.T) {
+	file := Caddyfile("/wikis/mine", Listen{}, Workers{}, "")
+
+	for _, rule := range []string{
+		"header /files/* X-Content-Type-Options nosniff",
+		"header @uploadeddocument Content-Type application/octet-stream",
+		"header @uploadedsvg Content-Security-Policy \"default-src 'none';",
+	} {
+		if !strings.Contains(file, rule) {
+			t.Fatalf("missing %q:\n%s", rule, file)
+		}
+	}
+}
+
 func TestAnInstanceCanOverrideTheWholeThing(t *testing.T) {
 	instance := t.TempDir()
 	own := "# this operator knows what they are doing\n:9999 {\n\trespond \"mine\"\n}\n"
