@@ -330,6 +330,7 @@ class DuplicationManager
             unlink($destPath);
             throw new \Exception("Error getting content from {$sourceUrl} (" . curl_strerror($error) . ')');
         }
+        $this->wiki->services->get(HtmlPurifierService::class)->cleanFile($destPath, $extension);
 
         return $destPath;
     }

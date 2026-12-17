@@ -55,7 +55,7 @@ class AclField extends BazarField
         $this->linkedReadRight = $this->filterNotEmptyString($values, self::FIELD_LINKED_READ_RIGHT, '');
         $this->linkedWriteRight = $this->filterNotEmptyString($values, self::FIELD_LINKED_WRITE_RIGHT, '');
 
-        $defaultName = $this->askIfActivateComments ? 'bf_commentaires' : ($this->managedGroups . $this->linkedReadRight . $this->linkedWriteRight !== '' ? 'bf_acls' : null);
+        $defaultName = $this->askIfActivateComments ? 'bf_commentaires' : 'bf_acls';
         $this->name = $this->filterNotEmptyString($values, self::FIELD_NAME, $defaultName);
         $this->propertyName = $this->name;
 

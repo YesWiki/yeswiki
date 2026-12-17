@@ -5,6 +5,7 @@ use Tamtamchik\SimpleFlash\Flash;
 use YesWiki\Bazar\Service\EntryManager;
 use YesWiki\Bazar\Service\SearchManager;
 use YesWiki\Core\Service\ExecutableFilename;
+use YesWiki\Core\Service\HtmlPurifierService;
 use YesWiki\Core\Service\RequestGuard;
 use YesWiki\Core\YesWikiAction;
 use YesWiki\Syndication\Service\SafeFile;
@@ -289,6 +290,7 @@ class SyndicationAction extends YesWikiAction
             }
             curl_close($ch);
             fclose($fp);
+            $this->getService(HtmlPurifierService::class)->cleanFile($destPath, strtolower(pathinfo($fileName, PATHINFO_EXTENSION)));
         }
 
         return $destFile;

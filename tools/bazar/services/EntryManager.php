@@ -308,11 +308,42 @@ class EntryManager
             $this->mailer->notifyAdmins($data, true);
         }
 
-        if ($this->activityPubService->publishes($form, $data)) {
-            $this->activityPubService->notifyFollowers($form, $data, 'Create');
-        }
+        $this->notifyFollowers($form, $data, false);
 
         return $data;
+    }
+
+    /** Whether the followers of the form may know this entry as it is stored. */
+    private function isPublished(?array $form, array $entry): bool
+    {
+        return $this->activityPubService->publishes($form, $entry) && $this->publicVersion($entry['id_fiche']) !== null;
+    }
+
+    /** Sends the followers what anyone may read of a saved entry, or its removal when it stopped being public. */
+    private function notifyFollowers(?array $form, array $entry, bool $wasPublished): void
+    {
+        if (!$this->activityPubService->publishes($form, $entry)) {
+            return;
+        }
+        $public = $this->publicVersion($entry['id_fiche']);
+        if ($public !== null) {
+            $this->activityPubService->notifyFollowers($form, $public, $wasPublished ? 'Update' : 'Create');
+        } elseif ($wasPublished) {
+            $this->activityPubService->notifyFollowers($form, $entry, 'Delete');
+        }
+    }
+
+    /** The stored entry as an anonymous visitor reads it, or null when it is not public; leaves the page cache alone. */
+    private function publicVersion(string $tag): ?array
+    {
+        return $this->authController->actAs(null, function () use ($tag) {
+            if (!$this->aclService->hasAccess('read', $tag)) {
+                return null;
+            }
+            $page = $this->pageManager->getOne($tag, null, false, true);
+
+            return $this->getDataFromPage($this->wiki->services->get(Guard::class)->checkAcls($page, $tag)) ?: null;
+        });
     }
 
     /** Stores a new entry's page and the triples that type it and name its source. */
@@ -372,6 +403,7 @@ class EntryManager
 
         $form = $this->wiki->services->get(FormManager::class)->getOne($data['id_typeannonce']);
         $this->refuseExternalForm($form);
+        $wasPublished = $this->isPublished($form, $previousData);
 
         $data = $this->assignRestrictedFields($data, $previousData, $form);
 
@@ -399,9 +431,7 @@ class EntryManager
             $this->mailer->notifyAdmins($data, false);
         }
 
-        if ($this->activityPubService->publishes($form, $data)) {
-            $this->activityPubService->notifyFollowers($form, $data, 'Update');
-        }
+        $this->notifyFollowers($form, $data, $wasPublished);
 
         return $data;
     }
@@ -502,7 +532,7 @@ class EntryManager
 
         $form = empty($fiche) ? null : $this->wiki->services->get(FormManager::class)->getOne($fiche['id_typeannonce']);
 
-        $wasPublished = !empty($fiche) && $this->activityPubService->publishes($form, $fiche);
+        $wasPublished = !empty($fiche) && $this->isPublished($form, $fiche);
 
         foreach ($form['prepared'] ?? [] as $field) {
             if ($field instanceof AclField) {

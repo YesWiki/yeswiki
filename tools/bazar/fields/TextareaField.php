@@ -234,7 +234,7 @@ class TextareaField extends BazarField
             foreach ($matches[0] as $index => $textToReplace) {
                 $imageType = $matches[2][$index];
                 $imageContent = base64_decode($matches[3][$index]);
-                $fileName = $matches[4][$index];
+                $fileName = $matches[4][$index] ?? '';
                 if (empty(trim($fileName))) {
                     $fileName = bin2hex(random_bytes(10)) . '.' . $imageType;
                 }
@@ -261,6 +261,7 @@ class TextareaField extends BazarField
 
                 if (!empty($newFilePath)) {
                     file_put_contents($newFilePath, $imageContent);
+                    $this->getService(HtmlPurifierService::class)->cleanFile($newFilePath, $imageType);
 
                     $newText = $matches[1][$index];
                     $newText .= "src=\"$newFilePath\">";
