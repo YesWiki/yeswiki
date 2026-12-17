@@ -9,6 +9,7 @@ use AltchaOrg\Altcha\Payload;
 use AltchaOrg\Altcha\SolveChallengeOptions;
 use YesWiki\Content\Entity\PageBody;
 use YesWiki\Content\Service\EntryManager;
+use YesWiki\Content\Service\FileManager;
 use YesWiki\Content\Service\FormManager;
 use YesWiki\Content\Service\PageManager;
 use YesWiki\Identity\Service\AclService;
@@ -46,12 +47,17 @@ class WriteLinksHttpTest extends YesWikiTestCase
     protected function tearDown(): void
     {
         $services = self::getWiki()->services;
-        $files = $services->get(DbService::class)->loadAll(
-            'SELECT DISTINCT tag FROM ' . $services->get(DbService::class)->prefixTable('pages') . " WHERE type = 'file' AND body LIKE ?",
+        $db = $services->get(DbService::class);
+        $files = $db->loadAll(
+            "SELECT DISTINCT tag FROM {$db->prefixTable('pages')} WHERE type = 'file' AND {$db->jsonAsText('body')} LIKE ?",
             ['%"' . self::PAGE . '"%']
         );
-        foreach ([self::PAGE, self::ENTRY, ...array_column($files, 'tag')] as $tag) {
-            $services->get(PageManager::class)->deleteOrphaned((string)$tag);
+        self::actAs(self::adminName());
+        foreach ($files as $file) {
+            $services->get(FileManager::class)->delete((string)$file['tag']);
+        }
+        foreach ([self::PAGE, self::ENTRY] as $tag) {
+            $services->get(PageManager::class)->deleteOrphaned($tag);
         }
         if ($services->get(FormManager::class)->getOne(self::FORM_ID)) {
             $services->get(FormManager::class)->delete(self::FORM_ID);
