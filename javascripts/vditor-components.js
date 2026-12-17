@@ -1,7 +1,11 @@
 /** PROTOTYPE -- YesWiki components (`{{action ...}}`) as WYSIWYG widgets inside Vditor. */
 import { legacyIconToSprite } from './yw-icon-map.js'
 import { pairRegions } from './vditor-active.js'
-import { appearanceClasses, appearanceOfLine } from './block-appearance.js'
+import {
+  appearanceClasses,
+  appearanceOfLine,
+  withAppearance,
+} from './block-appearance.js'
 import {
   closingIndexes,
   columnSize,
@@ -483,6 +487,18 @@ export function regionPaint(content, regions, region) {
   return slot?.firstElementChild ?? null
 }
 
+/** The slots painted for a wrapper and for the wrappers inside it. */
+export function regionSlots(content, regions, region) {
+  const layer = content.parentElement?.querySelector(
+    ':scope > .yw-wrapper-layer',
+  )
+
+  return [...(layer?.children ?? [])].filter(
+    (_, index) =>
+      regions[index]?.from >= region.from && regions[index].to <= region.to,
+  )
+}
+
 /** What a wrapper is called in the editor, from its opening tag. */
 export function regionLabel(region) {
   if (region.name === ALERT) return alertLabel(alertType(region.tag))
@@ -744,26 +760,52 @@ export function layFlat(content) {
   ;[...content.children].forEach((block) => place(block, null))
 }
 
+const slotBlocks = new WeakMap()
+
+/** Give each wrapper its slot in the layer: the one it already had, else one a block that is gone left with the same paint, else a new one. */
+function giveSlots(layer, regions) {
+  const slots = [...layer.children]
+  const taken = new Set()
+  const take = (region, found) => {
+    if (!found || region.slot) return
+    region.slot = found
+    taken.add(found)
+  }
+  const free = (matches) =>
+    slots.find((slot) => !taken.has(slot) && matches(slot))
+  regions.forEach((region) =>
+    take(
+      region,
+      free((slot) => slotBlocks.get(slot) === region.block),
+    ),
+  )
+  regions.forEach((region) =>
+    take(
+      region,
+      free((slot) => slot.dataset.painting === paintKey(region)),
+    ),
+  )
+  regions.forEach((region) => {
+    region.slot ??= document.createElement('div')
+    slotBlocks.set(region.slot, region.block)
+  })
+  if (
+    slots.length !== regions.length ||
+    slots.some((slot, index) => slot !== regions[index].slot)
+  ) {
+    layer.replaceChildren(...regions.map((region) => region.slot))
+  }
+}
+
 /** Paint every wrapper behind its blocks; `keepReservations` leaves the room already reserved round them, for a layout measured with it. */
 export function paintWrappers(content, { keepReservations = false } = {}) {
   const layer = wrapperLayer(content)
   const regions = wrapperRegions(content)
-  const signature = regions
-    .map((region) => `${region.attributeLine}${region.tag}`)
-    .join(' ')
+  giveSlots(layer, regions)
 
-  if (layer.dataset.signature !== signature) {
-    layer.dataset.signature = signature
-    layer.innerHTML = ''
-    regions.forEach(() => layer.appendChild(document.createElement('div')))
-  }
-
-  regions.forEach((region, index) => {
-    region.slot = layer.children[index] || null
+  regions.forEach((region) => {
     if (!keepReservations) clearReservation(region)
-    if (region.slot) {
-      paintInto(region.slot, region, content)
-    }
+    paintInto(region.slot, region, content)
   })
 
   styleRegionContent(content, regions)
@@ -882,7 +924,16 @@ function reserve(region, paint, missing) {
 
 /** Whether a wrapper's `{...}` line gives it a look of its own, which then pads its blocks in from its paint as the page does. */
 const hasAppearance = (region) =>
-  appearanceClasses(appearanceOfLine(region.attributeLine)).length > 0
+  appearanceClasses(appearanceOfLine(stillLine(region.attributeLine))).length >
+  0
+
+/** A `{...}` line without its entrance animation, which changes nothing of what is painted. */
+const stillLine = (line) =>
+  withAppearance(line, { ...appearanceOfLine(line), animation: '' }) ?? ''
+
+/** What a wrapper's paint depends on: two wrappers with the same key are painted alike. */
+const paintKey = ({ tag, attributeLine = '' }) =>
+  `${stillLine(attributeLine)}\n${tag}`
 
 /** The margins a `{...}` line gives its wrapper, read off a throwaway element wearing its classes. */
 function marginsOf(attributeLine, host) {
@@ -999,19 +1050,23 @@ function paintBleed(slot) {
   }
 }
 
-/** Put a wrapper's paint in its slot, unless it is already there or already on its way. */
+/** Put a wrapper's paint in its slot, unless it is already there or on its way; the paint it had stays until the new one is here. */
 function paintInto(slot, region, content = null) {
   const { tag, nested = false, attributeLine = '' } = region
-  const key = `${attributeLine}\n${tag}`
-  if (slot.firstElementChild || slot.dataset.painting === key) return
+  const key = paintKey(region)
+  if (slot.dataset.painting === key) return
   slot.dataset.painting = key
 
-  wrapperPaint(tag, attributeLine).then((paint) => {
-    if (!paint || !slot.isConnected) return
-    const clone = paint.cloneNode(true)
-    slot.appendChild(clone)
-    if (!paintsSomething(clone)) {
-      clone.remove()
+  wrapperPaint(tag, stillLine(attributeLine)).then((paint) => {
+    if (!slot.isConnected || slot.dataset.painting !== key) return
+    const clone = paint?.cloneNode(true)
+    const hadPaint = slot.firstElementChild !== null
+    slot.replaceChildren(...(clone ? [clone] : []))
+    slot.style.removeProperty('--yw-paint-inset-l')
+    slot.style.removeProperty('--yw-paint-inset-r')
+    if (!clone || !paintsSomething(clone)) {
+      clone?.remove()
+      if (hadPaint) content?.dispatchEvent(new CustomEvent('yw:repaint'))
 
       return
     }

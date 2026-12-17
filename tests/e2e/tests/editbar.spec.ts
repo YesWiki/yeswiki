@@ -1,7 +1,11 @@
 import { expect, test } from '@playwright/test'
+import { resetEnv } from '../helpers/db'
+import { openEditorWith, saveEditor } from '../helpers/editor'
 import { ADMIN_PASSWORD, ADMIN_USERNAME, logout } from '../helpers/login'
 
 test.describe('the edit bar', () => {
+  test.beforeAll(() => resetEnv())
+
   test.beforeEach(async ({ page }) => {
     await logout(page)
     await page.goto('/?user')
@@ -18,10 +22,12 @@ test.describe('the edit bar', () => {
     )
   })
 
-  test('the foot of the page leads to the rights, where the comments are opened, and gives the last edit first', async ({
+  test('the foot of the page leads to the rights, where the comments are opened, under who wrote it and when', async ({
     page,
   }) => {
-    await page.goto('/?PagePrincipale')
+    await openEditorWith(page, 'une page neuve', 'PiedDePage')
+    await saveEditor(page)
+    await page.goto('/?PiedDePage')
 
     await expect(page.locator('.yw-page-info .link-acls')).toBeVisible()
     await expect(page.locator('.yw-page-info .link-comments')).toHaveCount(0)
@@ -33,6 +39,15 @@ test.describe('the edit bar', () => {
       .locator('.yw-page-info .date_creation')
       .boundingBox())!
     expect(created.x - (edited.x + edited.width)).toBeGreaterThan(20)
+
+    const author = (await page
+      .locator('.yw-page-info .yw-page-info__author')
+      .boundingBox())!
+    const rights = (await page
+      .locator('.yw-page-info .link-acls')
+      .boundingBox())!
+    expect(edited.x).toBeGreaterThan(author.x + author.width)
+    expect(rights.y).toBeGreaterThanOrEqual(edited.y + edited.height)
   })
 
   test('the actions float in the corner and the facts stay at the foot', async ({

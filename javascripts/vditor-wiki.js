@@ -37,6 +37,7 @@ import {
   paintWrappers,
   regionLabel,
   regionPaint,
+  regionSlots,
   renderComponent,
   rewriteBlock,
   setPendingWrapper,
@@ -52,7 +53,7 @@ import {
   regionBoundedAt,
 } from './vditor-active.js'
 import { layoutBar } from './vditor-layout-bar.js'
-import { appearanceClasses } from './block-appearance.js'
+import { appearanceClasses, appearanceOfLine } from './block-appearance.js'
 import {
   parameterOf,
   structuralIndexes,
@@ -348,23 +349,57 @@ class ComponentEditor {
     return found
   }
 
-  /** Play the entrance animation of a block or wrapper once, as a visitor would see it arrive. */
+  /** Play the entrance animation of a block, or of a wrapper with all it holds, once, as a visitor would see it arrive. */
   replayAnimation(block) {
+    this.stopAnimation()
+    this.paintNow?.()
+    const blocks = [...this.content.children]
     const regions = wrapperRegions(this.content)
     const region = regions.find((candidate) => candidate.block === block)
-    const host = region ? regionPaint(this.content, regions, region) : block
-    const animated = host?.matches(ANIMATED)
-      ? host
-      : host?.querySelector(ANIMATED)
-    if (!animated) return
-    animated.classList.remove('yw-anim-play')
-    void animated.offsetWidth
-    animated.classList.add('yw-anim-play')
-    animated.addEventListener(
-      'animationend',
-      () => animated.classList.remove('yw-anim-play'),
-      { once: true },
+    const paint = region ? regionPaint(this.content, regions, region) : null
+    const chosen = region
+      ? appearanceOfLine(region.attributeLine).animation
+      : appearanceOfLine(`{.${[...block.classList].join(' .')}}`).animation
+    const classes = chosen
+      ? `yw-anim-${chosen}`
+      : paint?.matches(ANIMATED)
+        ? paint.className
+        : ''
+    const motion = classes && entranceOf(classes, this.content.parentElement)
+    if (!motion) return
+
+    const shape = (paint ?? block).getBoundingClientRect()
+    const elements = region
+      ? [
+          ...regionSlots(this.content, regions, region),
+          ...blocks.slice(region.from, region.to + 1),
+        ]
+      : [block]
+    this.playing = elements.map((element) =>
+      element.animate(keyframesWithin(motion.keyframes, shape, element), {
+        duration: motion.duration,
+        delay: motion.delay,
+        fill: 'backwards',
+      }),
     )
+  }
+
+  stopAnimation() {
+    this.playing?.forEach((animation) => animation.cancel())
+    this.playing = null
+  }
+
+  /** Lay out and measure as if nothing was moving, then let the animation go on from where it was. */
+  whileStill(measure) {
+    const moving = (this.playing ?? [])
+      .filter((animation) => animation.playState === 'running')
+      .map((animation) => [animation, animation.currentTime])
+    moving.forEach(([animation]) => animation.cancel())
+    measure()
+    moving.forEach(([animation, time]) => {
+      animation.play()
+      animation.currentTime = time
+    })
   }
 
   /** Vditor rewrites the block being typed in as a new element; the active one becomes the block now holding the caret. */
@@ -599,6 +634,49 @@ function activeLayer(content) {
 }
 
 const ANIMATED = "[class*='yw-anim-'], .animate__animated"
+
+/** The keyframes and timing the stylesheet gives these animation classes, read off a throwaway element; null when they animate nothing. */
+function entranceOf(classes, host) {
+  const probe = document.createElement('div')
+  probe.className = `${classes} yw-anim-play`
+  probe.style.cssText = 'position:absolute;visibility:hidden;'
+  host.appendChild(probe)
+  const effect = probe.getAnimations()[0]?.effect
+  const { duration, delay } = effect?.getTiming() ?? {}
+  const keyframes = effect?.getKeyframes()
+  probe.remove()
+
+  return keyframes ? { keyframes, duration, delay } : null
+}
+
+/** These keyframes for one part of a moving shape, so every part turns and grows around the same centre and travels as far. */
+function keyframesWithin(keyframes, shape, element) {
+  const box = element.getBoundingClientRect()
+  const transformOrigin = `${shape.left + shape.width / 2 - box.left}px ${shape.top + shape.height / 2 - box.top}px`
+
+  return keyframes.map((keyframe) => {
+    const transform = keyframe.transform?.replace(
+      /translate(3d|X|Y)?\(([^)]*)\)/g,
+      (_, kind = '', lengths) =>
+        `translate${kind}(${lengths
+          .split(',')
+          .map((length, axis) =>
+            length.replace(
+              /(-?[\d.]+)%/,
+              (_, percent) =>
+                `${(percent / 100) * (kind === 'Y' || axis === 1 ? shape.height : shape.width)}px`,
+            ),
+          )
+          .join(',')})`,
+    )
+
+    return {
+      ...keyframe,
+      ...(transform ? { transform } : {}),
+      transformOrigin,
+    }
+  })
+}
 const HEIGHT_STEP = 20
 const MAX_SECTION_HEIGHT = 1200
 
@@ -856,6 +934,7 @@ function initVditorWiki(textareaParam) {
       container.classList.add('yw-vditor-wiki')
       container.classList.toggle('yw-vditor-code-hidden', hidesCode)
       componentEditor.onChange = sync
+      componentEditor.paintNow = paintNow
       componentEditor.openSettings = toggleSettings
       componentEditor.openAppearance = toggleAppearance
       componentEditor.toggleSource = toggleSource
@@ -1002,17 +1081,19 @@ function initVditorWiki(textareaParam) {
     repaintQueued = false
     blocksSwapped?.disconnect()
     const content = componentEditor.content
-    keepALineAtTheEnd(content)
-    markComments(content)
-    markLinkExtras(content)
-    showAppearance(content)
-    layFlat(content)
-    paintWrappers(content)
-    if (layOut(content, { mobile: narrow.matches })) {
-      for (const block of content.children) blockSizes?.observe(block)
-      paintWrappers(content, { keepReservations: true })
-    }
-    componentEditor.paintActive()
+    componentEditor.whileStill(() => {
+      keepALineAtTheEnd(content)
+      markComments(content)
+      markLinkExtras(content)
+      showAppearance(content)
+      layFlat(content)
+      paintWrappers(content)
+      if (layOut(content, { mobile: narrow.matches })) {
+        for (const block of content.children) blockSizes?.observe(block)
+        paintWrappers(content, { keepReservations: true })
+      }
+      componentEditor.paintActive()
+    })
     blocksSwapped?.observe(content, { childList: true })
   }
 

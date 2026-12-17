@@ -546,13 +546,13 @@ body:has(#yw-topnav .yw-chrome-edit):not(:has(#ACEditor)) .yw-page-actions {
   margin-right: var(--yw-space-md-x);
 }
 
-.yw-page-info__line--dates {
+.yw-page-info__line--about {
   display: flex;
   flex-wrap: wrap;
   column-gap: calc(2 * var(--yw-space-lg-x));
 }
 
-.yw-page-info__line--dates a {
+.yw-page-info__line--about a {
   margin-right: 0;
 }
 
@@ -566,10 +566,6 @@ body:has(#yw-topnav .yw-chrome-edit):not(:has(#ACEditor)) .yw-page-actions {
   width: 1em;
   height: 1em;
   vertical-align: -0.125em;
-}
-
-.yw-page-info__author {
-  margin-right: var(--yw-space-md-x);
 }
 
 .yw-page-info__type {

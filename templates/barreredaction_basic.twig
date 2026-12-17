@@ -57,7 +57,30 @@
         <div class="yw-page-info__facts">
 
             {% set showAuthor = userIsAdmin and author is not empty %}
-            {% if showAuthor or linkedit is defined or linkacls is defined %}
+            {% if showAuthor or createdAt is not empty or updatedAt is not empty or time is defined %}
+                <div class="yw-page-info__line yw-page-info__line--about">
+                    {% if showAuthor %}
+                        <span class="yw-page-info__author">
+                            {{ _t("BAZ_ECRITE") }} {{ author }}{% if contentLabel is not empty %} <span class="yw-page-info__type">({% if contentUrl is defined and contentUrl is not empty %}<a href="{{ contentUrl }}">{{ contentLabel }}</a>{% else %}{{ contentLabel }}{% endif %})</span>{% endif %}
+                        </span>
+                    {% endif %}
+                    {% if time is defined %}
+                        <a title="{{ _t("TEMPLATE_CLICK_TO_SEE_REVISIONS") ~ ' ' ~ page }}"
+                           href="{{ linkrevisions }}"
+                           class="link-revisions">
+                            {{ icon('history') }}
+                            <span>{{ _t("TEMPLATE_LAST_UPDATE") }} {{ updatedAt is not empty ? updatedAt : time }}</span>
+                        </a>
+                    {% elseif updatedAt is not empty %}
+                        <span class="date_mise_a_jour">{{ _t("BAZ_DATE_MAJ")|capitalize }} {{ updatedAt }}</span>
+                    {% endif %}
+
+                    {% if createdAt is not empty %}
+                        <span class="date_creation">{{ _t("BAZ_DATE_CREATION")|capitalize }} {{ createdAt }}</span>
+                    {% endif %}
+                </div>
+            {% endif %}
+            {% if linkedit is defined or linkacls is defined or linkdeletepage is defined or (userIsAdmin and linkduplicate is defined) %}
                 <div class="yw-page-info__line">
 
                     {% if linkedit is defined %}
@@ -85,11 +108,6 @@
                             <span>{{ _t("TEMPLATE_DELETE") }}</span>
                         </a>
                     {% endif %}
-                    {% if showAuthor %}
-                        <span class="yw-page-info__author">
-                            {{ _t("BAZ_ECRITE") }} {{ author }}{% if contentLabel is not empty %} <span class="yw-page-info__type">({% if contentUrl is defined and contentUrl is not empty %}<a href="{{ contentUrl }}">{{ contentLabel }}</a>{% else %}{{ contentLabel }}{% endif %})</span>{% endif %}
-                        </span>
-                    {% endif %}
                     {% if linkacls is defined %}
                         <a class="link-acls{{ linkacls|slice(-4) == 'acls' ? ' modalbox': '' }}"
                            href="{{ linkacls }}" data-size="modal-xl"
@@ -97,24 +115,6 @@
                             {{ icon('lock-open') }}
                             <span>{{ owner ?? '' }}</span>
                         </a>
-                    {% endif %}
-                </div>
-            {% endif %}
-            {% if createdAt is not empty or updatedAt is not empty or time is defined %}
-                <div class="yw-page-info__line yw-page-info__line--dates">
-                    {% if time is defined %}
-                        <a title="{{ _t("TEMPLATE_CLICK_TO_SEE_REVISIONS") ~ ' ' ~ page }}"
-                           href="{{ linkrevisions }}"
-                           class="link-revisions">
-                            {{ icon('history') }}
-                            <span>{{ _t("TEMPLATE_LAST_UPDATE") }} {{ updatedAt is not empty ? updatedAt : time }}</span>
-                        </a>
-                    {% elseif updatedAt is not empty %}
-                        <span class="date_mise_a_jour">{{ _t("BAZ_DATE_MAJ")|capitalize }} {{ updatedAt }}</span>
-                    {% endif %}
-
-                    {% if createdAt is not empty %}
-                        <span class="date_creation">{{ _t("BAZ_DATE_CREATION")|capitalize }} {{ createdAt }}</span>
                     {% endif %}
                 </div>
             {% endif %}
