@@ -179,6 +179,7 @@
             </div>
           {% endif %}
         {% endif %}
+        {% set icons = {read: 'eye', write: 'pencil', comment: 'message-circle', suggest: 'bulb'} %}
         {% for privilege, label in {
           read: _t('BAZ_FORM_EDIT_ACL_READ_LABEL'),
           write: _t('BAZ_FORM_EDIT_ACL_WRITE_LABEL'),
@@ -186,7 +187,7 @@
           suggest: _t('BAZ_FORM_EDIT_ACL_SUGGEST_LABEL'),
         } %}
           <fieldset class="yw-form-group">
-            <legend class="yw-form-label">{{ label }}</legend>
+            <legend class="yw-form-label">{{ icon(icons[privilege]) }} {{ label }}</legend>
             {{ include('@core/_acl-picker.twig', {
               name: 'entry_' ~ privilege ~ '_access',
               value: attribute(form, 'entry_' ~ privilege ~ '_access')|default(''),

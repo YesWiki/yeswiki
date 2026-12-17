@@ -1,8 +1,9 @@
 {# The rights form /acls and the bulk dialog share: one guided list per privilege, then the owner. privileges, options, users, acls (empty when many pages are changed at once), disabled. #}
 {% set labels = {read: _t('ACLS_READ'), write: _t('ACLS_WRITE'), comment: _t('YW_ACLS_COMMENT'), suggest: _t('ACLS_SUGGEST')} %}
+{% set icons = {read: 'eye', write: 'pencil', comment: 'message-circle', suggest: 'bulb'} %}
 {% for privilege in privileges %}
   <fieldset class="yw-form-group">
-    <legend class="yw-form-label">{{ labels[privilege] }}</legend>
+    <legend class="yw-form-label">{{ icon(icons[privilege]) }} {{ labels[privilege] }}</legend>
     {{ include('@core/_acl-picker.twig', {
       name: privilege ~ '_acl',
       value: acls[privilege]|default(''),
@@ -20,7 +21,7 @@
 {% endfor %}
 
 <div class="yw-form-group">
-  <label class="yw-form-label" for="acls-newowner">{{ _t('YW_CHANGE_OWNER') }}</label>
+  <label class="yw-form-label" for="acls-newowner">{{ icon('user') }} {{ _t('YW_CHANGE_OWNER') }}</label>
   <select class="yw-input" id="acls-newowner" name="newowner"{% if disabled|default(false) %} disabled{% endif %}>
     <option value="">{{ _t('YW_CHANGE_NOTHING') }}</option>
     {% for user in users %}

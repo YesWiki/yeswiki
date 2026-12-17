@@ -1,6 +1,6 @@
 {{ include_javascript('javascripts/share-links.js', false, true) }}
 <section class="yw-share-links" id="share-links" data-copied="{{ _t('SHARE_LINK_COPIED') }}">
-  <h2>{{ _t('SHARE_LINKS') }}</h2>
+  <h2>{{ icon('share') }} {{ _t('SHARE_LINKS') }}</h2>
   <p>{{ _t('SHARE_LINKS_HELP') }}</p>
 
   {% if links is not empty %}
