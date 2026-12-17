@@ -4,6 +4,8 @@
   <div class="yw-alert yw-alert--warning">{{ _t('WIKI_IN_HIBERNATION') }}</div>
 {% endif %}
 
+<div class="yw-acls-screen">
+<div class="yw-acls-screen__columns">
 <form method="post" action="{{ url({handler:'acls'}) }}" class="yw-acls">
   <input type="hidden" name="csrf-token" value="{{ csrfToken({id:'main',refresh:false})|e('html_attr') }}">
 
@@ -18,3 +20,5 @@
 {% if shareable %}
   {{ include('@core/handlers/_share-links.twig') }}
 {% endif %}
+</div>
+</div>

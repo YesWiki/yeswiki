@@ -60,7 +60,7 @@
                         {% endfor %}
                     </optgroup>
                     <optgroup label="{{ _t("ADMIN_CONTENT_ACL_SUGGEST_LABEL") }}">
-                        <option value="suggest|suggestions-closed">{{ _t("ADMIN_CONTENT_ACL_SUGGEST_LABEL") }} : {{ _t("ACLS_NOBODY") }}</option>
+                        <option value="suggest|suggestions-closed">{{ _t("ADMIN_CONTENT_ACL_SUGGEST_LABEL") }} : {{ _t("ACLS_SUGGESTIONS_CLOSED") }}</option>
                         <option value="suggest|+">{{ _t("ADMIN_CONTENT_ACL_SUGGEST_LABEL") }} : {{ _t("ACLS_AUTHENTIFICATED_USERS") }}</option>
                         {% for group in groups %}
                             <option value="suggest|@{{ group }}">{{ _t("ADMIN_CONTENT_ACL_SUGGEST_LABEL") }} : @{{ group }}</option>

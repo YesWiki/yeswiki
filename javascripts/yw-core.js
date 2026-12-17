@@ -55,16 +55,18 @@
   function loadMissingAssets(doc) {
     doc.querySelectorAll('script[src]').forEach((script) => {
       const src = script.getAttribute('src')
-      if (src && !document.querySelector(`script[src="${src}"]`)) {
+      if (src && !window.ywAssets.has(src)) {
+        window.ywAssets.remember(src)
         const newScript = document.createElement('script')
         newScript.src = src
         if (script.type === 'module') newScript.type = 'module'
-        document.body.appendChild(newScript)
+        document.head.appendChild(newScript)
       }
     })
     doc.querySelectorAll('link[rel="stylesheet"]').forEach((link) => {
       const href = link.getAttribute('href')
-      if (href && !document.querySelector(`link[href="${href}"]`)) {
+      if (href && !window.ywAssets.has(href)) {
+        window.ywAssets.remember(href)
         const newLink = document.createElement('link')
         newLink.rel = 'stylesheet'
         newLink.href = href

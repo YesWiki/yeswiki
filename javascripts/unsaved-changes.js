@@ -32,7 +32,8 @@ window.addEventListener('beforeunload', (event) => {
 })
 
 document.addEventListener('htmx:confirm', (event) => {
-  if (!dirty || event.detail.question) return
+  if (!dirty || event.defaultPrevented || event.detail.question) return
+  if (event.detail.elt?.matches?.('a.modalbox, a.modal, .modalbox a')) return
   if (guardedFormOf(event.detail.elt)) return
   if (event.detail.elt?.closest?.('[data-yw-unsaved-ignore]')) return
 

@@ -288,6 +288,7 @@ const fraction = (span) => GRID_WIDTHS[span]?.short ?? `${span}/12`
 
 /** Apply a change to the document, then let the editor save it, record it for undo and repaint. */
 function change(editor, apply, { transient = false } = {}) {
+  editor.settleUndo()
   apply()
   editor.renderNewWidgets()
   editor.sync()

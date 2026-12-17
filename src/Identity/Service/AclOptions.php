@@ -57,7 +57,7 @@ class AclOptions
         if ($privilege === self::COMMENT) {
             $audience[] = ['value' => self::COMMENTS_CLOSED, 'label' => _t('ACLS_COMMENTS_CLOSED')];
         } elseif ($privilege === self::SUGGEST || $privilege === self::PROPOSE) {
-            $audience[] = ['value' => self::SUGGESTIONS_CLOSED, 'label' => _t('ACLS_NOBODY')];
+            $audience[] = ['value' => self::SUGGESTIONS_CLOSED, 'label' => _t($privilege === self::PROPOSE ? 'ACLS_PROPOSALS_CLOSED' : 'ACLS_SUGGESTIONS_CLOSED')];
         } else {
             $audience[] = ['value' => '*', 'label' => _t('ACLS_EVERYBODY')];
         }

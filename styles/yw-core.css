@@ -2700,6 +2700,10 @@ blockquote > cite {
   max-width: 900px;
 }
 
+.yw-modal__dialog--xl {
+  max-width: 1200px;
+}
+
 .yw-modal__dialog--sm {
   max-width: 340px;
 }
@@ -5786,6 +5790,42 @@ figcaption * {
 .yw-suggestion__text del {
   color: var(--yw-on-danger);
   background-color: var(--yw-danger);
+}
+
+.yw-acls-screen {
+  container-type: inline-size;
+}
+
+@container (min-width: 800px) {
+  .yw-acls-screen__columns:has(> .yw-share-links) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--yw-space-lg-y) calc(2 * var(--yw-space-lg-x));
+    align-items: start;
+  }
+
+  .yw-acls-screen .yw-share-links > h2 {
+    margin-top: 0;
+  }
+}
+
+.yw-share-links__list {
+  margin: 0 0 var(--yw-space-lg-y);
+  padding: 0;
+  list-style: none;
+}
+
+.yw-share-links__item {
+  display: grid;
+  gap: var(--yw-space-sm-y);
+  padding: var(--yw-space-md-y) 0;
+  border-bottom: var(--yw-border-width) solid var(--yw-border-subtle);
+}
+
+.yw-share-links__address {
+  display: flex;
+  align-items: center;
+  gap: var(--yw-space-sm-x);
 }
 
 .yw-acl__audience,

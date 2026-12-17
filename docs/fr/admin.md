@@ -1012,7 +1012,7 @@ voir d'autres façons de gérer les droits d'accès, voir le paragraphe
 - **Droits par défaut pour suggérer une modification - default_suggest_acl** :
   vide, personne ne peut suggérer. Avec `+`, les personnes identifiées qui n'ont
   pas le droit d'écriture peuvent proposer une modification. Une page peut
-  toujours dire « Personne » dans ses droits.
+  toujours choisir « Suggestions fermées » dans ses droits.
   Les personnes qui ont le droit d'écriture acceptent ou refusent chaque
   suggestion à l'adresse `NomDeLaPage/suggestions`. Le ou la propriétaire reçoit
   un courriel quand une suggestion arrive, puis un seul rappel si elle attend

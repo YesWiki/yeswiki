@@ -83,6 +83,7 @@ const tagRoleOf = (block) =>
 class ComponentEditor {
   constructor(vditorInstance) {
     this.vditor = vditorInstance
+    this.watchUndo()
   }
 
   get content() {
@@ -428,12 +429,50 @@ class ComponentEditor {
 
   /** Rewrite the component the rail was opened on, in place. */
   replaceRange(block, wikiCode) {
+    this.settleUndo()
     this.cancelPendingPreview()
     setPendingWrapper(null)
     rewriteBlock(block, wikiCode)
     this.repaint()
     this.highlight(block)
     this.sync()
+    this.recordUndo()
+  }
+
+  /** Vditor writes its undo stack 0.8 s after the last change: know what is still waiting, and write it before an undo or a redo. */
+  watchUndo() {
+    const { undo, wysiwyg } = this.vditor.vditor
+    const settled = () => {
+      this.settledRender = wysiwyg.afterRenderTimeoutId
+    }
+    const record = undo.addToUndoStack.bind(undo)
+    undo.addToUndoStack = (vditor) => {
+      record(vditor)
+      settled()
+    }
+    ;['undo', 'redo'].forEach((name) => {
+      const step = undo[name].bind(undo)
+      undo[name] = (vditor) => {
+        this.settleUndo()
+        step(vditor)
+        settled()
+        this.renderFrames()
+      }
+    })
+  }
+
+  /** Draw again the widgets holding a frame: an undo writes them back as text, without what sizes and dresses the frame. */
+  renderFrames() {
+    this.content
+      .querySelectorAll('.vditor-wysiwyg__preview:has(.yw-component__frame)')
+      .forEach((preview) => renderComponent(preview))
+  }
+
+  /** Make what Vditor has not recorded yet a step of its own, so the change that follows is undone alone. */
+  settleUndo() {
+    const { wysiwyg } = this.vditor.vditor
+    if (wysiwyg.afterRenderTimeoutId === this.settledRender) return
+    clearTimeout(wysiwyg.afterRenderTimeoutId)
     this.recordUndo()
   }
 
@@ -483,6 +522,7 @@ class ComponentEditor {
 
   /** Write a component the document does not have yet, at the point given, or at the end of the document. */
   insertAt(point, wikiCode) {
+    this.settleUndo()
     const anchor = point?.before || point?.after || point || this.lastBlock()
     const place = (...nodes) => {
       if (point?.before) anchor.before(...nodes)
@@ -753,6 +793,17 @@ function initVditorWiki(textareaParam) {
       },
       '|',
       {
+        name: 'undo',
+        tipPosition: 'n',
+        icon: legacyIconToSprite('undo'),
+      },
+      {
+        name: 'redo',
+        tipPosition: 'n',
+        icon: legacyIconToSprite('redo'),
+      },
+      '|',
+      {
         name: 'yw-view',
         tip: phone ? _t('EDITOR_VIEW_DESKTOP') : _t('EDITOR_VIEW_MOBILE'),
         tipPosition: 'sw',
@@ -825,6 +876,8 @@ function initVditorWiki(textareaParam) {
       }
       narrow.addEventListener('change', repaint)
       editor.setValue(toEditor(textarea.value))
+      editor.vditor.undo.clearStack(editor.vditor)
+      componentEditor.settleUndo()
       container
         .querySelectorAll('.vditor-toolbar > .vditor-toolbar__item > button')
         .forEach((button) => button.classList.add('yw-btn'))
@@ -892,7 +945,7 @@ function initVditorWiki(textareaParam) {
       registerEditor(textarea.name, {
         getValue: fromEditor,
         setValue(text) {
-          editor.setValue(toEditor(text))
+          writeDocument(text)
           sync()
         },
         insert(text) {
@@ -910,6 +963,13 @@ function initVditorWiki(textareaParam) {
   followScheme(editor, VDITOR_CDN)
 
   textarea.form?.addEventListener('submit', flush, true)
+
+  /** Put this text in the editor, as one step of the undo history. */
+  function writeDocument(text) {
+    componentEditor.settleUndo()
+    editor.setValue(toEditor(text))
+    componentEditor.settleUndo()
+  }
 
   /** Write what the editor holds into the textarea now, without waiting for the debounced input. */
   function flush() {
@@ -965,7 +1025,7 @@ function initVditorWiki(textareaParam) {
     flush()
     openPhoneView(textarea, (value, save) => {
       if (value !== null && value !== textarea.value) {
-        editor.setValue(toEditor(value))
+        writeDocument(value)
         sync()
       }
       if (!save) return
@@ -1000,6 +1060,7 @@ function initVditorWiki(textareaParam) {
 
   /** Make the block at the caret a callout of this type -- or, if it already is one, make it that type instead. */
   function applyCallout(type) {
+    componentEditor.settleUndo()
     const block = componentEditor.blockAtCursor()
     if (!block) return
 
@@ -1021,6 +1082,7 @@ function initVditorWiki(textareaParam) {
 
   /** Put an opening and a closing line around the block at the caret, each as the widget it is. */
   function wrapBlockWith(open, close) {
+    componentEditor.settleUndo()
     const block = componentEditor.blockAtCursor()
     if (!block) return
 
@@ -1042,6 +1104,7 @@ function initVditorWiki(textareaParam) {
 
   /** Write these delimiters around the selection, as markup rather than as the text of it. */
   function surroundSelection(open, close) {
+    componentEditor.settleUndo()
     const range = componentEditor.range()
     if (!range) return
 
@@ -1058,6 +1121,7 @@ function initVditorWiki(textareaParam) {
 
   /** Make the block at the caret a heading of this level, or an ordinary paragraph of it again. */
   function applyHeading(level) {
+    componentEditor.settleUndo()
     const block = componentEditor.blockAtCursor()
     if (!block || block.classList.contains('vditor-wysiwyg__block')) return
 
