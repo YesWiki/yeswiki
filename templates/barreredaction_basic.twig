@@ -57,7 +57,7 @@
         <div class="yw-page-info__facts">
 
             {% set showAuthor = userIsAdmin and author is not empty %}
-            {% if showAuthor or linkedit is defined or linkacls is defined or linkclosecomments is defined or linkopencomments is defined %}
+            {% if showAuthor or linkedit is defined or linkacls is defined %}
                 <div class="yw-page-info__line">
 
                     {% if linkedit is defined %}
@@ -98,46 +98,10 @@
                             <span>{{ owner ?? '' }}</span>
                         </a>
                     {% endif %}
-                    {% if linkclosecomments is defined %}
-                        <a class="link-comments"
-                           href="{{ linkclosecomments }}"
-                           title="{{ _t("TEMPLATE_CLICK_TO_CLOSE_COMMENTS") }}">
-                            {{ icon('message-circle-off') }}
-                            <span>{{ _t("TEMPLATE_CLOSE_COMMENTS") }}</span>
-                        </a>
-                    {% endif %}
-                    {% if linkopencomments is defined %}
-                        <div class="dropup">
-                            <a href="#"
-                               class="link-comments dropdown-toggle"
-                               id="opencommentsdropup"
-                               data-toggle="dropdown"
-                               aria-haspopup="true"
-                               aria-expanded="false">
-                                {{ icon('message-circle') }}
-                                <span>{{ _t("TEMPLATE_OPEN_COMMENTS") }}</span>
-                                <span class="caret"></span>
-                            </a>
-                            <ul class="dropdown-menu" aria-labelledby="opencommentsdropup">
-                                <li>
-                                    <a href="{{ linkopencomments ~ '&list=' ~ ('+')|e("url") }}">{{ _t("TEMPLATE_FOR_CONNECTED_PEOPLE") }}</a>
-                                </li>
-                                {% for g in wikigroups %}
-                                    <li>
-                                        <a href="{{ linkopencomments ~ '&list=' ~ g }}">{{ _t("TEMPLATE_FOR_MEMBERS_OF_GROUP") }} {{ g }}</a>
-                                    </li>
-                                {% endfor %}
-                            </ul>
-                        </div>
-                    {% endif %}
                 </div>
             {% endif %}
             {% if createdAt is not empty or updatedAt is not empty or time is defined %}
-                <div class="yw-page-info__line">
-                    {% if createdAt is not empty %}
-                        <span class="date_creation">{{ _t("BAZ_DATE_CREATION")|capitalize }} {{ createdAt }}</span>
-                    {% endif %}
-
+                <div class="yw-page-info__line yw-page-info__line--dates">
                     {% if time is defined %}
                         <a title="{{ _t("TEMPLATE_CLICK_TO_SEE_REVISIONS") ~ ' ' ~ page }}"
                            href="{{ linkrevisions }}"
@@ -147,6 +111,10 @@
                         </a>
                     {% elseif updatedAt is not empty %}
                         <span class="date_mise_a_jour">{{ _t("BAZ_DATE_MAJ")|capitalize }} {{ updatedAt }}</span>
+                    {% endif %}
+
+                    {% if createdAt is not empty %}
+                        <span class="date_creation">{{ _t("BAZ_DATE_CREATION")|capitalize }} {{ createdAt }}</span>
                     {% endif %}
                 </div>
             {% endif %}

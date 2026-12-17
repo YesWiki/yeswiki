@@ -18,23 +18,21 @@ test.describe('the edit bar', () => {
     )
   })
 
-  test('the comments dropdown opens, and nothing was reparented out of it', async ({
+  test('the foot of the page leads to the rights, where the comments are opened, and gives the last edit first', async ({
     page,
   }) => {
     await page.goto('/?PagePrincipale')
 
-    const menu = page.locator('.yw-page-info .dropup > ul.dropdown-menu')
-    await expect(
-      menu,
-      'the menu belongs inside the .dropup the toggle searches',
-    ).toHaveCount(1)
-    await expect(
-      page.locator('.yw-page-info p'),
-      'no paragraph here -- see the file comment',
-    ).toHaveCount(0)
+    await expect(page.locator('.yw-page-info .link-acls')).toBeVisible()
+    await expect(page.locator('.yw-page-info .link-comments')).toHaveCount(0)
 
-    await page.locator('.yw-page-info .link-comments').first().click()
-    await expect(menu).toBeVisible()
+    const edited = (await page
+      .locator('.yw-page-info .link-revisions')
+      .boundingBox())!
+    const created = (await page
+      .locator('.yw-page-info .date_creation')
+      .boundingBox())!
+    expect(created.x - (edited.x + edited.width)).toBeGreaterThan(20)
   })
 
   test('the actions float in the corner and the facts stay at the foot', async ({

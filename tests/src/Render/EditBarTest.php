@@ -235,7 +235,7 @@ class EditBarTest extends YesWikiTestCase
         }
     }
 
-    /** The line of facts holds a dropdown, so it cannot be a paragraph. */
+    /** The line of facts holds blocks, so it is not a paragraph, and the comments are opened from the rights screen. */
     #[Depends('testWikiExisting')]
     public function testTheLineOfFactsIsNotAParagraph(YesWikiRuntime $wiki): void
     {
@@ -251,19 +251,14 @@ class EditBarTest extends YesWikiTestCase
                 'author' => 'someone',
                 'contentLabel' => 'Pages',
                 'contentUrl' => '/?pages',
-
-                'linkopencomments' => '/?SomePage/claim&action=opencomments',
-                'wikigroups' => ['admins'],
+                'linkacls' => '/?SomePage/acls',
             ]
         );
 
-        $this->assertStringContainsString('dropdown-menu', $rendered, 'the premise: the dropdown is here');
+        $this->assertStringContainsString('link-acls', $rendered, 'the rights screen is reached from here');
+        $this->assertStringNotContainsString('link-comments', $rendered);
         $this->assertStringContainsString('<a href="/?pages">Pages</a>', $rendered, 'the Content type is not a link to its form');
-        $this->assertStringNotContainsString(
-            '<p',
-            $rendered,
-            'a paragraph cannot hold the comments dropdown: the parser would evict its <ul> from .dropup'
-        );
+        $this->assertStringNotContainsString('<p', $rendered);
     }
 
     /** One bar per page. */

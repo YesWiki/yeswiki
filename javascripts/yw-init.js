@@ -22,6 +22,8 @@ function ywInit(init) {
   document.addEventListener('htmx:load', (event) => run(event.target, false))
 
   document.addEventListener('yw:assets-ready', () => run(document, true))
+
+  document.addEventListener('yw-modal-open', () => run(document, false))
 }
 
 // This is the file's public surface: a global other scripts call, declared in

@@ -3,7 +3,6 @@
 namespace YesWiki\Render\Action;
 
 use Carbon\Carbon;
-use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use YesWiki\Content\Entity\PageType;
 use YesWiki\Content\Service\ContentTypeResolver;
 use YesWiki\Content\Service\FavoritesManager;
@@ -12,7 +11,6 @@ use YesWiki\Content\Service\Suggestions;
 use YesWiki\Core\YesWikiAction;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\AuthenticationService;
-use YesWiki\Identity\Service\GroupOperationsService;
 use YesWiki\Kernel\Performable\RegisteredAction;
 use YesWiki\Kernel\Routing\ReservedTags;
 use YesWiki\Kernel\Service\HibernationService;
@@ -118,16 +116,6 @@ class EditBarAction extends YesWikiAction implements RegisteredAction
                         if (!$this->getService(HibernationService::class)->isWikiHibernated()) {
                             $options['linkacls'] = $this->getService(UrlFormatter::class)->href('acls', $page);
                             $options['linkdeletepage'] = $this->getService(UrlFormatter::class)->href('deletepage', $page);
-                        }
-                        $aclsService = $this->getService(AclService::class);
-                        $hasAccessComment = $aclsService->hasAccess('comment');
-                        $options['wikigroups'] = $this->getService(GroupOperationsService::class)->getAll();
-                        if ($this->getService(ParameterBagInterface::class)->get('comments_activated')) {
-                            if ($hasAccessComment) {
-                                $options['linkclosecomments'] = $this->getService(UrlFormatter::class)->href('claim', $page, ['action' => 'closecomments'], false);
-                            } else {
-                                $options['linkopencomments'] = $this->getService(UrlFormatter::class)->href('claim', $page, ['action' => 'opencomments'], false);
-                            }
                         }
                     } elseif (!$owner && $this->getService(AuthenticationService::class)->getLoggedUser()) {
                         $options['owner'] .= ' - ' . _t('TEMPLATE_CLAIM');

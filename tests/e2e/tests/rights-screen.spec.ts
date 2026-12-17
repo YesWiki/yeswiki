@@ -69,3 +69,25 @@ test('the share links stand beside the rights on a wide screen and under them on
     above.y + above.height,
   )
 })
+
+test('the rights in force are ticked each time the window opens, and a choice made there is kept', async ({
+  page,
+}) => {
+  await page.goto(`/?${PAGE}`)
+  const modal = page.locator('.yw-modal--open')
+  const chosen = modal.locator('[data-yw-acl-audience]:checked')
+  for (const _ of [1, 2]) {
+    await page.locator('a.link-acls').click()
+    await expect(chosen).toHaveCount(4)
+    await modal.locator('[data-yw-dismiss="modal"]').first().click()
+    await expect(modal).toHaveCount(0)
+  }
+
+  await page.locator('a.link-acls').click()
+  await modal.locator('[name="comment_acl__audience"][value="+"]').check()
+  await modal.locator('form.yw-acls button[type="submit"]').click()
+  await page.goto(`/?${PAGE}/acls`)
+  await expect(
+    page.locator('[name="comment_acl__audience"][value="+"]'),
+  ).toBeChecked()
+})

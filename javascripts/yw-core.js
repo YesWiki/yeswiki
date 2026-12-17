@@ -59,6 +59,7 @@
         window.ywAssets.remember(src)
         const newScript = document.createElement('script')
         newScript.src = src
+        newScript.async = false
         if (script.type === 'module') newScript.type = 'module'
         document.head.appendChild(newScript)
       }

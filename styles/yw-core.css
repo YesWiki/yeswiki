@@ -546,6 +546,16 @@ body:has(#yw-topnav .yw-chrome-edit):not(:has(#ACEditor)) .yw-page-actions {
   margin-right: var(--yw-space-md-x);
 }
 
+.yw-page-info__line--dates {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: calc(2 * var(--yw-space-lg-x));
+}
+
+.yw-page-info__line--dates a {
+  margin-right: 0;
+}
+
 .yw-page-info a:hover,
 .yw-page-info a:focus {
   color: var(--yw-primary);
