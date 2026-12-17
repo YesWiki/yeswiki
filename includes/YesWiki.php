@@ -1572,6 +1572,7 @@ class Wiki
 
     /**
      * Replace recursively all the indexed arrays of $array1 with the corresponding indexed array of $array2.
+     * An empty array empties a list, and leaves an associative array as it is.
      *
      * @param $array1 the first array that is merged
      * @param $array2 the second array that give the value for indexed array
@@ -1580,6 +1581,9 @@ class Wiki
     {
         foreach ($array2 as $key => $val) {
             if (is_array($val)) {
+                if ($val === [] && is_array($array1[$key] ?? null) && $this->isAssocArray($array1[$key])) {
+                    continue;
+                }
                 if (!$this->isAssocArray($val)) {
                     if (!isset($array1[$key]) || $array1[$key] != $val) {
                         $array1[$key] = $val;
@@ -1594,8 +1598,7 @@ class Wiki
     }
 
     /**
-     * Test if an array is an associative array and not an indexed on*
-     * From php8.1, @see https://www.php.net/manual/fr/function.array-is-list.php instead.
+     * Test if an array is an associative array and not an indexed one. An empty array is an indexed one.
      *
      * @param $arr the array
      *
@@ -1603,7 +1606,7 @@ class Wiki
      */
     public function isAssocArray($arr)
     {
-        return array_keys($arr) !== range(0, count($arr) - 1);
+        return !array_is_list($arr);
     }
 
     /**
