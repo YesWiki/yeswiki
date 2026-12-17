@@ -2,6 +2,7 @@
 
 namespace YesWiki\Content\Handler;
 
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use YesWiki\Content\Entity\PageType;
 use YesWiki\Content\Service\EntryManager;
 use YesWiki\Content\Service\PageManager;
@@ -33,6 +34,9 @@ class RevisionsHandler extends YesWikiHandler implements RegisteredHandler
 
         $pageManager = $this->getService(PageManager::class);
         $aclService = $this->getService(AclService::class);
+        if ($aclService->readsOnlyThroughALink($this->getService(PageContext::class)->getTag())) {
+            throw new AccessDeniedHttpException(_t('SHARE_LINK_NO_HISTORY'));
+        }
 
         $restoreRevisionId = $this->getRequest()->isMethod('POST')
             ? $this->getRequest()->request->getString('restoreRevisionId')
@@ -63,7 +67,7 @@ class RevisionsHandler extends YesWikiHandler implements RegisteredHandler
         $revisionsLimit = $this->params->get('revisionscount');
         $revisions = $pageManager->getRevisions($tag, is_numeric($revisionsLimit) ? (int)$revisionsLimit : 30);
         $revisionView = $this->getService(RevisionView::class);
-        $timeline = $revisionView->timeline(array_values($revisions), $pageManager->countRevisions($tag));
+        $timeline = $revisionView->timeline(array_values($revisions), $pageManager->countRevisions($tag), $tag);
         $isTemplate = $pageManager->typeOf($tag) === PageType::TEMPLATE;
         $isEntry = $this->getService(EntryManager::class)->isEntry($tag);
 

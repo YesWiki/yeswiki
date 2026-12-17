@@ -348,7 +348,8 @@ The renames, for reference when fixing those files:
 | `{{abonnement}}` / `{{desabonnement}}` | `{{subscribe}}` / `{{unsubscribe}}`   |
 | `{{nuagetag}}`                         | `{{tagcloud}}`                        |
 | `{{valeur}}`                           | `{{value}}`                           |
-| `{{gererdroits}}` / `{{gererthemes}}`  | `{{adminacls}}` / `{{adminthemes}}`   |
+| `{{gererdroits}}`                     | a link to `admin/content`             |
+| `{{gererthemes}}`                     | `{{adminthemes}}`                     |
 | `{{ariane}}`                           | `{{breadcrumb}}`                      |
 | `{{doubleclic}}`                       | `{{doubleclick}}`                     |
 | `{{barreredaction}}`                   | `{{editbar}}`                         |

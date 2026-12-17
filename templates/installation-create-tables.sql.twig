@@ -82,7 +82,7 @@ CREATE TABLE IF NOT EXISTS [[ q ]]{{prefix}}triples[[ q ]] (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `resource` VARCHAR(255) NOT NULL,
   `property` VARCHAR(255) NOT NULL,
-  `value` TEXT NOT NULL,
+  `value` MEDIUMTEXT NOT NULL,
   PRIMARY KEY (`id`),
   KEY `resource` (`resource`),
   KEY `property` (`property`)

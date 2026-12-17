@@ -58,6 +58,11 @@
               <svg class="yw-icon icon-pencil" aria-hidden="true"><use href="src/assets/icons.svg#pencil"/></svg>
               <span>{{ _t('BAZ_MODIFIER') }}</span>
             </a>
+          {% elseif canSuggest|default(false) %}
+            <a class="yw-btn yw-btn--sm btn-entry-action" href="{{ url({ tag: entryId, handler: 'edit', params: editContextUrl ? { incomingurl: editContextUrl } : {} }) }}">
+              {{ icon('bulb') }}
+              <span>{{ _t('SUGGEST_A_CHANGE') }}</span>
+            </a>
           {% endif %}
         {% if canDuplicate %}
           <div class="dropup">

@@ -1,4 +1,4 @@
-import { readConf, writeConf } from './commons/attributes.js'
+import { readConf, writeConf, suggestConf } from './commons/attributes.js'
 
 export default {
   field: {
@@ -31,13 +31,20 @@ export default {
     placeholder: { label: _t('BAZ_FORM_EDIT_PLACEHOLDER'), value: '' },
     read_access: readConf,
     write_access: writeConf,
+    suggest_access: suggestConf,
     pattern: {
       label: _t('BAZ_FORM_EDIT_TEXT_PATTERN'),
       value: '',
       placeholder: `${_t('BAZ_FORM_EDIT_ADVANCED_MODE')} Ex: [0-9]+ ou [A-Za-z]{3}, ...`,
     },
   },
-  advancedAttributes: ['placeholder', 'read_access', 'write_access', 'pattern'],
+  advancedAttributes: [
+    'placeholder',
+    'read_access',
+    'write_access',
+    'suggest_access',
+    'pattern',
+  ],
   editorSetup(api) {
     const applySubtype = () => {
       const subtype = api.getValue('sub_type')

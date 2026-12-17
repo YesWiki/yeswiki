@@ -288,4 +288,9 @@ class MapField extends BazarField
             ]
         );
     }
+
+    public function acceptsSuggestions(): bool
+    {
+        return true;
+    }
 }

@@ -1,0 +1,15 @@
+<html>
+  <body>
+    <p>{{ _t('SHARED_EDITS_MAIL_INTRO', {wiki: wiki}) }}</p>
+    {% for page in pages %}
+      <h2>{{ page.tag }}</h2>
+      <ul>
+        {% for link in page.links %}
+          <li>{{ link.name ? _t('SHARED_EDITS_MAIL_LINK', {link: link.name}) : _t('SHARED_EDITS_MAIL_UNNAMED_LINK') }} {{ _t('SHARED_EDITS_MAIL_EDITS', {count: link.edits, names: link.authors|join(', ')}) }}</li>
+        {% endfor %}
+      </ul>
+      <p>{{ _t('SHARED_EDITS_MAIL_HISTORY') }} <a href="{{ page.history }}">{{ page.history }}</a><br>
+      {{ _t('SHARED_EDITS_MAIL_RIGHTS') }} <a href="{{ page.rights }}">{{ page.rights }}</a></p>
+    {% endfor %}
+  </body>
+</html>

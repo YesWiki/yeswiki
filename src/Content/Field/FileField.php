@@ -109,6 +109,18 @@ class FileField extends BazarField
             }
         }
 
+        if ($isUrl) {
+            return $this->render('@core/inputs/file.twig', [
+                'value' => $value,
+                'maxSize' => $this->maxSize,
+                'isUrl' => true,
+                'shortFileName' => $this->fileNameInUrl((string)$value),
+                'fileUrl' => $value,
+                'deleteUrl' => '',
+                'isAllowedToDeleteFile' => false,
+            ]);
+        }
+
         return ($alertMessage ?? '') . $this->render(
             '@core/inputs/file.twig',
             empty($value) || !$this->storage()->exists($this->getBasePath() . $value) || $deletedFile
@@ -135,7 +147,7 @@ class FileField extends BazarField
             $pageTag = $this->getService(PageContext::class)->getTag();
             $data += [
                 'uploadPageTag' => $pageTag,
-                'uploadToken' => $this->getService(SignedTokens::class)->sign(FileApiController::uploadTokenId($pageTag)),
+                'uploadToken' => $this->suggesting ? '' : $this->getService(SignedTokens::class)->sign(FileApiController::uploadTokenId($pageTag)),
             ];
         }
 
@@ -247,9 +259,12 @@ class FileField extends BazarField
         return '';
     }
 
-    /** The trailing path segment of a URL-valued file, falling back to the URL itself. */
+    /** The name of a file of this wiki, the trailing path segment of any other address, or the address itself. */
     private function fileNameInUrl(string $url): string
     {
+        if (preg_match('#api/files/([^/?&]+)/download#', $url, $file) === 1) {
+            return rawurldecode($file[1]);
+        }
         $path = parse_url($url, PHP_URL_PATH);
 
         return (is_string($path) ? basename($path) : '') ?: $url;
@@ -451,5 +466,10 @@ class FileField extends BazarField
                 $this->getService(EntryDateService::class)->followId($newEntry['tag']);
             }
         }
+    }
+
+    public function acceptsSuggestions(): bool
+    {
+        return true;
     }
 }

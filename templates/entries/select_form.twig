@@ -16,7 +16,7 @@
           <td>
             <a class="btn btn-mini btn-xs btn-primary" href="{{ url({ params: { view: 'saisir', action: 'saisir_fiche', id: form.id }}) }}">
               <svg class="yw-icon icon-plus" aria-hidden="true"><use href="src/assets/icons.svg#plus"/></svg>
-              {{ _t('BAZ_SAISIR_UNE_NOUVELLE_FICHE') }}
+              {{ form.id in proposed ? _t('ENTRY_PROPOSE') : _t('BAZ_SAISIR_UNE_NOUVELLE_FICHE') }}
             </a>
           </td>
         </tr>

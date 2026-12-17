@@ -11,18 +11,23 @@ use YesWiki\Content\Exception\TagAlreadyUsedException;
 use YesWiki\Content\Field\BazarField;
 use YesWiki\Content\Field\ColumnsBalancer;
 use YesWiki\Content\Field\ConditionsCheckingField;
+use YesWiki\Content\Field\FileField;
 use YesWiki\Content\Field\LinkedEntryField;
 use YesWiki\Content\Service\ConditionsChecker;
 use YesWiki\Content\Service\ContentCreator;
 use YesWiki\Content\Service\ContentTypeResolver;
+use YesWiki\Content\Service\EntryCreation;
 use YesWiki\Content\Service\EntryLimit;
 use YesWiki\Content\Service\EntryManager;
+use YesWiki\Content\Service\EntrySuggestions;
 use YesWiki\Content\Service\FavoritesManager;
 use YesWiki\Content\Service\FieldRoleResolver;
 use YesWiki\Content\Service\FormManager;
 use YesWiki\Content\Service\FormPropertiesService;
 use YesWiki\Content\Service\PageManager;
+use YesWiki\Content\Service\ProposedEntries;
 use YesWiki\Content\Service\SemanticTransformer;
+use YesWiki\Content\Service\Suggestions;
 use YesWiki\Content\Service\TranslatableContent;
 use YesWiki\Core\YesWikiController;
 use YesWiki\Federation\Service\EntryOrigin;
@@ -30,6 +35,8 @@ use YesWiki\Identity\Exception\UserFieldException;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\AuthenticationService;
 use YesWiki\Identity\Service\BotGuard;
+use YesWiki\Identity\Service\CsrfTokenChecker;
+use YesWiki\Identity\Service\ShareLinks;
 use YesWiki\Kernel\Service\EventDispatcher;
 use YesWiki\Kernel\Service\Flash;
 use YesWiki\Kernel\Service\HibernationService;
@@ -102,8 +109,12 @@ class EntryController extends YesWikiController
         } else {
             $forms = $this->formManager->getMany($formsIds);
         }
+        $forms = array_filter($forms, fn (?array $form): bool => $form !== null && ($this->getService(EntryCreation::class)->isOpenTo($form) || $this->getService(EntryCreation::class)->mayPropose($form)));
 
-        return $this->render('@core/entries/select_form.twig', ['forms' => $forms]);
+        return $this->render('@core/entries/select_form.twig', [
+            'forms' => $forms,
+            'proposed' => array_column(array_filter($forms, $this->getService(EntryCreation::class)->mayPropose(...)), 'id'),
+        ]);
     }
 
     /**
@@ -128,7 +139,8 @@ class EntryController extends YesWikiController
             $entry = $entryId;
             $entryId = (string)$entry['tag'];
         } elseif ($entryId) {
-            if (!$this->aclService->hasAccess('read', (string)$entryId, $userNameForRendering ?? '')) {
+            if (!$this->aclService->hasAccess('read', (string)$entryId, $userNameForRendering ?? '')
+                || (!empty($time) && $this->aclService->readsOnlyThroughALink((string)$entryId))) {
                 return $this->render('@core/alert-message.twig', ['type' => 'info', 'message' => _t('ERROR_NO_ACCESS')]);
             }
             $entry = $this->entryManager->getOne($entryId, false, $time, empty($userNameForRendering), false, $userNameForRendering)
@@ -248,7 +260,8 @@ class EntryController extends YesWikiController
             'currentuser' => $currentuser ?? null,
             'isUserFavorite' => $isUserFavorite ?? false,
             'canShow' => $this->getService(PageContext::class)->getTag() != $entry['tag'],
-            'canEdit' => !$this->hibernationService->isWikiHibernated() && $this->aclService->hasAccess('write', $entryId) && !isset($entry['read-only']),
+            'canEdit' => !$this->hibernationService->isWikiHibernated() && $this->aclService->mayEditContent((string)$entryId) && !isset($entry['read-only']),
+            'canSuggest' => !$this->hibernationService->isWikiHibernated() && !isset($entry['read-only']) && $this->getService(Suggestions::class)->offeredOn((string)$entryId),
             'canDelete' => !$this->hibernationService->isWikiHibernated() && ($this->getService(AclService::class)->isAdmin($userNameForRendering) || $this->getService(AclService::class)->isOwner($entryId)) && !isset($entry['read-only']),
             'canDuplicate' => $this->getService(AclService::class)->isAdmin($userNameForRendering) && !isset($entry['read-only']),
             'isAdmin' => $this->getService(AclService::class)->isAdmin($userNameForRendering),
@@ -310,10 +323,25 @@ class EntryController extends YesWikiController
             return '<div class="alert alert-danger">' . _t('BAZ_PAS_DE_FORM_AVEC_CET_ID') . ' : \'' . htmlspecialchars((string)$formId) . '\'</div>';
         }
 
+        $proposalId = $this->getRequest()->query->getString('proposal');
+        if ($proposalId !== '') {
+            return $this->propose($form, $proposalId, $redirectUrl);
+        }
+
         $results = $this->checkIfOnlyOneEntry($form);
         $incomingUrl = $this->getIncomingUrl();
         $entryLimit = $this->getService(EntryLimit::class);
         $refusal = $entryLimit->refusal($form);
+        if (empty($results['output']) && !$this->getService(EntryCreation::class)->isOpenTo($form)) {
+            if ($this->getService(EntryCreation::class)->mayPropose($form)) {
+                return $refusal === null
+                    ? $this->propose($form, null, $redirectUrl)
+                    : $this->render('@core/alert-message.twig', ['type' => 'warning', 'message' => htmlspecialchars($refusal)]);
+            }
+
+            return $this->render('@core/alert-message.twig', ['type' => 'warning', 'message' => _t('ENTRY_CREATION_REFUSED')])
+                . (empty($this->authenticationService->getLoggedUser()) ? $this->loginForm() : '');
+        }
         if ($refusal !== null && empty($results['output'])) {
             return $this->render('@core/alert-message.twig', ['type' => 'warning', 'message' => htmlspecialchars($refusal)]);
         }
@@ -382,6 +410,79 @@ class EntryController extends YesWikiController
         ]);
     }
 
+    /**
+     * The form of an entry somebody else will decide to add, empty or on a proposal that still waits.
+     *
+     * @param array<string, mixed> $form
+     */
+    private function propose(array $form, ?string $id, ?string $redirectUrl): string
+    {
+        $proposals = $this->getService(ProposedEntries::class);
+        $mine = $id === null ? null : (array_values(array_filter($proposals->mine(), static fn (array $one): bool => $one['id'] === $id && $one['form'] === (string)$form['id']))[0] ?? null);
+        if ($id !== null && $mine === null) {
+            return $this->render('@core/alert-message.twig', ['type' => 'warning', 'message' => _t('PROPOSAL_GONE')]);
+        }
+
+        $urls = $this->getService(UrlFormatter::class);
+        $incomingUrl = $this->getIncomingUrl();
+        $post = $this->getRequest()->request;
+        if ($mine !== null && $post->get('submit') === 'withdraw') {
+            $this->getService(CsrfTokenChecker::class)->checkToken('main', 'POST', 'csrf-token', false);
+            $proposals->withdraw($mine['id']) ? Flash::success(_t('PROPOSAL_WITHDRAWN')) : Flash::warning(_t('PROPOSAL_GONE'));
+            $this->getService(Redirector::class)->redirect($incomingUrl ?: $urls->href('', SuggestionsController::ROUTE, null, false));
+        }
+
+        $shown = $mine['data'] ?? null;
+        $error = $post->has('valider') ? $this->botGuardRefusal() : null;
+        if ($post->has('valider')) {
+            $posted = $this->getService(BotGuard::class)->withoutFields($post->all());
+            unset($posted['tag']);
+            if ($error === null) {
+                try {
+                    $resource = $proposals->save($form, $posted, $mine['id'] ?? null);
+                    Flash::success(_t('PROPOSAL_SENT'));
+                    $this->getService(Redirector::class)->redirect($incomingUrl ?: ($redirectUrl ?: $urls->href(WikiUrls::iframeSuffixFor(), $resource, [], false)));
+                } catch (EntryValidationException|\RuntimeException $refused) {
+                    $error = $this->render('@core/alert-message.twig', ['type' => 'warning', 'message' => $refused->getMessage()]);
+                }
+            }
+            $shown = array_merge($shown ?? [], $posted);
+            foreach ($form['prepared'] as $field) {
+                if ($field instanceof FileField && !empty($posted[$field->getPropertyName() . '_url'])) {
+                    $shown[(string)$field->getPropertyName()] = $posted[$field->getPropertyName() . '_url'];
+                }
+            }
+        }
+
+        $columns = new ColumnsBalancer();
+        $rendered = [];
+        foreach ($form['prepared'] as $field) {
+            if ($field instanceof BazarField) {
+                $rendered[] = $columns->render($field, static fn (BazarField $one): string => $one->renderInputToPropose($shown));
+            }
+        }
+        $rendered[] = $columns->finish();
+
+        return $this->render('@core/entries/form.twig', [
+            'form' => $form,
+            'formAction' => $this->getRequest()->getRequestUri(),
+            'renderedInputs' => array_values(array_filter($rendered, static fn (string $chunk): bool => $chunk !== '')),
+            'passwordForEditing' => '',
+            'incomingUrl' => $incomingUrl,
+            'cancelUrl' => $this->getCancelUrl($incomingUrl),
+            'error' => $error,
+            'botGuardFields' => $this->getService(BotGuard::class)->fields(),
+            'proposing' => ProposedEntries::fileHolder((string)$form['id']),
+            'suggestionNotice' => $this->render('@core/entries/proposing.twig', ['mine' => $mine]),
+            'imageSmallWidth' => $this->config['image-small-width'],
+            'imageSmallHeight' => $this->config['image-small-height'],
+            'imageMediumWidth' => $this->config['image-medium-width'],
+            'imageMediumHeight' => $this->config['image-medium-height'],
+            'imageBigWidth' => $this->config['image-big-width'],
+            'imageBigHeight' => $this->config['image-big-height'],
+        ]);
+    }
+
     /** The alert when BotGuard refuses the submission, else null. */
     private function botGuardRefusal(): ?string
     {
@@ -424,13 +525,24 @@ class EntryController extends YesWikiController
 
         $translatable = $this->getService(TranslatableContent::class);
         $source = $translatable->sourceLanguageOf($form);
-        $editing = $translatable->editingLanguage($this->getRequest()->query->get('editlang'), $source);
+        $shared = $this->aclService->editsThroughALink((string)$entryId);
+        $writable = $this->aclService->mayEditContent((string)$entryId);
+        $editing = $shared || !$writable ? $source : $translatable->editingLanguage($this->getRequest()->query->get('editlang'), $source);
         $translating = $editing !== $source;
 
         $incomingUrl = $this->getIncomingUrl();
         $post = $this->getRequest()->request;
-        $posted = $this->getService(BotGuard::class)->withoutFields($post->all());
+        $posted = array_diff_key($this->getService(BotGuard::class)->withoutFields($post->all()), [ShareLinks::AUTHOR_FIELD => true, EntrySuggestions::BASE_FIELD => true, 'submit' => true]);
+        $entrySuggestions = $this->getService(EntrySuggestions::class);
+        $suggestible = $translating ? [] : $entrySuggestions->fields((string)$entryId, $form);
+        if ($post->get('submit') === 'withdraw') {
+            $this->withdrawSuggestion((string)$entryId, $this->getCancelUrl($incomingUrl, $entryId));
+        }
         $error = $post->has('valider') ? $this->botGuardRefusal() : null;
+        $links = $this->getService(ShareLinks::class);
+        if ($error === null && $post->has('valider') && $shared && !$links->signEdit((string)$entryId)) {
+            $error = $this->render('@core/alert-message.twig', ['type' => 'danger', 'message' => _t('SHARE_AUTHOR_MISSING')]);
+        }
         if ($error !== null) {
             $entry = array_merge($entry, $posted);
         }
@@ -443,12 +555,21 @@ class EntryController extends YesWikiController
                     ));
                     $entry = $this->entryManager->getUntranslated($entryId) ?? $entry;
                 } else {
-                    $entry = $this->entryManager->update($entryId, $posted);
+                    $base = $post->getInt(EntrySuggestions::BASE_FIELD);
+                    $changes = $entrySuggestions->changes((string)$entryId, $suggestible, $posted, $base);
+                    $before = $entry;
+                    if ($writable) {
+                        $entry = $this->entryManager->update($entryId, $entrySuggestions->without($suggestible, $posted));
+                    }
+                    if ($suggestible !== [] || !$writable) {
+                        $message = $entrySuggestions->send((string)$entryId, $suggestible, $changes, $base)
+                            . ($writable ? $entrySuggestions->published($form, $before, $entry) : '');
+                    }
                 }
 
                 $urlFormatter = $this->getService(UrlFormatter::class);
                 $this->flashSavedEntry(
-                    _t('BAZ_FICHE_MODIFIEE'),
+                    trim($message ?? '') ?: _t('BAZ_FICHE_MODIFIEE'),
                     $urlFormatter->href(WikiUrls::iframeSuffixFor() === 'iframe' ? 'editiframe' : 'edit', $entry['tag'], $translating ? ['editlang' => $editing] : [], false),
                     _t('BAZ_MODIFY_ENTRY_AGAIN'),
                 );
@@ -467,12 +588,20 @@ class EntryController extends YesWikiController
             $entry = array_merge($entry, $posted);
         }
 
-        $this->getService(LanguageSwitch::class)->writing(
-            $translatable->editingLanguages($source, $editing, $entry, $translatable->entryPaths($form))
-        );
+        if (!$shared && $writable) {
+            $this->getService(LanguageSwitch::class)->writing(
+                $translatable->editingLanguages($source, $editing, $entry, $translatable->entryPaths($form))
+            );
+        }
 
+        $pending = $suggestible === [] && $writable ? null : $this->getService(Suggestions::class)->mine((string)$entryId);
         $shown = $this->entryForEditing($entry, $form, $editing, $source);
-        $renderedInputs = $this->getRenderedInputs($form, $shown, $translating);
+        if ($error === null && $pending !== null) {
+            $shown = Suggestions::applied($shown, $entrySuggestions->only($suggestible, $pending['fields']));
+        }
+        $renderedInputs = $suggestible === [] && $writable
+            ? $this->getRenderedInputs($form, $shown, $translating)
+            : $this->inputsWithSuggestions($form, $shown, $writable);
 
         return $this->render('@core/entries/form.twig', [
             'form' => $form,
@@ -486,6 +615,11 @@ class EntryController extends YesWikiController
             'cancelUrl' => $this->getCancelUrl($incomingUrl, $entryId),
             'error' => $error,
             'botGuardFields' => $this->getService(BotGuard::class)->fields(),
+            'suggestionNotice' => $writable && $pending === null ? '' : $this->render('@core/suggesting.twig', ['mine' => $pending, 'nothingToSuggest' => $suggestible === []]),
+            'suggestionBase' => $suggestible === [] ? null : (int)($this->pageManager->getOne((string)$entryId, null, true, true)['id'] ?? 0),
+            'onlySuggests' => !$writable,
+            'nothingToSend' => !$writable && $suggestible === [],
+            'shareAuthor' => $shared && $links->asksForAName() ? $this->render('@core/share-author.twig', ['name' => $links->authorName()]) : '',
             'imageSmallWidth' => $this->config['image-small-width'],
             'imageSmallHeight' => $this->config['image-small-height'],
             'imageMediumWidth' => $this->config['image-medium-width'],
@@ -585,6 +719,50 @@ class EntryController extends YesWikiController
         $renderedFields[] = $formProperties->renderCommentsToggle($form, $entry);
 
         return $renderedFields;
+    }
+
+    /**
+     * The inputs of a form where some values, or all, wait for a decision.
+     *
+     * @param array<string, mixed> $form
+     * @param array<string, mixed> $entry
+     *
+     * @return list<string>
+     */
+    private function inputsWithSuggestions(array $form, array $entry, bool $writable): array
+    {
+        $rendered = [];
+        $columns = new ColumnsBalancer();
+        foreach ($form['prepared'] as $field) {
+            if (!$field instanceof BazarField) {
+                continue;
+            }
+            $rendered[] = $columns->render($field, function (BazarField $one) use ($entry, $writable): string {
+                if ($one->canSuggest($entry)) {
+                    return $this->render('@core/entries/suggested-field.twig', ['input' => $one->renderInputToSuggest($entry), 'marked' => $writable]);
+                }
+
+                return $writable || empty($one->getPropertyName()) ? $one->renderInputIfPermitted($entry) : '';
+            });
+        }
+        $rendered[] = $columns->finish();
+        if ($writable) {
+            $formProperties = $this->getService(FormPropertiesService::class);
+            $rendered[] = $formProperties->renderUserCreationInputs($form, $entry);
+            $rendered[] = $formProperties->renderCommentsToggle($form, $entry);
+        }
+
+        return array_values(array_filter($rendered, static fn (string $chunk): bool => $chunk !== ''));
+    }
+
+    /** Takes back the reader's suggestion on an entry, then leaves the editor. */
+    private function withdrawSuggestion(string $entryId, string $after): void
+    {
+        $this->getService(CsrfTokenChecker::class)->checkToken('main', 'POST', 'csrf-token', false);
+        if ($this->getService(Suggestions::class)->withdraw($entryId)) {
+            Flash::success(_t('SUGGESTION_WITHDRAWN'));
+        }
+        $this->getService(Redirector::class)->redirect($after);
     }
 
     /**
@@ -994,8 +1172,7 @@ class EntryController extends YesWikiController
                     'type' => 'warning',
                     'message' => _t('BAZ_USER_SHOULD_BE_CONNECTED_TO_ACCES_THIS_FORM'),
                 ]);
-                $pageLogin = $this->pageManager->GetOne('PageLogin');
-                $results['output'] .= $this->getService(MarkdownFormatterService::class)->format(!empty($pageLogin) ? '{{include page="PageLogin"}}' : '{{login template="login-form.twig"}}');
+                $results['output'] .= $this->loginForm();
             } elseif (!empty($loggerUser)) {
                 $userName = $loggerUser['name'];
 
@@ -1021,6 +1198,14 @@ class EntryController extends YesWikiController
         }
 
         return $results;
+    }
+
+    /** The wiki's own login page, or the plain form. */
+    private function loginForm(): string
+    {
+        return $this->getService(MarkdownFormatterService::class)->format(
+            empty($this->pageManager->getOne('PageLogin')) ? '{{login template="login-form.twig"}}' : '{{include page="PageLogin"}}'
+        );
     }
 
     public function getIncomingUrl(): string

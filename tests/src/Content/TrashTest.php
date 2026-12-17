@@ -157,7 +157,7 @@ class TrashTest extends YesWikiTestCase
 
         $config = $this->createStub(RuntimeConfig::class);
         $config->method('getValue')->willReturn(30);
-        (new PurgeRevisionsHandler($config, $db, $services->get(HibernationService::class)))(new PurgeRevisions());
+        (new PurgeRevisionsHandler($config, $db, $services->get(HibernationService::class), $services->get(\YesWiki\Identity\Service\ShareCredits::class)))(new PurgeRevisions());
         $this->assertSame(3, $db->countRows('SELECT * FROM ' . $db->prefixTable('pages') . ' WHERE tag = ?', [self::PAGE]));
 
         $record = (array)$trash->record(self::PAGE);

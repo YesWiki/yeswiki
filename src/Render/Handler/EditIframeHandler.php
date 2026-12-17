@@ -6,6 +6,8 @@ use YesWiki\Content\Controller\EntryController;
 use YesWiki\Content\Entity\PageBody;
 use YesWiki\Content\Service\EntryManager;
 use YesWiki\Content\Service\PageManager;
+use YesWiki\Content\Service\Suggestions;
+use YesWiki\Content\Service\UnsavedText;
 use YesWiki\Core\YesWikiHandler;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\PasswordForEditingService;
@@ -33,7 +35,12 @@ class EditIframeHandler extends YesWikiHandler implements RegisteredHandler
         $output = '';
         $bodyClass = 'yeswiki-iframe-body';
 
-        if ($this->getService(AclService::class)->hasAccess('write') && $this->getService(AclService::class)->hasAccess('read')) {
+        $mayEdit = $this->getService(AclService::class)->mayEditContent()
+            || $this->getService(Suggestions::class)->offeredOn((string)$this->getService(PageContext::class)->getTag());
+        $unsaved = $mayEdit ? null : $this->getService(UnsavedText::class)->of($this->getRequest(), (string)$this->getService(PageContext::class)->getTag());
+        if ($unsaved !== null) {
+            $output = '<div class="yeswiki-page-widget page-widget page">' . $unsaved;
+        } elseif ($mayEdit && $this->getService(AclService::class)->hasAccess('read')) {
             $passwordForEditingService = $this->getService(PasswordForEditingService::class);
             if ($this->isWikiHibernated()) {
                 $buffer = $this->getMessageWhenHibernated();

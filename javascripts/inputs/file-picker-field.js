@@ -1,4 +1,5 @@
 import FilePickerPanel from '../file-picker-panel.js'
+import { suggestingFor } from '../editor-paste-upload.js'
 
 /** One panel per page, shared by every field on the form (they open it in turn). */
 let picker = null
@@ -12,6 +13,7 @@ const openPicker = (button) => {
     only: button.dataset.ywFilePickerOnly || '',
     pageTag: button.dataset.ywFilePickerPageTag,
     uploadToken: button.dataset.ywFilePickerUploadToken,
+    suggesting: suggestingFor(button),
     onPick: ({ url, entry }) => {
       target.value = url
       const chosen = document.querySelector(

@@ -19,12 +19,19 @@ export function dragsFiles(transfer) {
   return [...(transfer?.types ?? [])].includes('Files')
 }
 
+/** What the files of this element wait for: '1' for a suggestion on the page, 'form:<id>' for a proposed entry, '' when nothing holds them. */
+export function suggestingFor(element) {
+  const holder = element?.closest?.('[data-yw-suggesting]')
+  return holder ? holder.dataset.ywSuggesting || '1' : ''
+}
+
 /** The page a file sent from this element belongs to, and the token that lets a reader send it: a field states them, a page editor is the page itself. */
 export function uploadTargetOf(element) {
   const holder = element?.closest?.('[data-yw-upload-page-tag]')
   return {
     pageTag: holder?.dataset.ywUploadPageTag || wiki.pageTag,
     uploadToken: holder?.dataset.ywUploadToken || '',
+    suggesting: suggestingFor(element),
   }
 }
 

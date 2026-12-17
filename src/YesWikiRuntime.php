@@ -40,6 +40,7 @@ use YesWiki\Identity\Security\SignedCsrfTokenManager;
 use YesWiki\Identity\Service\AuthenticationService;
 use YesWiki\Identity\Service\CsrfVisitor;
 use YesWiki\Identity\Service\RequestGuard;
+use YesWiki\Identity\Service\ShareLinks;
 use YesWiki\Identity\Service\SignIn\ProviderRegistry;
 use YesWiki\Kernel\Entity\ExtensionFolders;
 use YesWiki\Kernel\Exception\ExitException;
@@ -625,6 +626,7 @@ class YesWikiRuntime
             $eventDispatcher->addListener(KernelEvents::RESPONSE, [$this->service(RequestGuard::class), 'onResponse'], 10);
             $eventDispatcher->addListener(KernelEvents::RESPONSE, [$this->service(HttpCacheHeaders::class), 'onResponse']);
             $eventDispatcher->addListener(KernelEvents::RESPONSE, [$this->service(BoostedNavigation::class), 'onResponse']);
+            $eventDispatcher->addListener(KernelEvents::RESPONSE, [$this->service(ShareLinks::class), 'onResponse']);
 
             $this->httpKernel = new HttpKernel(
                 $eventDispatcher,

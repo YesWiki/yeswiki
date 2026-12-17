@@ -1,4 +1,4 @@
-import { readConf, writeConf } from './commons/attributes.js'
+import { readConf, writeConf, suggestConf } from './commons/attributes.js'
 
 export default {
   field: {
@@ -31,10 +31,12 @@ export default {
     },
     read_access: readConf,
     write_access: writeConf,
+    suggest_access: suggestConf,
   },
   advancedAttributes: [
     'read_access',
     'write_access',
+    'suggest_access',
     'name',
     'see_mail_acls',
     'readWhenForm',

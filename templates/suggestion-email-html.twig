@@ -1,0 +1,13 @@
+<html>
+  <body>
+    <p>{{ intro }}</p>
+    {% for line in lines %}
+      <p>{{ line }}</p>
+    {% endfor %}
+    {% if message %}
+      <p>{{ _t('SUGGESTION_MAIL_MESSAGE') }}</p>
+      <blockquote>{{ message|nl2br }}</blockquote>
+    {% endif %}
+    <p>{{ linkLabel }} <a href="{{ link }}">{{ link }}</a></p>
+  </body>
+</html>

@@ -1,0 +1,11 @@
+<input type="hidden" name="csrf-token" value="{{ csrfToken({id:'main',refresh:false})|e('html_attr') }}">
+<div class="yw-alert yw-alert--info">
+  {% if mine %}
+    <p>{{ _t('SUGGESTION_PENDING', {date: mine.updated|localdate('datetime')}) }}</p>
+    <button type="submit" name="submit" value="withdraw" class="yw-btn yw-btn--sm" formnovalidate>{{ _t('SUGGESTION_WITHDRAW') }}</button>
+  {% elseif nothingToSuggest|default(false) %}
+    {{ _t('SUGGESTION_NO_FIELD') }}
+  {% else %}
+    {{ _t('SUGGESTION_HELP') }}
+  {% endif %}
+</div>

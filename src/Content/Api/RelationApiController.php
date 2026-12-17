@@ -6,6 +6,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 use YesWiki\Content\Controller\EntryController;
+use YesWiki\Content\Service\EntryCreation;
 use YesWiki\Content\Service\EntryManager;
 use YesWiki\Core\ApiResponse;
 use YesWiki\Core\YesWikiController;
@@ -58,8 +59,10 @@ class RelationApiController extends YesWikiController
                 $this->denyAccessUnlessGranted('read', $tag);
             }
         }
+        $formId = $this->getService(\YesWiki\Kernel\Service\RuntimeConfig::class)['qrcode_config']['relation_form_id'];
+        $this->getService(EntryCreation::class)->denyUnlessOpen((string)$formId);
         $entry = $this->getService(EntryManager::class)->create(
-            $this->getService(\YesWiki\Kernel\Service\RuntimeConfig::class)['qrcode_config']['relation_form_id'],
+            $formId,
             $_POST,
             false,
             $_SERVER['HTTP_SOURCE_URL'] ?? null

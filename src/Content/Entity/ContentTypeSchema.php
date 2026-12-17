@@ -51,7 +51,7 @@ class ContentTypeSchema
     ];
 
     /** Form properties (ADR-0010) that only mean anything on an ordinary bazar form. */
-    private const ENTRY_ONLY_PROPERTIES = ['entry_creates_user', 'entry_bookmarklet', 'max_entries', 'max_entries_message', 'max_entries_count_message'];
+    private const ENTRY_ONLY_PROPERTIES = ['entry_creates_user', 'entry_bookmarklet', 'max_entries', 'max_entries_message', 'max_entries_count_message', 'create_access', 'propose_access', 'propose_parent_field'];
 
     /** Form properties that only mean anything on the User form. */
     private const ACCOUNT_ONLY_PROPERTIES = ['account_groups'];

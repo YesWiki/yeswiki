@@ -1231,6 +1231,10 @@ class FormManager implements CachesTheDatabase
         foreach ($parked as $from => $to) {
             $body = Translations::renamedPath($body, "template.$from", "template.$to");
         }
+        $parentField = $body[ProposedEntries::PARENT_FIELD_PROPERTY] ?? null;
+        if (is_string($parentField) && isset($renames[$parentField])) {
+            $body[ProposedEntries::PARENT_FIELD_PROPERTY] = $renames[$parentField];
+        }
 
         return $body;
     }

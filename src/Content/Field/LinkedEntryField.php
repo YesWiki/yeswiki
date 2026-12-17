@@ -4,6 +4,8 @@ namespace YesWiki\Content\Field;
 
 use Psr\Container\ContainerInterface;
 use YesWiki\Content\Attribute\Field;
+use YesWiki\Content\Service\EntryCreation;
+use YesWiki\Content\Service\FormManager;
 use YesWiki\Kernel\Service\UrlFormatter;
 use YesWiki\Render\Service\MarkdownFormatterService;
 use YesWiki\Render\Service\TabsService;
@@ -75,7 +77,13 @@ class LinkedEntryField extends BazarField
     protected function getTwigOptions($entry)
     {
         $output = $this->renderSecuredBazarList($entry);
-        $addEntryBtnLabel = $this->addEntryBtnLabel;
+        $form = ctype_digit((string)$this->name) ? $this->getService(FormManager::class)->getOne($this->name) : null;
+        $creation = $this->getService(EntryCreation::class);
+        $addEntryBtnLabel = match (true) {
+            $this->addEntryBtnLabel === '', empty($form), $creation->isOpenTo($form) => $this->addEntryBtnLabel,
+            $creation->mayPropose($form) => _t('ENTRY_PROPOSE'),
+            default => '',
+        };
         $addEntryLink = $this->getService(UrlFormatter::class)->href(
             'iframe',
             'BazaR',

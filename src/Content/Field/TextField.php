@@ -170,4 +170,9 @@ class TextField extends BazarField
 
         return $this->name === $this->getService(\YesWiki\Content\Service\FormPropertiesService::class)->titleFieldName($form);
     }
+
+    public function acceptsSuggestions(): bool
+    {
+        return true;
+    }
 }

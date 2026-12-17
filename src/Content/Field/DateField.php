@@ -170,4 +170,15 @@ class DateField extends BazarField
 
         return trim($value);
     }
+
+    /** The end date of an event also holds its repetitions, which a suggestion would lose. */
+    public function acceptsSuggestions(): bool
+    {
+        return $this->propertyName !== 'bf_date_fin_evenement';
+    }
+
+    public function acceptsProposals(): bool
+    {
+        return true;
+    }
 }

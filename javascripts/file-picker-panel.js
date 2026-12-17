@@ -44,6 +44,7 @@ export default class {
   only = ''
   pageTag = ''
   uploadToken = ''
+  suggesting = ''
   selectedTag
   selectedEntry
   insertHandler
@@ -156,6 +157,7 @@ export default class {
     this.only = options.only ?? ''
     this.pageTag = options.pageTag || wiki.pageTag
     this.uploadToken = options.uploadToken ?? ''
+    this.suggesting = options.suggesting ?? ''
     this.family = this.only
     this.uploadInput.accept = FAMILY_MIME_PREFIX[this.only]
       ? `${FAMILY_MIME_PREFIX[this.only]}*`
@@ -434,6 +436,7 @@ export default class {
       entry = await uploadFile(file, {
         pageTag: this.pageTag,
         uploadToken: this.uploadToken,
+        suggesting: this.suggesting,
         progress,
         signal: uploading.signal,
       })

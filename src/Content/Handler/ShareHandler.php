@@ -2,8 +2,11 @@
 
 namespace YesWiki\Content\Handler;
 
+use YesWiki\Content\Service\PageManager;
 use YesWiki\Content\Service\QrCodeService;
 use YesWiki\Core\YesWikiHandler;
+use YesWiki\Identity\Service\AclService;
+use YesWiki\Identity\Service\ShareLinks;
 use YesWiki\Kernel\Performable\RegisteredHandler;
 use YesWiki\Kernel\Service\PageContext;
 use YesWiki\Kernel\Service\RuntimeConfig;
@@ -42,6 +45,17 @@ class ShareHandler extends YesWikiHandler implements RegisteredHandler
         return '<img class="right" src="' . $cacheImage . '" title="' . _t('QR_CODE_PAGE') . '" alt="' . $url . '" />' . "\n";
     }
 
+    /** The way to the page's share links, for whoever may manage its rights. */
+    private function shareLinksEntry(string $tag): string
+    {
+        $acls = $this->getService(AclService::class);
+        if (!ShareLinks::supports((string)$this->getService(PageManager::class)->typeOf($tag)) || !($acls->isOwner($tag) || $acls->isAdmin())) {
+            return '';
+        }
+
+        return '<p><a href="' . $this->getService(UrlFormatter::class)->href('acls', $tag) . '#share-links">' . _t('SHARE_LINKS_MANAGE') . '</a></p>' . "\n";
+    }
+
     private function emit(): void
     {
         $url = $this->getService(UrlFormatter::class)->href();
@@ -58,7 +72,7 @@ class ShareHandler extends YesWikiHandler implements RegisteredHandler
 
             ['href' => $this->getService(UrlFormatter::class)->href('sendmail'), 'icon' => 'mail', 'label' => _t('TEMPLATE_SHARE_MAIL')],
         ];
-        $html = $this->qrCode();
+        $html = $this->qrCode() . $this->shareLinksEntry($tag);
         $html .= '<div class="yw-share-buttons">' . "\n";
         foreach ($targets as $target) {
             $external = str_starts_with($target['href'], 'https://');

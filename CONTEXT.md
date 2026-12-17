@@ -65,12 +65,28 @@ _Avoid_: "dark theme" / "dark preset" (it is neither a theme nor a Preset — co
 A per-field (not per-page) read/write access-control list, using the same ACL syntax as page-level Metadata ACLs. Already implemented for bazar entry fields (`read_access`/`write_access` attributes, `src/Content/Field/BazarField.php`, enforced by `canRead()`/`canEdit()`); this rewrite extends it to `users`-type Content, where it hides sensitive fields (e.g. the hashed password) that otherwise live in the same versioned `body` as everything else, rather than carving those fields into a separate non-versioned table.
 _Avoid_: Private field, restricted field (both used informally in existing bazar code/UI, but "Field ACL" is the precise mechanism name).
 
+**Share link**:
+A signed address that lets whoever holds it read one page or entry, until it expires or its owner revokes it (ADR-0032). Beside ACLs, never inside them: it is a triple on the Content's tag, not Metadata, so reverting a page cannot revive a revoked link. Opens the current version only, without comments, history or restricted fields. A write link also edits the content under a typed name, and gives no other right of `write`.
+_Avoid_: public link (the page is not public), token in the interface, the page's normal address shared from `/PageName/share`.
+
+**Suggestion**:
+A change to existing Content, waiting for somebody with `write` to accept or refuse it. Whoever is in the `suggest` list and has no `write` can send one, and only one per Content. It holds the changed fields with their starting values, and is a triple on the Content's tag, so nothing is published and no revision exists before the decision. On an entry it goes field by field: somebody with `write` on the entry, but not on one field whose `suggest_access` includes them, publishes the rest and suggests that field in the same save. Accepting a field takes `write` on that field too; the others stay pending. A file sent with a suggestion is a file Content with closed rights: only its sender and whoever decides may download it, until it is opened by the acceptance or deleted by the refusal. The revision that publishes it carries the name of whoever suggested, with a credit naming whoever accepted. Once decided, it keeps the decision and loses its texts, and goes after 90 days.
+_Avoid_: draft, moderation a posteriori (nothing is published first).
+
+**Proposed entry**:
+An entry that does not exist yet, sent by somebody in the form's `propose_access` who is not in its `create_access`. It is a triple holding its values, on its parent entry's tag, or on the form's when it names none. Whoever may write that Content publishes or refuses it whole. It has no tag and no `pages` row before that, so no list, search, feed or export knows it. The accepted entry belongs to whoever proposed it, with a credit naming the reviewer. A person can have several.
+_Avoid_: draft, pending entry, moderation.
+
+**Share credit**:
+Who saved a revision through a write Share link: the name they typed, always shown as unverified, and the link they held. A triple on the Content's tag, beside the revision's `user`, never in it.
+_Avoid_: author, user (both mean an account).
+
 **Form template**:
 The JSON array of field objects stored under `template` in a form's body — the schema of the inputs filled when creating that form's Content, and nothing else. Since ticket 10 that Content may be a page, a user or a file as well as an entry, and some of its fields may be locked (see **Locked field**) — what has _not_ widened is what a template is for. Attribute keys are the `FIELD_*` constant names of the handling field class. Form-level behavior (title computation, entry ACLs, presentation, account creation, bookmarklet) never lives here — those are Form properties.
 _Avoid_: `***` syntax (legacy, read-only), `bn_template` (renamed), "prepared json" (ambiguous — see Prepared fields), pseudo-field / special field (retired concept).
 
 **Form property**:
-A named key in a form's body holding form-level configuration: identity (`id`, `label`, `description`, `lang`), behavior (`entry_title_template`, `entry_read_access`, `entry_write_access`, `entry_comment_access`, `entry_permit_activate_comments`, `entry_creates_user`, `entry_bookmarklet`), presentation (`entry_metadatas`), and the legacy-carried `sem_*`, `only_one_entry*`, `activitypub_*`, `condition`. Plain-English names; the `bn_` prefix is retired. Which ones apply depends on the Content type: `entry_creates_user` and `entry_bookmarklet` describe visitor submissions, so a built-in type drops them (on read as well as on write) and the designer does not offer them; `entry_title_template` defaults to one of the type's own locked fields rather than to the bazar `{{bf_titre}}` convention.
+A named key in a form's body holding form-level configuration: identity (`id`, `label`, `description`, `lang`), behavior (`entry_title_template`, `entry_read_access`, `entry_write_access`, `entry_comment_access`, `entry_suggest_access`, `create_access` (who may add an entry, everybody when empty), `propose_access` (who may only propose one, nobody when empty), `propose_parent_field`, `entry_permit_activate_comments`, `entry_creates_user`, `entry_bookmarklet`), presentation (`entry_metadatas`), and the legacy-carried `sem_*`, `only_one_entry*`, `activitypub_*`, `condition`. Plain-English names; the `bn_` prefix is retired. Which ones apply depends on the Content type: `entry_creates_user`, `entry_bookmarklet` and `create_access` describe visitor submissions, so a built-in type drops them (on read as well as on write) and the designer does not offer them; `entry_title_template` defaults to one of the type's own locked fields rather than to the bazar `{{bf_titre}}` convention.
 _Avoid_: `bn_*` keys (renamed), pseudo-fields (form behavior stored as fake template fields — retired).
 
 **Content title**:

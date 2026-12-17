@@ -1,0 +1,14 @@
+{% autoescape false %}
+{{ intro }}
+{% for line in lines %}
+
+{{ line }}
+{% endfor %}
+{% if message %}
+
+{{ _t('SUGGESTION_MAIL_MESSAGE') }}
+{{ message }}
+{% endif %}
+
+{{ linkLabel }} {{ link }}
+{% endautoescape %}

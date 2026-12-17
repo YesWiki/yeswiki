@@ -54,7 +54,7 @@ class MaintenanceTasksTest extends YesWikiTestCase
 {
     private const NOW = '2026-10-23 12:00:00';
 
-    private const STEPS = ['revisions', 'journal', 'recovery-keys', 'activation-keys', 'bot-guard', 'sessions'];
+    private const STEPS = ['revisions', 'journal', 'recovery-keys', 'activation-keys', 'bot-guard', 'sessions', 'share-links'];
 
     private const NOT_HOUSEKEEPING = ['queue-prune', ArchiveSchedule::TASK_ID, PurgeTrash::TASK_ID];
 
@@ -332,6 +332,6 @@ class MaintenanceTasksTest extends YesWikiTestCase
             }
         };
 
-        (new PurgeRevisionsHandler($config, $db, $hibernation))(new PurgeRevisions());
+        (new PurgeRevisionsHandler($config, $db, $hibernation, self::getWiki()->services->get(\YesWiki\Identity\Service\ShareCredits::class)))(new PurgeRevisions());
     }
 }

@@ -91,4 +91,9 @@ class OpeningHoursField extends BazarField
 
         return $names;
     }
+
+    public function acceptsSuggestions(): bool
+    {
+        return true;
+    }
 }

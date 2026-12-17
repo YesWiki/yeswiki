@@ -46,6 +46,13 @@
         </nav>
     {% endif %}
 
+    {% if suggestionCount|default(0) > 0 %}
+        <p class="yw-alert yw-alert--info">
+            {{ icon('bulb') }}
+            <a href="{{ linksuggestions }}">{{ suggestionCount == 1 ? _t('SUGGESTIONS_WAITING_ONE') : _t('SUGGESTIONS_WAITING', {count: suggestionCount}) }}</a>
+        </p>
+    {% endif %}
+
     <div class="yw-page-info">
         <div class="yw-page-info__facts">
 
@@ -58,7 +65,7 @@
                            href="{{ linkedit }}"
                            title="{{ editLabel ~ ' ' ~ page }}">
                             {{ icon('pencil') }}
-                            <span>{{ _t("TEMPLATE_EDIT") }}</span>
+                            <span>{{ suggests|default(false) ? editLabel : _t("TEMPLATE_EDIT") }}</span>
                         </a>
                     {% endif %}
                     {% if userIsAdmin and linkduplicate is defined %}

@@ -13,6 +13,8 @@ use YesWiki\Content\Exception\EntryValidationException;
 use YesWiki\Content\Exception\ParsingMultipleException;
 use YesWiki\Content\Exception\TagAlreadyUsedException;
 use YesWiki\Content\Field\BazarField;
+use YesWiki\Content\Field\CalcField;
+use YesWiki\Content\Field\EmailField;
 use YesWiki\Identity\Service\AccountJustCreated;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\AuthenticationService;
@@ -438,7 +440,7 @@ class EntryManager
         if ($this->hibernationService->isWikiHibernated()) {
             throw new \Exception(_t('WIKI_IN_HIBERNATION'));
         }
-        if (!$this->aclService->hasAccess('write', $tag)) {
+        if (!$this->aclService->maySaveContent((string)$tag)) {
             throw new \Exception(_t('BAZ_ERROR_EDIT_UNAUTHORIZED'));
         }
 
@@ -485,6 +487,122 @@ class EntryManager
 
         $isExternalEntry = !empty($this->tripleStore->getMatching($data['tag'], TripleStore::SOURCE_URL_URI, null, '=', '=', ''));
         $this->announce('entry.updated', $form, $data, $isExternalEntry, $wasPublic);
+
+        return $data;
+    }
+
+    /**
+     * Publishes the accepted fields of a suggestion in one revision carrying its author's name; the values are stored as they are, already formatted.
+     *
+     * @param array<string, array{from: mixed, to: mixed}> $changes
+     */
+    public function publishSuggestion(string $tag, array $changes, string $author, bool $corrected): void
+    {
+        if (!$this->aclService->hasAccess('write', $tag)) {
+            throw new \Exception(_t('BAZ_ERROR_EDIT_UNAUTHORIZED'));
+        }
+        $previous = $this->decode($this->pageManager->getOne($tag, null, false, true)['body'] ?? null);
+        $form = empty($previous['form_id']) ? null : $this->container->get(FormManager::class)->getOne($previous['form_id']);
+        if (empty($previous) || empty($form)) {
+            throw new \Exception("cannot update entry '{$tag}': it does not exist");
+        }
+        $wasPublic = $this->container->get(PublicEntries::class)->isPublic($tag);
+
+        $posted = $_REQUEST;
+        $_REQUEST = [];
+        try {
+            $data = $this->conditionsChecker->clearHiddenValues($form, Suggestions::applied($previous, $changes));
+            foreach ($form['prepared'] as $field) {
+                if ($field instanceof CalcField || $field instanceof EmailField) {
+                    $data = array_merge($data, $field->formatValuesBeforeSave($data));
+                }
+            }
+            $sendmail = $this->removeSendmail($data);
+            $data['tag'] = $tag;
+            $data['title'] = $this->container->get(FormPropertiesService::class)->computeTitle($form, $data);
+        } finally {
+            $_REQUEST = $posted;
+        }
+        $data['updated_at'] = date('Y-m-d H:i:s', time());
+        $this->refuseMissingValues($form, $data, $previous);
+        $this->validate($data, self::VALIDATE_FLAG_TITLE | self::VALIDATE_FLAG_FORM_ID);
+
+        if ($this->pageManager->saveSuggestion($tag, $data, $author, $corrected) !== 0) {
+            throw new \Exception(_t('BAZ_ERROR_EDIT_UNAUTHORIZED'));
+        }
+
+        $this->sendMailToNotifiedEmails($sendmail, $data, false, $previous);
+        if ($this->params->get('BAZ_ENVOI_MAIL_ADMIN')) {
+            $this->notifier()->notifyAdmins($data, false);
+        }
+        $isExternalEntry = !empty($this->tripleStore->getMatching($tag, TripleStore::SOURCE_URL_URI, null, '=', '=', ''));
+        $this->announce('entry.updated', $form, $data, $isExternalEntry, $wasPublic);
+    }
+
+    /**
+     * Creates the entry a person proposed and the signed-in one accepted: its proposed values are stored as they are, the other fields take what the reviewer posted.
+     *
+     * @param array<string, mixed>   $form
+     * @param array<string, mixed>   $data
+     * @param array<string, mixed>   $posted
+     * @param callable(string): void $saved  called with the entry's tag once it is stored, before anybody is told
+     *
+     * @return array<string, mixed> the entry as it was stored
+     */
+    public function createProposed(array $form, array $data, array $posted, string $author, bool $corrected, callable $saved): array
+    {
+        $formProperties = $this->container->get(FormPropertiesService::class);
+        $request = $_REQUEST;
+        $_REQUEST = [];
+        try {
+            $data['form_id'] = (string)$form['id'];
+            foreach ($form['prepared'] as $field) {
+                if (!$field instanceof BazarField || empty($field->getPropertyName())) {
+                    continue;
+                }
+                $name = (string)$field->getPropertyName();
+                if ($field instanceof CalcField || $field instanceof EmailField) {
+                    $formatted = $field->formatValuesBeforeSave($data);
+                } elseif ($field->acceptsProposals()) {
+                    continue;
+                } elseif ($field->canEdit([])) {
+                    $formatted = $field->formatValuesBeforeSave($data + array_diff_key($posted, ['tag' => true]));
+                } else {
+                    $formatted = $field->isEmpty($field->getDefault()) ? [] : [$name => $field->getDefault()];
+                }
+                foreach ($formatted['fields-to-remove'] ?? [] as $gone) {
+                    unset($data[$gone]);
+                }
+                $data = array_merge($data, array_diff_key($formatted, ['fields-to-remove' => true]));
+            }
+            $sendmail = $this->removeSendmail($data);
+            $data = $this->removeUnknownFields($data['form_id'], $this->conditionsChecker->clearHiddenValues($form, $data));
+            $data['title'] = $formProperties->computeTitle($form, $data);
+        } finally {
+            $_REQUEST = $request;
+        }
+        $this->refuseMissingValues($form, $data, []);
+        $this->validate($data, self::VALIDATE_FLAG_TITLE | self::VALIDATE_FLAG_FORM_ID);
+
+        $tag = $formProperties->generateTag($data['title']);
+        $now = date('Y-m-d H:i:s', time());
+        $data = ['tag' => $tag, 'created_at' => $now, 'updated_at' => $now, 'status' => $this->aclService->isAdmin() ? '1' : $this->params->get('BAZ_ETAT_VALIDATION')] + $data;
+        $this->container->get(EntryDateService::class)->followId($tag);
+        if ($this->pageManager->saveProposed($tag, $data, $author, $corrected) !== 0) {
+            throw new \Exception(_t('BAZ_ERROR_EDIT_UNAUTHORIZED'));
+        }
+        $this->pageManager->cacheType($tag, PageType::ENTRY);
+        $this->authenticationService->runAs($author, function () use ($formProperties, $form, $data): void {
+            $formProperties->applyEntryAcls($form, $data, true);
+            $formProperties->applyEntryMetadatas($form, $data);
+        });
+        $saved($tag);
+
+        $this->sendMailToNotifiedEmails($sendmail, $data, true);
+        if ($this->params->get('BAZ_ENVOI_MAIL_ADMIN')) {
+            $this->notifier()->notifyAdmins($data, true);
+        }
+        $this->announce('entry.created', $form, $data, false);
 
         return $data;
     }
@@ -767,27 +885,51 @@ class EntryManager
         $data = $this->removeUnknownFields($data['form_id'], $data);
 
         $data = $this->conditionsChecker->clearHiddenValues($form, $data);
+        $this->refuseMissingValues($form, $data, $previousData);
+
+        return $data;
+    }
+
+    /**
+     * The required fields these values leave empty, out of those shown.
+     *
+     * @param array<string, mixed> $form
+     * @param array<string, mixed> $data
+     *
+     * @return array<string, string> their labels, by the key they store under
+     */
+    public function missingValues(array $form, array $data): array
+    {
         $hidden = $this->conditionsChecker->hiddenPropertyNames($form, $data);
         $missing = [];
-        foreach ($form['prepared'] as $vBazarField) {
-            if ($vBazarField instanceof BazarField) {
-                $vPropertyName = $vBazarField->getPropertyName();
+        foreach ($form['prepared'] as $field) {
+            $name = $field instanceof BazarField ? (string)$field->getPropertyName() : '';
+            if ($name !== '' && $field->isRequired() && !in_array($name, $hidden, true) && $field->isEmpty($data[$name] ?? null)) {
+                $missing[$name] = $field->getLabel() ?: $name;
+            }
+        }
 
-                if (!empty($vPropertyName)
-                    && $vBazarField->isRequired()
-                    && !in_array($vPropertyName, $hidden, true)
-                    && $vBazarField->isEmpty($data[$vPropertyName] ?? null)
-                    && !($previousData && $vBazarField->isEmpty($previousData[$vPropertyName] ?? null))
-                ) {
-                    $missing[$vPropertyName] = $vBazarField->getLabel() ?: $vPropertyName;
-                }
+        return $missing;
+    }
+
+    /**
+     * Refuses an entry without a required value, unless it already lacked it.
+     *
+     * @param array<string, mixed> $form
+     * @param array<string, mixed> $data
+     * @param array<string, mixed> $previousData
+     */
+    private function refuseMissingValues(array $form, array $data, array $previousData): void
+    {
+        $missing = $this->missingValues($form, $data);
+        foreach ($previousData === [] ? [] : $form['prepared'] as $field) {
+            if ($field instanceof BazarField && $field->isEmpty($previousData[(string)$field->getPropertyName()] ?? null)) {
+                unset($missing[(string)$field->getPropertyName()]);
             }
         }
         if (!empty($missing)) {
             throw new EntryValidationException(_t('BAZ_CHAMPS_REQUIS') . ' : ' . implode(', ', $missing));
         }
-
-        return $data;
     }
 
     /**

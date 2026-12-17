@@ -7,6 +7,15 @@ const visibilityOptions = {
   '@admins': _t('MEMBER_OF_GROUP', { groupName: 'admin' }),
 }
 
+/** Suggesting needs an account, so "everyone" is not offered. */
+function suggestOptions(groupOptions = {}) {
+  return {
+    '+': _t('IDENTIFIED_USERS'),
+    '@admins': _t('MEMBER_OF_GROUP', { groupName: 'admin' }),
+    ...groupOptions,
+  }
+}
+
 let formAndListIds = { forms: {}, lists: {} }
 let listAndFormUserValues = {}
 
@@ -53,6 +62,7 @@ export function refreshDesignerData(container) {
   })
   replaceEntries(readConf.options, { ...visibilityOptions, ...groupOptions })
   replaceEntries(writeConf.options, { ...visibilityOptions, ...groupOptions })
+  replaceEntries(suggestConf.options, suggestOptions(groupOptions))
   replaceEntries(linkedFormConf.options, { ...formAndListIds.forms })
   replaceEntries(selectConf.linked_object.options, {
     '': '',
@@ -74,6 +84,14 @@ export const writeConf = {
   options: { ...visibilityOptions },
   multiple: true,
   exclusive: ['*', '+'],
+}
+
+export const suggestConf = {
+  label: _t('BAZ_FORM_EDIT_CAN_BE_SUGGESTED_BY'),
+  options: suggestOptions(),
+  multiple: true,
+  exclusive: ['+'],
+  description: _t('BAZ_FORM_EDIT_CAN_BE_SUGGESTED_BY_HINT'),
 }
 
 export const linkedFormConf = {
@@ -197,6 +215,7 @@ export const selectConf = {
   hint: { label: _t('BAZ_FORM_EDIT_HELP'), value: '' },
   read_access: readConf,
   write_access: writeConf,
+  suggest_access: suggestConf,
 }
 
 export const entriesDisplayConf = {

@@ -4,6 +4,7 @@ namespace YesWiki\Admin\Message;
 
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 use YesWiki\Content\Service\PageManager;
+use YesWiki\Identity\Service\ShareCredits;
 use YesWiki\Kernel\Service\DbService;
 use YesWiki\Kernel\Service\HibernationService;
 use YesWiki\Kernel\Service\RuntimeConfig;
@@ -19,6 +20,7 @@ final class PurgeRevisionsHandler
         private readonly RuntimeConfig $config,
         private readonly DbService $dbService,
         private readonly HibernationService $hibernation,
+        private readonly ShareCredits $credits,
     ) {
     }
 
@@ -50,8 +52,8 @@ final class PurgeRevisionsHandler
             return;
         }
 
-        $this->dbService->query(
-            "DELETE FROM {$pages} WHERE id IN (" . implode(', ', array_map(static fn (array $row): int => (int)$row['id'], $ids)) . ')'
-        );
+        $deleted = array_map(static fn (array $row): int => (int)$row['id'], $ids);
+        $this->dbService->query("DELETE FROM {$pages} WHERE id IN (" . implode(', ', $deleted) . ')');
+        $this->credits->forget($deleted);
     }
 }

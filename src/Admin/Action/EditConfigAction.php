@@ -2,8 +2,8 @@
 
 namespace YesWiki\Admin\Action;
 
-use YesWiki\Files\Service\LocalFiles;
 use YesWiki\Core\YesWikiAction;
+use YesWiki\Files\Service\LocalFiles;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\BotGuard;
 use YesWiki\Kernel\Component\Category;
@@ -83,6 +83,7 @@ class EditConfigAction extends YesWikiAction implements RegisteredAction, Provid
         'default_read_acl' => 'access',
         'default_write_acl' => 'access',
         'default_comment_acl' => 'access',
+        'default_suggest_acl' => 'access',
         'comments_activated' => 'access',
         'comments_handler' => 'access',
         'allow_doubleclic' => 'access',

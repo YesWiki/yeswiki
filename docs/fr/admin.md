@@ -167,6 +167,36 @@ celui-ci, une fenêtre pop-up va vous permettre de gérer les droits en lecture 
 - un module de gestion des droits des utilisateurs par groupe a été créé
 - un module de gestion du droit d'accès aux pages en masse a été créé
 
+##### Partager une page privée avec un lien
+
+Le propriétaire d'une page ou d'une fiche, et les admins, peuvent créer des
+**liens de partage** en bas de l'écran des permissions. Toute personne qui a le
+lien peut lire ce contenu et ses fichiers joints, sans avoir de compte.
+
+- **Type.** Un lien de lecture montre le contenu. Un lien d'écriture permet aussi
+  de le modifier, mais pas de le supprimer, ni de changer ses droits ou sa mise
+  en page.
+- **Durée.** 1 jour, 1 ou 2 semaines, 1 mois, 3 mois, jusqu'à une date, ou sans
+  limite.
+- **Plusieurs liens.** Donnez un nom à chacun, par exemple « Relecture par la
+  mairie », pour pouvoir en révoquer un sans couper les autres.
+- **Prolonger.** L'adresse ne change pas. Un lien expiré reste dans la liste
+  pendant 30 jours pour pouvoir être prolongé.
+- **Révoquer.** Le lien cesse de marcher tout de suite, même pour les personnes
+  qui ont déjà ouvert la page.
+
+La personne qui modifie par un lien tape son nom avant d'enregistrer. L'historique
+l'affiche avec la mention « non vérifié » et le nom du lien, car rien ne prouve
+qui elle est. Si le lien expire pendant qu'elle écrit, rien n'est enregistré, mais
+son texte reste à l'écran pour être copié.
+
+Une fois par jour, le propriétaire reçoit un courriel qui liste les modifications
+faites par ses liens. Si le contenu n'a pas de propriétaire joignable, ce sont les
+admins qui le reçoivent.
+
+Les pages incluses, les fiches listées, les champs réservés, les commentaires et
+l'historique restent masqués.
+
 ### Gestion des droits par utilisateurice ou par groupe
 
 La gestion utilisateur par utilisateur est très fine MAIS présente quelques
@@ -979,6 +1009,15 @@ voir d'autres façons de gérer les droits d'accès, voir le paragraphe
 - **Droits de commentaires par défaut des pages (comments-closed pour fermés, \*
   pour tous, + pour personnes identifiées, @admins pour groupe admin) -
   default_comment_acl** :
+- **Droits par défaut pour suggérer une modification - default_suggest_acl** :
+  vide, personne ne peut suggérer. Avec `+`, les personnes identifiées qui n'ont
+  pas le droit d'écriture peuvent proposer une modification. Une page peut
+  toujours dire « Personne » dans ses droits.
+  Les personnes qui ont le droit d'écriture acceptent ou refusent chaque
+  suggestion à l'adresse `NomDeLaPage/suggestions`. Le ou la propriétaire reçoit
+  un courriel quand une suggestion arrive, puis un seul rappel si elle attend
+  depuis plus de 7 jours. L'écran `dashboard/suggestions` rassemble ce qu'on a à
+  valider et ce qu'on a suggéré.
 - **Commentaires activés (true ou false) - comments_activated** :
 - **Mot de passe demandé pour modifier les pages (voir doc gestion des spams) -
   password_for_editing** : ce paramètre permet de demander un mot de passe AVANT

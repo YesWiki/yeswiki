@@ -1,0 +1,7 @@
+<div class="yw-alert yw-alert--danger">{{ _t('UNSAVED_TEXT') }}</div>
+{% for written in texts %}
+  <div class="yw-form-group">
+    <label class="yw-form-label" for="unsaved-text-{{ loop.index }}">{{ written.label }}</label>
+    <textarea class="yw-input" id="unsaved-text-{{ loop.index }}" rows="{{ written.text|length > 200 ? 15 : 2 }}" readonly>{{ written.text }}</textarea>
+  </div>
+{% endfor %}

@@ -12,10 +12,12 @@ use YesWiki\Content\Exception\TrashedTagException;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\AuthenticationService;
 use YesWiki\Identity\Service\Guard;
+use YesWiki\Identity\Service\ShareCredits;
+use YesWiki\Identity\Service\ShareLinks;
 use YesWiki\Identity\Service\SignIn\AccountLinkKeys;
 use YesWiki\Identity\Service\UserManager;
-use YesWiki\Kernel\Routing\ReservedTags;
 use YesWiki\Kernel\Database\SqlParameters;
+use YesWiki\Kernel\Routing\ReservedTags;
 use YesWiki\Kernel\Service\CachesTheDatabase;
 use YesWiki\Kernel\Service\DbService;
 use YesWiki\Kernel\Service\EventDispatcher;
@@ -669,6 +671,26 @@ class PageManager implements CachesTheDatabase
     }
 
     /**
+     * Saves a suggestion the signed-in person accepts: their rights are checked, and the revision carries its author's name.
+     *
+     * @param array<array-key, mixed> $body
+     */
+    public function saveSuggestion(string $tag, array $body, string $author, bool $corrected): int
+    {
+        return $this->store($tag, $body, '', false, null, null, null, false, null, ['author' => $author, 'corrected' => $corrected]);
+    }
+
+    /**
+     * Saves the entry a proposal becomes: it belongs to whoever proposed it, and its credit names the signed-in person.
+     *
+     * @param array<array-key, mixed> $body
+     */
+    public function saveProposed(string $tag, array $body, string $author, bool $corrected): int
+    {
+        return $this->store($tag, $body, '', true, null, PageType::ENTRY, null, false, null, ['author' => $author, 'corrected' => $corrected]);
+    }
+
+    /**
      * Saves an account page with the provider link its body carries, the one write allowed to change it.
      *
      * @param array<array-key, mixed> $body
@@ -679,15 +701,16 @@ class PageManager implements CachesTheDatabase
     }
 
     /**
-     * @param string                     $tag
-     * @param array<array-key, mixed>    $body
-     * @param string                     $parent
-     * @param bool                       $bypass_acls
-     * @param string|null                $forcedDate
-     * @param array<string, string>|null $acls
-     * @param array<string, mixed>|null  $metadata
+     * @param string                                      $tag
+     * @param array<array-key, mixed>                     $body
+     * @param string                                      $parent
+     * @param bool                                        $bypass_acls
+     * @param string|null                                 $forcedDate
+     * @param array<string, string>|null                  $acls
+     * @param array<string, mixed>|null                   $metadata
+     * @param array{author: string, corrected: bool}|null $suggestion
      */
-    private function store($tag, array $body, $parent, $bypass_acls, $forcedDate, ?string $type, ?array $acls, bool $setsAccountLink, ?array $metadata = null): int
+    private function store($tag, array $body, $parent, $bypass_acls, $forcedDate, ?string $type, ?array $acls, bool $setsAccountLink, ?array $metadata = null, ?array $suggestion = null): int
     {
         if ($this->hibernationService->isWikiHibernated()) {
             throw new \Exception(_t('WIKI_IN_HIBERNATION'));
@@ -702,12 +725,19 @@ class PageManager implements CachesTheDatabase
         if ($this->isTrashed((string)$tag)) {
             throw new TrashedTagException(_t('TRASH_SAVE_REFUSED', ['tag' => $tag]));
         }
-        $user = $this->authenticationService->getLoggedUserName();
+        $reviewer = $this->authenticationService->getLoggedUserName();
+        $user = $suggestion['author'] ?? $reviewer;
 
         $rights = $bypass_acls || ($parent ? $this->aclService->hasAccess(
             'comment',
             $parent
-        ) : $this->aclService->hasAccess('write', $tag));
+        ) : $this->aclService->maySaveContent((string)$tag));
+        $shared = $bypass_acls || $parent || $this->aclService->hasAccess('write', $tag)
+            ? null
+            : $this->container->get(ShareLinks::class)->signedEdit((string)$tag);
+        if ($shared !== null) {
+            $metadata = null;
+        }
 
         if ($rights) {
             $initialMetadata = null;
@@ -764,11 +794,23 @@ class PageManager implements CachesTheDatabase
                 $initialMetadata,
                 $oldPage,
                 $parent,
-                $forcedDate
+                $forcedDate,
+                $shared,
+                $suggestion,
+                $reviewer
             ): void {
                 $this->dbService->query('UPDATE' . $this->dbService->prefixTable('pages') . "SET latest = 'N' WHERE tag = ?", [$tag]);
 
                 $this->insertRevision($tag, $owner, $user, $body, $type, $initialMetadata, $oldPage, $parent, $forcedDate);
+                if ($shared !== null || $suggestion !== null) {
+                    $saved = $this->dbService->loadSingle('SELECT id FROM' . $this->dbService->prefixTable('pages') . "WHERE tag = ? AND latest = 'Y'", [$tag]);
+                    $credits = $this->container->get(ShareCredits::class);
+                    if ($suggestion !== null) {
+                        $credits->recordDecision((string)$tag, (int)($saved['id'] ?? 0), $reviewer, $suggestion['corrected']);
+                    } elseif ($shared !== null) {
+                        $credits->record((string)$tag, (int)($saved['id'] ?? 0), $shared);
+                    }
+                }
             });
 
             unset($this->pageCache[$tag]);
@@ -777,7 +819,7 @@ class PageManager implements CachesTheDatabase
             $this->aclService->forget($tag);
             $this->ownersCache[$tag] = $owner;
 
-            $this->journal()->audit(empty($oldPage) ? 'content.create' : 'content.update', $tag, ['type' => $type]);
+            $this->journal()->audit(empty($oldPage) ? 'content.create' : 'content.update', $tag, ['type' => $type] + ($shared === null ? [] : ['link' => $shared['link']]) + ($suggestion === null ? [] : ['suggested_by' => $suggestion['author']]));
 
             $errors = $this->eventDispatcher->yesWikiDispatch(empty($oldPage) ? 'page.created' : 'page.updated', [
                 'id' => $tag,

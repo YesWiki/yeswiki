@@ -1,0 +1,6 @@
+<div class="yw-suggested-field" data-yw-suggesting>
+  {{ input|raw }}
+  {% if marked %}
+    <p class="yw-form-hint">{{ icon('bulb') }} {{ _t('SUGGESTION_FIELD_WAITS') }}</p>
+  {% endif %}
+</div>

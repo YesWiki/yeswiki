@@ -1231,28 +1231,6 @@ body {
   margin-right: var(--yw-space-sm-x);
 }
 
-.acl-advanced {
-  display: none;
-}
-
-.acl-single-container {
-  margin-bottom: var(--yw-space-md-y);
-  display: flex;
-  align-items: center;
-}
-
-.acl-single-container label {
-  width: 180px;
-}
-
-.acl-single-container input {
-  width: calc(100% - 185px) !important;
-}
-
-.edit-acl-container label {
-  font-weight: normal;
-}
-
 .switch,
 .switch * {
   -webkit-tap-highlight-color: transparent;
@@ -5785,6 +5763,31 @@ figcaption * {
   display: block;
 }
 
+.yw-suggestion__files img {
+  display: block;
+  max-width: min(100%, 20rem);
+  max-height: 15rem;
+}
+
+.yw-suggestion__text {
+  max-height: 24rem;
+  overflow: auto;
+  padding: var(--yw-space-sm-y) var(--yw-space-sm-x);
+  border: 1px solid var(--yw-border);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.yw-suggestion__text ins {
+  color: var(--yw-on-success);
+  background-color: var(--yw-success);
+}
+
+.yw-suggestion__text del {
+  color: var(--yw-on-danger);
+  background-color: var(--yw-danger);
+}
+
 .yw-acl__audience,
 .yw-acl__members {
   display: flex;
@@ -5793,6 +5796,8 @@ figcaption * {
   gap: var(--yw-space-sm-y) var(--yw-space-md-x);
 }
 
+.yw-alert[hidden],
+.yw-input[hidden],
 .yw-acl__members[hidden],
 .yw-acl__guided[hidden],
 .yw-acl__advanced[hidden] {

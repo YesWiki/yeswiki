@@ -24,7 +24,7 @@ class EditZone
     public function href(string $tag = '', bool $iframe = false, bool $included = false): ?string
     {
         $tag = $tag === '' ? (string)$this->pageContext->getTag() : $tag;
-        if ($this->pageContext->getMethod() !== 'show' || !$this->acls->hasAccess('write', $tag)) {
+        if ($this->pageContext->getMethod() !== 'show' || !$this->acls->mayEditContent($tag)) {
             return null;
         }
         $user = $this->authentication->getLoggedUser();

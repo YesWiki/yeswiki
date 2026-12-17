@@ -124,7 +124,6 @@ return [
     'DASHBOARD_ADMIN_CONFIG' => 'Fișier de configurare',
     'DASHBOARD_ADMIN_UPDATES' => 'Actualizări și extensii',
     'DASHBOARD_ADMIN_BACKUPS' => 'Copii de siguranță',
-    'ADMIN_PERMISSIONS_PAGES' => 'Drepturile paginilor',
     'ADMIN_PERMISSIONS_ACTIONS' => 'Drepturile acțiunilor',
     'ADMIN_PERMISSIONS_HANDLERS' => 'Drepturile handlerelor',
     'DASHBOARD_ADMIN_LOGS' => 'Jurnal',
@@ -1391,7 +1390,6 @@ La cea mai mică îndoială, deschide acest formular într-o pagină dedicată f
     'UNKNOWN' => 'Necunoscut',
     'DESCRIPTION' => 'Descriere',
     'YOU_DONT_OWN_ANY_PAGE' => 'Nu sunteți proprietarul niciunei pagini',
-    'ACLS_RIGHTS_WERE_SUCCESFULLY_CHANGED' => 'Drepturile au fost modificate cu succes',
     'EDIT_NO_CHANGE_MSG' => 'Această pagină nu a fost salvată deoarece nu a suferit modificări.',
     'COMMENT_NOT_ENOUGH_RIGHTS' => 'Nu aveți drepturi suficiente pentru a comenta.',
     'THEME_MANAGER_THEME_FOLDER' => 'Dosarul temei ',
@@ -1435,7 +1433,6 @@ La cea mai mică îndoială, deschide acest formular într-o pagină dedicată f
     'REVISION_IS_ARCHIVE_OF_TAG_ON_TIME' => 'Aceasta este o versiune arhivată a {link} la {time}',
     'CREATED' => 'creat',
     'USER_NOT_ALLOWED_TO_COMMENT' => 'Nu vă aflați într-un grup căruia i se permite să lase comentarii.',
-    'ACLS_LIST_OF_ACLS' => 'Lista de drepturi separate prin virgulă',
     'DEFINE' => 'Definește',
     'YW_YOU_ARE_NOW_OWNER_OF_PAGE' => 'Acum sunteți proprietarul acestei pagini',
     'ADVANCED_CONFIGURATION' => '+ Configurație avansată',
@@ -1543,7 +1540,6 @@ La cea mai mică îndoială, deschide acest formular într-o pagină dedicată f
     'FAVORITES_LINK' => 'Link',
     'LAST COMMENT' => 'Ultimul comentariu',
     'EDIT_CONFIG_HINT_WAKKA_NAME' => 'Titlul wiki-ului tău',
-    'ACLS_FOR_SELECTED_PAGES' => 'Acțiuni pentru paginile bifate mai sus',
     'YOU_ARENT_LOGGED_IN' => 'Nu sunteți autentificat',
     'ADMIN_BACKUPS_CREATING' => 'Crearea unui backup',
     'ADMIN_BACKUPS_CREATE' => 'Creați o copie de rezervă',
@@ -1558,7 +1554,6 @@ La cea mai mică îndoială, deschide acest formular într-o pagină dedicată f
     'MY_YESWIKI_SITE' => 'Site-ul meu YesWiki',
     'USER_PASSWORD_TOO_SHORT' => 'Parola prea scurtă',
     'ADMIN_BACKUPS_MESSAGE_WRITABLE_FILE' => 'există probleme cu drepturile de scriere a fișierelor.',
-    'YW_ACLS_READ' => 'Drepturi de citire (* pentru toți, + persoane identificate, @admins grup admin)',
     'YW_NEW_OWNER' => ' și schimbarea proprietarului. Proprietar nou: ',
     'EDIT_CONFIG_HINT_PASSWORD_FOR_EDITING' => 'Parola necesară pentru a edita pagini (consultați documentația privind gestionarea spamului)',
     'EDIT_CONFIG_HINT_PASSWORD_FOR_EDITING_MESSAGE' => 'Mesaj informativ pentru solicitarea parolei (vezi documentația privind gestionarea spamului)',
@@ -1596,7 +1591,6 @@ La cea mai mică îndoială, deschide acest formular într-o pagină dedicată f
     'LATEST_CHANGES_ON' => 'Ultimele modificări pe',
     'PASSWORDS_NOT_IDENTICAL' => 'Parolele nu erau identice',
     'YOUR_MODIFIED_PAGES_ORDERED_BY_NAME' => 'Lista paginilor pe care le-ați modificat, sortate alfabetic',
-    'YW_ACLS_WRITE' => 'Drepturi de scriere (* pentru toți, + persoane identificate, @admins grup admin)',
     'SUCCESS_RESTORE_REVISION' => 'Versiunea a fost restaurată',
     'INCORRECT_ROOT_PAGE_NAME' => 'Numele paginii de pornire trebuie să conțină numai litere neaccentuate, cifre, \'_\', \'-\' sau \'.\'',
     'CONFIGURATION_FILE_NOT_CREATED' => 'nu a putut fi creat',
@@ -1639,7 +1633,6 @@ La cea mai mică îndoială, deschide acest formular într-o pagină dedicată f
     'USERSTABLE_USER_NOT_DELETED' => 'Utilizatorul "{username}" nu a fost șters.',
     'NO_CSRF_TOKEN_ERROR' => 'Eroare de proiectare a site-ului: Formularul de depunere nu conținea tokenul unic de identificare necesar pentru mecanismele de securitate internă.',
     'KEYWORDS' => 'Cuvinte cheie',
-    'ACLS_SELECT_PAGES_TO_MODIFY' => 'Bifați paginile pe care doriți să le modificați și alegeți o acțiune în partea de jos a paginii',
     'SEARCH_FOR_DATABASE' => 'Căutarea bazei de date',
     'CHECKING_THE_ADMIN_PASSWORD' => 'Verificarea parolei administratorului',
     'USER_YOU_MUST_SPECIFY_A_POSITIVE_INTEGER_FOR' => 'Aveți nevoie de o valoare întreagă pozitivă pentru %{name}.',
@@ -1672,13 +1665,6 @@ La cea mai mică îndoială, deschide acest formular într-o pagină dedicată f
     'ERROR_WHILE_SAVING_HANDLER_ACL' => 'A apărut o eroare în timpul înregistrării ACL pentru handler',
     'DELETE' => 'Șterge',
     'EDIT_CONFIG_HINT_HTMLPURIFIERACTIVATED' => 'Activați curățarea HTML înainte de salvare. Atenție, modifică conținutul la salvare! (true sau false)',
-    'ACLS_HELPER' => 'Separați fiecare intrare prin virgule, de exemplu</br>
-    <b>*</b> (toți utilizatorii)</br>
-    <b>+</b> (utilizatori înregistrați)</br>
-    <b>%</b> (creatorul fișei/paginii)</br>
-    <b>@nume_grup</b> (grup de utilizatori, ex: @admins)</br>
-    <b>JamesBond</b> (numele YesWiki al unui utilizator)</br>
-    <b>!SuperCat</b> (negare, SuperCat nu este autorizat)</br>',
     'NOT_AUTORIZED_TO_REMOVE_COMMENT' => 'Nu aveți voie să ștergeți acest comentariu.',
     'PASSWORD_CONFIRMATION' => 'Confirmarea parolei',
     'USER_YOU_MUST_SPECIFY_YES_OR_NO' => 'Aveți nevoie de o valoare de \'Y\' sau \'N\' pentru %{name}.',
@@ -2073,10 +2059,6 @@ Textul coloanei care urmează să fie modificat mai târziu
 Conținutul filei "{tabName}"
 {{end elem="tab"}}',
     'ACLS_SELECT_PAGES_FILTER' => 'Filtru:',
-    'ACLS_SELECT_PAGES_FILTER_ON_PAGES' => 'numai paginile',
-    'ACLS_SELECT_PAGES_FILTER_ON_SPECIALPAGES' => 'numai paginile speciale',
-    'ACLS_SELECT_PAGES_FILTER_ON_LISTS' => 'numai listele',
-    'ACLS_SELECT_PAGES_FILTER_FORM' => 'fișele de formular: {name} ({id})',
     'GERERTHEMES_ACTIONS' => 'Acțiuni',
     'GERERTHEMES_HINT' => 'Bifați paginile pe care doriți să le modificați și alegeți o acțiune în partea de jos a paginii',
     'GERERTHEMES_INIT_THEME_FOR_SELECTED_PAGES' => 'Resetați paginile selectate (acestea vor utiliza tema implicită)',

@@ -165,7 +165,9 @@ class ImageField extends FileField
                     'maxSize' => $this->maxSize,
                 ]);
             }
-            $this->updateEntryAfterFileDelete($entry);
+            if (!$this->suggesting) {
+                $this->updateEntryAfterFileDelete($entry);
+            }
 
             $alertMessage = $this->render('@core/alert-message.twig', [
                 'type' => 'danger',

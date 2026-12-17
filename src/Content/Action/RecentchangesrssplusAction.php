@@ -6,6 +6,7 @@ use YesWiki\Content\Entity\PageBody;
 use YesWiki\Core\YesWikiAction;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\AuthenticationService;
+use YesWiki\Identity\Service\ShareCredits;
 use YesWiki\Kernel\Performable\RegisteredAction;
 use YesWiki\Kernel\Service\DbService;
 use YesWiki\Kernel\Service\PageContext;
@@ -60,7 +61,7 @@ class RecentchangesrssplusAction extends YesWikiAction implements RegisteredActi
 
         $readable = $this->getService(AclService::class)->readableFilter();
         if ($pages = $dbService->loadAll(
-            "select tag, time, $userCol, owner, body from " . $this->getService(RuntimeConfig::class)['table_prefix'] . "pages where latest = 'Y' and parent = ''"
+            "select id, tag, time, $userCol, owner, body from " . $this->getService(RuntimeConfig::class)['table_prefix'] . "pages where latest = 'Y' and parent = ''"
             . ($readable->isEmpty() ? '' : ' and ' . $readable->sql)
             . ' order by time desc limit ' . $max,
             $readable->params
@@ -80,6 +81,7 @@ class RecentchangesrssplusAction extends YesWikiAction implements RegisteredActi
             $items = '';
             foreach ($pages as $i => $page) {
                 $tag = $page['tag'];
+                $author = htmlspecialchars($this->getService(ShareCredits::class)->author((string)$tag, (int)$page['id'], (string)$page['user']), ENT_COMPAT, YW_CHARSET);
 
                 list($day, $time) = explode(' ', $page['time']);
                 $day = preg_replace('/-/', ' ', $day);
@@ -89,8 +91,8 @@ class RecentchangesrssplusAction extends YesWikiAction implements RegisteredActi
                 $body = htmlspecialchars($this->getService(MarkdownFormatterService::class)->format($markup), ENT_COMPAT, YW_CHARSET);
 
                 $items .= "<item>\n";
-                $items .= '<title>' . $tag . ' --- ' . _t('BY') . ' ' . $page['user'] . ' le ' . $day . ' - ' . $hh . ':' . $mm . "</title>\n";
-                $items .= '<description> ' . _t('RSS_CHANGE_OF') . ' ' . $tag . ' --- ' . _t('BY') . ' ' . $page['user'] . ' ' . _t('RSS_ON_DATE') . ' ' . $day . ' - ' . $hh . ':' . $mm . $body . "</description>\n";
+                $items .= '<title>' . $tag . ' --- ' . _t('BY') . ' ' . $author . ' le ' . $day . ' - ' . $hh . ':' . $mm . "</title>\n";
+                $items .= '<description> ' . _t('RSS_CHANGE_OF') . ' ' . $tag . ' --- ' . _t('BY') . ' ' . $author . ' ' . _t('RSS_ON_DATE') . ' ' . $day . ' - ' . $hh . ':' . $mm . $body . "</description>\n";
                 $items .= '<dc:format>text/html</dc:format>';
                 $items .= '<link>' . $this->getService(RuntimeConfig::class)['base_url'] . $tag . '&amp;time=' . rawurlencode($page['time']) . "</link>\n";
                 $items .= "</item>\n";

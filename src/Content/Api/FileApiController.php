@@ -7,12 +7,18 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\Routing\Attribute\Route;
+use YesWiki\Content\Service\EntryCreation;
 use YesWiki\Content\Service\FileManager;
+use YesWiki\Content\Service\FormManager;
+use YesWiki\Content\Service\ProposedEntries;
+use YesWiki\Content\Service\SuggestedFiles;
+use YesWiki\Content\Service\Suggestions;
 use YesWiki\Core\ApiResponse;
 use YesWiki\Core\YesWikiController;
 use YesWiki\Files\Service\ImageResizer;
 use YesWiki\Files\Service\Storage;
 use YesWiki\Identity\Service\AclService;
+use YesWiki\Identity\Service\AuthenticationService;
 use YesWiki\Kernel\Service\SignedTokens;
 
 class FileApiController extends YesWikiController
@@ -36,7 +42,10 @@ class FileApiController extends YesWikiController
         if (empty($pageTag)) {
             return new ApiResponse(['error' => "'pageTag' should not be empty"], Response::HTTP_BAD_REQUEST);
         }
-        if (!$this->mayUploadFrom($pageTag, (string)$request->request->get('uploadToken', ''))) {
+        $waitsFor = $request->request->getString('suggesting');
+        $suggesting = $waitsFor !== '';
+        $forAForm = SuggestedFiles::isForAForm(['on' => $waitsFor]);
+        if ($suggesting ? !($forAForm ? $this->mayProposeTo($waitsFor) : $this->getService(Suggestions::class)->mayAttachTo($pageTag)) : !$this->mayUploadFrom($pageTag, (string)$request->request->get('uploadToken', ''))) {
             throw new AccessDeniedHttpException();
         }
 
@@ -58,7 +67,11 @@ class FileApiController extends YesWikiController
             $pageTag,
             $stored['size'],
             $stored['mime_type'],
+            $suggesting ? SuggestedFiles::CLOSED : null,
         );
+        if ($suggesting) {
+            $this->getService(SuggestedFiles::class)->hold((string)$entry['tag'], $forAForm ? $waitsFor : $pageTag, $this->getService(AuthenticationService::class)->getLoggedUserName());
+        }
 
         return new ApiResponse($this->withDerivedAttributes($entry), Response::HTTP_CREATED);
     }
@@ -69,11 +82,21 @@ class FileApiController extends YesWikiController
         return "POST api/files $pageTag";
     }
 
-    /** Whether the requester may write the page, or reads it and holds the token its form was rendered with. */
+    /** Whether the requester fills a proposed entry of the form these files wait for, new or already sent. */
+    private function mayProposeTo(string $fileHolder): bool
+    {
+        $formId = substr($fileHolder, strlen(SuggestedFiles::FORM_PREFIX));
+        $form = $this->getService(FormManager::class)->getOne($formId);
+
+        return !empty($form) && ($this->getService(EntryCreation::class)->mayPropose($form)
+            || in_array((string)$form['id'], array_column($this->getService(ProposedEntries::class)->mine(), 'form'), true));
+    }
+
+    /** Whether the requester may edit the page, or reads it and holds the token its form was rendered with. */
     private function mayUploadFrom(string $pageTag, string $uploadToken): bool
     {
         $aclService = $this->getService(AclService::class);
-        if ($aclService->hasAccess('write', $pageTag)) {
+        if ($aclService->mayEditContent($pageTag)) {
             return true;
         }
 
@@ -101,7 +124,12 @@ class FileApiController extends YesWikiController
     #[Route('/api/files/{tag}/download', methods: ['GET'], options: ['acl' => ['public']])]
     public function downloadFile(Request $request, string $tag): Response
     {
-        $this->denyAccessUnlessGranted('read', $tag);
+        $suggested = $this->getService(SuggestedFiles::class)->waiting($tag);
+        if ($suggested === null) {
+            $this->denyAccessUnlessGranted('read', $tag);
+        } elseif (!$this->getService(SuggestedFiles::isForAForm($suggested) ? ProposedEntries::class : Suggestions::class)->maySeeFile($tag, $suggested)) {
+            throw new AccessDeniedHttpException();
+        }
 
         $fileManager = $this->getService(FileManager::class);
         $entry = $fileManager->getOne($tag);
@@ -192,8 +220,9 @@ class FileApiController extends YesWikiController
         $aclService = $this->getService(AclService::class);
 
         $entries = [];
+        $suggested = $this->getService(SuggestedFiles::class)->all();
         foreach ($fileManager->getAllFileTags() as $tag) {
-            if (!$aclService->hasAccess('read', $tag)) {
+            if (isset($suggested[$tag]) || !$aclService->hasAccess('read', $tag)) {
                 continue;
             }
             $entry = $fileManager->getReadable($tag);

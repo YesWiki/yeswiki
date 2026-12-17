@@ -3,8 +3,10 @@
 namespace YesWiki\Admin\Action;
 
 use YesWiki\Core\YesWikiAction;
+use YesWiki\Identity\Service\AclOptions;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\GroupOperationsService;
+use YesWiki\Identity\Service\UserManager;
 use YesWiki\Kernel\Performable\RegisteredAction;
 use YesWiki\Kernel\Service\DbService;
 use YesWiki\Kernel\Service\HibernationService;
@@ -53,6 +55,9 @@ class AdminContentAction extends YesWikiAction implements RegisteredAction
         return $this->render('@core/admin-content-action.twig', [
             'owners' => $owners,
             'groups' => $groups,
+            'privileges' => AclOptions::ALL,
+            'options' => array_combine(AclOptions::ALL, array_map($this->getService(AclOptions::class)->forMany(...), AclOptions::ALL)),
+            'users' => array_column($this->getService(UserManager::class)->getAll(['name']), 'name'),
             'forms' => $forms,
             'templates' => $templates,
             'isHibernated' => $hibernationService->isWikiHibernated(),

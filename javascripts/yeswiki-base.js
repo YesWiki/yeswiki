@@ -249,46 +249,6 @@ function checkAll(state) {
   openInNewWindow()
   document.addEventListener('yw-modal-open', openInNewWindow)
 
-  const aclSwitch = document.getElementById('acl-switch-mode')
-  if (aclSwitch) {
-    const clearValue = (el) => {
-      if (el instanceof HTMLSelectElement) {
-        el.selectedIndex = -1
-      } else if ('value' in el) {
-        el.value = ''
-      }
-    }
-    const applyAclMode = () => {
-      if (aclSwitch.checked) {
-        document.querySelectorAll('.acl-simple').forEach((el) => {
-          el.style.display = 'none'
-          clearValue(el)
-        })
-        document.querySelectorAll('.acl-advanced').forEach((el) => {
-          el.style.display = ''
-        })
-      } else {
-        document
-          .querySelectorAll('.acl-single-container label')
-          .forEach((label) => {
-            const select = document.querySelector(
-              `select[name=${label.dataset.input}]`,
-            )
-            if (select) label.insertAdjacentElement('afterend', select)
-          })
-        document.querySelectorAll('.acl-simple').forEach((el) => {
-          el.style.display = ''
-        })
-        document.querySelectorAll('.acl-advanced').forEach((el) => {
-          el.style.display = 'none'
-          clearValue(el)
-        })
-      }
-    }
-    aclSwitch.addEventListener('change', applyAclMode)
-    applyAclMode()
-  }
-
   /** The comment box, whichever editor is drawing it. */
   function commentEditor() {
     return window.ywEditors?.body

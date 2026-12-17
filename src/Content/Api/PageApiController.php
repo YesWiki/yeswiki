@@ -4,6 +4,7 @@ namespace YesWiki\Content\Api;
 
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
 use Symfony\Component\Security\Csrf\Exception\TokenNotFoundException;
@@ -64,7 +65,13 @@ class PageApiController extends YesWikiController
     {
         $this->denyAccessUnlessGranted('read', $tag);
 
-        $page = $this->getService(PageManager::class)->getOne($tag, PageManager::revisionAsked(CurrentRequest::input($request, 'revision'), CurrentRequest::input($request, 'time')));
+        $revision = PageManager::revisionAsked(CurrentRequest::input($request, 'revision'), CurrentRequest::input($request, 'time'));
+        $showsHistory = $revision !== null || CurrentRequest::input($request, 'includeDiff');
+        if ($showsHistory && $this->getService(AclService::class)->readsOnlyThroughALink($tag)) {
+            throw new AccessDeniedHttpException();
+        }
+
+        $page = $this->getService(PageManager::class)->getOne($tag, $revision);
         if (!$page) {
             return new ApiResponse(null, Response::HTTP_NOT_FOUND);
         }

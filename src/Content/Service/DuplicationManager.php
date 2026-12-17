@@ -250,8 +250,9 @@ class DuplicationManager
                 break;
 
             case 'entry':
-                $files = $this->duplicateFiles($data['originalTag'], $data['newTag']);
                 $entry = $this->container->get(EntryManager::class)->getOne($this->container->get(\YesWiki\Kernel\Service\PageContext::class)->getTag());
+                $this->container->get(EntryCreation::class)->denyUnlessOpen((string)($entry['form_id'] ?? ''));
+                $files = $this->duplicateFiles($data['originalTag'], $data['newTag']);
                 $fields = $this->getUploadFieldsFromEntry($this->container->get(\YesWiki\Kernel\Service\PageContext::class)->getTag());
                 foreach ($fields as $f) {
                     foreach ($files as $fi) {
@@ -284,7 +285,7 @@ class DuplicationManager
                 break;
         }
 
-        foreach (['read', 'write', 'comment'] as $privilege) {
+        foreach (['read', 'write', 'comment', 'suggest'] as $privilege) {
             $values = $this->container->get(AclService::class)->load(
                 $this->container->get(\YesWiki\Kernel\Service\PageContext::class)->getTag(),
                 $privilege
@@ -328,6 +329,7 @@ class DuplicationManager
         } elseif ($req['type'] === 'entry') {
             $entry = json_decode($newBody, true);
             $entry['tag'] = $tag;
+            $this->container->get(EntryCreation::class)->denyUnlessOpen((string)($entry['form_id'] ?? ''));
             $this->container->get(EntryManager::class)->create($entry['form_id'], $entry, false, $req['sourceUrl']);
         }
     }

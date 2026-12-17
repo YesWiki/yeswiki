@@ -159,7 +159,6 @@ return [
     'DASHBOARD_ADMIN_CONFIG' => 'Файл конфигурации',
     'DASHBOARD_ADMIN_UPDATES' => 'Обновления и расширения',
     'DASHBOARD_ADMIN_BACKUPS' => 'Резервные копии',
-    'ADMIN_PERMISSIONS_PAGES' => 'Права страниц',
     'ADMIN_PERMISSIONS_ACTIONS' => 'Права действий',
     'ADMIN_PERMISSIONS_HANDLERS' => 'Права обработчиков',
     'DASHBOARD_ADMIN_LOGS' => 'Журнал',
@@ -1601,10 +1600,6 @@ Url: {{ baseUrl }}
 Содержимое вкладки "{tabName}"
 {{end elem="tab"}}',
     'ACLS_SELECT_PAGES_FILTER' => 'Фильтр:',
-    'ACLS_SELECT_PAGES_FILTER_ON_PAGES' => 'только страницы',
-    'ACLS_SELECT_PAGES_FILTER_ON_SPECIALPAGES' => 'только специальные страницы',
-    'ACLS_SELECT_PAGES_FILTER_ON_LISTS' => 'только списки',
-    'ACLS_SELECT_PAGES_FILTER_FORM' => 'записи формы: {name} ({id})',
     'AB_templates_nav_label' => 'Вкладки с разными страницами',
     'AB_templates_nav_description' => 'Создать меню',
     'AB_templates_nav_hint' => 'Не забудьте вставить полученный код на каждую страницу вкладок.',
@@ -2173,19 +2168,9 @@ Url: {{ baseUrl }}
     'ACLS_RESERVED_FOR_ADMINS' => 'Это действие доступно только администраторам',
     'ACLS_NO_SELECTED_PAGE' => 'Ни одна страница не выбрана.',
     'ACLS_NO_SELECTED_RIGHTS' => 'Вы не выбрали права для изменения.',
-    'ACLS_RIGHTS_WERE_SUCCESFULLY_CHANGED' => 'Права успешно изменены',
-    'ACLS_SELECT_PAGES_TO_MODIFY' => 'Отметьте страницы, которые хотите изменить, и выберите действие внизу страницы',
     'ACLS_PAGE' => 'Страница',
-    'ACLS_FOR_SELECTED_PAGES' => 'Действия для отмеченных выше страниц',
     'ACLS_RESET_SELECTED_PAGES' => 'Сбросить (значениями по умолчанию, заданными в',
     'ACLS_REPLACE_SELECTED_PAGES' => 'Заменить (текущие права будут удалены)',
-    'ACLS_HELPER' => 'Разделяйте записи запятыми, например</br>
-    <b>*</b> (все пользователи)</br>
-    <b>+</b> (зарегистрированные пользователи)</br>
-    <b>%</b> (создатель записи или страницы)</br>
-    <b>@имя_группы</b> (группа пользователей, напр.: @admins)</br>
-    <b>JamesBond</b> (имя пользователя в YesWiki)</br>
-    <b>!SuperCat</b> (отрицание, SuperCat не имеет доступа)</br>',
     'ACLS_MODE_SIMPLE' => 'Простой режим',
     'ACLS_MODE_ADVANCED' => 'Расширенный режим',
     'ACLS_NO_CHANGE' => 'Ничего не менять',
@@ -2193,7 +2178,6 @@ Url: {{ baseUrl }}
     'ACLS_AUTHENTIFICATED_USERS' => 'Вошедшие пользователи',
     'ACLS_OWNER' => 'Владелец страницы',
     'ACLS_ADMIN_GROUP' => 'Группа администраторов',
-    'ACLS_LIST_OF_ACLS' => 'Список прав через запятую',
     'ACLS_UPDATE' => 'Обновить',
     'ACLS_COMMENTS_CLOSED' => 'Комментарии закрыты',
     'ACL_PICKER_GROUP' => 'Группа %{name}',
@@ -2473,8 +2457,6 @@ Url: {{ baseUrl }}
     'YW_ACLS_UPDATED' => 'Права доступа обновлены',
     'YW_NEW_OWNER' => ' и смена владельца. Новый владелец: ',
     'YW_CANCEL' => 'Отмена',
-    'YW_ACLS_READ' => 'Права на чтение (* для всех, + для авторизованных, @admins группа админов)',
-    'YW_ACLS_WRITE' => 'Права на запись (* для всех, + для авторизованных, @admins группа админов)',
     'YW_ACLS_COMMENT' => 'Права на комментирование',
     'YW_CHANGE_OWNER' => 'Сменить владельца',
     'YW_CHANGE_NOTHING' => 'Ничего не менять',

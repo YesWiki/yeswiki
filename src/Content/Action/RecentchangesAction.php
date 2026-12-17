@@ -5,6 +5,7 @@ namespace YesWiki\Content\Action;
 use YesWiki\Content\Service\PageManager;
 use YesWiki\Core\YesWikiAction;
 use YesWiki\Identity\Service\AuthenticationService;
+use YesWiki\Identity\Service\ShareCredits;
 use YesWiki\Kernel\Component\Category;
 use YesWiki\Kernel\Component\Component;
 use YesWiki\Kernel\Component\ProvidesComponents;
@@ -94,7 +95,7 @@ class RecentchangesAction extends YesWikiAction implements RegisteredAction, Pro
 
             if ($this->getService(PerformableArguments::class)->get('max')) {
                 foreach ($pages as $i => $page) {
-                    echo '<small><a href="' . $this->getService(UrlFormatter::class)->href('revisions', $page['tag']) . '">' . $svgIcon . '</a>&nbsp;' . $page['time'] . '</small> ', $this->getService(LinkRenderer::class)->linkToPage($page['tag'], '', ''),' <small>' . _t('BY') . ' ', $this->getService(LinkRenderer::class)->linkToPage($page['user'], '', ''), "</small><br>\n";
+                    echo '<small><a href="' . $this->getService(UrlFormatter::class)->href('revisions', $page['tag']) . '">' . $svgIcon . '</a>&nbsp;' . $page['time'] . '</small> ', $this->getService(LinkRenderer::class)->linkToPage($page['tag'], '', ''),' <small>' . _t('BY') . ' ', $this->author($page), "</small><br>\n";
                 }
             } else {
                 $curday = '';
@@ -108,9 +109,19 @@ class RecentchangesAction extends YesWikiAction implements RegisteredAction, Pro
                         $curday = $day;
                     }
 
-                    echo '<small><a href="' . $this->getService(UrlFormatter::class)->href('revisions', $page['tag']) . '">' . $svgIcon . '</a>&nbsp;' . $time . '</small> ', $this->getService(LinkRenderer::class)->linkToPage($page['tag'], '', ''),' <small>' . _t('BY') . ' ', $this->getService(LinkRenderer::class)->linkToPage($page['user'], '', ''), "</small><br>\n";
+                    echo '<small><a href="' . $this->getService(UrlFormatter::class)->href('revisions', $page['tag']) . '">' . $svgIcon . '</a>&nbsp;' . $time . '</small> ', $this->getService(LinkRenderer::class)->linkToPage($page['tag'], '', ''),' <small>' . _t('BY') . ' ', $this->author($page), "</small><br>\n";
                 }
             }
         }
+    }
+
+    /** @param array<string, mixed> $page the last author as HTML: a link to their page, or the credit of an edit made through a share link */
+    private function author(array $page): string
+    {
+        $credit = $this->getService(ShareCredits::class)->creditOf((string)$page['tag'], (int)$page['id'], (string)$page['user']);
+
+        return $credit === null
+            ? (string)$this->getService(LinkRenderer::class)->linkToPage($page['user'], '', '')
+            : htmlspecialchars($credit, ENT_COMPAT, YW_CHARSET);
     }
 }

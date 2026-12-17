@@ -4,7 +4,8 @@
         "*": "ACLS_EVERYBODY",
         "+": "ACLS_AUTHENTIFICATED_USERS",
         "%": "ACLS_OWNER",
-        "comments-closed": "ACLS_COMMENTS_CLOSED"
+        "comments-closed": "ACLS_COMMENTS_CLOSED",
+        "suggestions-closed": "ACLS_NOBODY"
     } -%}
     {%- for line in list|split("\n") -%}
         {%- set t = line|trim -%}
@@ -138,6 +139,11 @@
                             <div title="{{ _t("COMMENTS") }}">
                                 <svg class="yw-icon yw-text-muted" aria-hidden="true"><use href="src/assets/icons.svg#message-circle"/></svg> {{ _self.aclText(page.acl_comment) }}
                             </div>
+                            {% if page.acl_suggest %}
+                                <div title="{{ _t("ACLS_SUGGEST") }}">
+                                    <svg class="yw-icon yw-text-muted" aria-hidden="true"><use href="src/assets/icons.svg#bulb"/></svg> {{ _self.aclText(page.acl_suggest) }}
+                                </div>
+                            {% endif %}
                         </td>
                         <td class="col-theme">
                             {%- set effectiveTheme = page.theme     is not empty ? page.theme     : defaultTheme -%}

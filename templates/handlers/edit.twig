@@ -18,7 +18,11 @@
 
 <form id="ACEditor" class="yw-page-form" name="ACEditor" enctype="multipart/form-data" hx-boost="false"
       action="{{ url({ handler: handler, params: { editlang: editLanguage } }) }}" method="POST"
-      {% if config['use_alerte'] %}data-yw-unsaved-guard{% endif %}>
+      {% if config['use_alerte'] %}data-yw-unsaved-guard{% endif %}{% if suggesting|default(false) %} data-yw-suggesting{% endif %}>
+
+  {% if suggesting|default(false) %}
+    {{ include('@core/suggesting.twig', {mine: suggestion}) }}
+  {% endif %}
 
   {% if passwordForEditing %}
     <input type="hidden" name="password_for_editing" value="{{ request.post['password_for_editing'] }}" />
@@ -33,7 +37,7 @@
       <input type="hidden" name="body" value="{{ body|raw }}" />
     {% else %}
 
-      {{ renderAction('aceditor', { name: 'body', value: body, saveButton: true })|raw }}
+      {{ renderAction('aceditor', { name: 'body', value: body, saveButton: not suggesting|default(false) })|raw }}
       {% if sourceBody|default('') %}
         <details class="yw-translate-from yw-translate-from--body" open>
           <summary class="yw-translate-from__label">{{ _t('TRANSLATE_SOURCE_TEXT') }}</summary>
@@ -60,17 +64,18 @@
     <input type="hidden" name="newpage" value="1"/>
   {% endif %}
 
+  {{ shareAuthor|default('')|raw }}
   {{ botGuardFields|default('')|raw }}
 
   <nav class="yw-page-actions yw-page-actions--editing" aria-label="{{ _t('TEMPLATE_SAVE') }}">
-    {{ _self.saveButton(saveValue, true) }}
+    {{ _self.saveButton(saveValue, true, suggesting|default(false)) }}
     <div class="yw-page-actions__more">
       {{ _self.otherActions(config, preview, cancelUrl, deleteUrl, true) }}
     </div>
   </nav>
 
   <div class="form-actions">
-    {{ _self.saveButton(saveValue, false) }}
+    {{ _self.saveButton(saveValue, false, suggesting|default(false)) }}
     {{ _self.otherActions(config, preview, cancelUrl, deleteUrl, false) }}
 
     {% if preview %}
@@ -91,13 +96,13 @@
 {{ include('@core/aceditor-rails.twig') }}
 </div>
 
-{% macro saveButton(saveValue, floating) %}
+{% macro saveButton(saveValue, floating, suggesting) %}
   <button type="submit"
           name="submit"
           value="{{ saveValue }}"
           class="yw-btn {{ floating ? 'yw-page-actions__edit' : 'yw-btn--primary' }}">
     {{ icon('device-floppy') }}
-    <span>{{ _t('TEMPLATE_SAVE') }}</span>
+    <span>{{ suggesting ? _t('SUGGESTION_SEND') : _t('TEMPLATE_SAVE') }}</span>
   </button>
 {% endmacro %}
 

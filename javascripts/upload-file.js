@@ -5,13 +5,20 @@ import { upload } from './upload.js'
 /** Uploads a file as an attachment of pageTag, compressed like any upload; resolves the file entry, rejects with the server's error. */
 export async function uploadFile(
   file,
-  { pageTag = '', uploadToken = '', progress = null, signal = null } = {},
+  {
+    pageTag = '',
+    uploadToken = '',
+    suggesting = '',
+    progress = null,
+    signal = null,
+  } = {},
 ) {
   const prepared = await prepareImageForUpload(file)
   const formData = new FormData()
   formData.append('upFile', prepared)
   formData.append('pageTag', pageTag || wiki.pageTag)
   if (uploadToken) formData.append('uploadToken', uploadToken)
+  if (suggesting) formData.append('suggesting', suggesting)
 
   const response = await upload(wiki.url('api/files'), formData, {
     progress,

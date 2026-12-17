@@ -1,0 +1,8 @@
+<label class="yw-form-label" for="{{ id }}-duration">{{ _t('SHARE_LINK_DURATION') }}</label>
+<select class="yw-input" id="{{ id }}-duration" name="duration" data-share-link-duration>
+  {% for duration in durations %}
+    <option value="{{ duration }}"{% if duration == defaultDuration %} selected{% endif %}>{{ _t('SHARE_LINK_DURATION_' ~ duration|replace({'-': '_'})|upper) }}</option>
+  {% endfor %}
+</select>
+<input class="yw-input" type="date" name="date" min="{{ 'now'|date('Y-m-d') }}" aria-label="{{ _t('SHARE_LINK_DURATION_DATE') }}" data-share-link-date hidden>
+<p class="yw-alert yw-alert--warning" data-share-link-warning hidden>{{ _t('SHARE_LINK_WRITE_FOREVER') }}</p>

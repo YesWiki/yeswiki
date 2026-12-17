@@ -10,18 +10,23 @@ use YesWiki\Content\Entity\PageType;
 use YesWiki\Content\Entity\Translations;
 use YesWiki\Content\Field\BazarField;
 use YesWiki\Content\Field\ColumnsBalancer;
+use YesWiki\Content\Field\FileField;
 use YesWiki\Content\Service\ContentTypeResolver;
 use YesWiki\Content\Service\EntryManager;
 use YesWiki\Content\Service\FormManager;
 use YesWiki\Content\Service\PageManager;
 use YesWiki\Content\Service\PageTemplates;
+use YesWiki\Content\Service\Suggestions;
 use YesWiki\Content\Service\TranslatableContent;
+use YesWiki\Content\Service\UnsavedText;
 use YesWiki\Core\YesWikiHandler;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\AuthenticationService;
 use YesWiki\Identity\Service\BotGuard;
+use YesWiki\Identity\Service\CsrfTokenChecker;
 use YesWiki\Identity\Service\InputFilter;
 use YesWiki\Identity\Service\PasswordForEditingService;
+use YesWiki\Identity\Service\ShareLinks;
 use YesWiki\Kernel\Performable\RegisteredHandler;
 use YesWiki\Kernel\Service\AssetRegistry;
 use YesWiki\Kernel\Service\CurrentRequest;
@@ -69,7 +74,14 @@ class EditHandler extends YesWikiHandler implements RegisteredHandler
     /** Ran as a before-callback until ticket 06 merged it in. */
     private function emitBefore(): void
     {
-        if ($this->getService(AclService::class)->hasAccess('write') && $this->getService(AclService::class)->hasAccess('read')) {
+        if (!$this->opensTheEditor()) {
+            $unsaved = $this->getService(UnsavedText::class)->of($this->getRequest(), (string)$this->getService(PageContext::class)->getTag());
+            if ($unsaved !== null) {
+                $this->getService(Redirector::class)->terminate($this->getService(TemplateEngine::class)->renderPage($unsaved));
+            }
+        }
+
+        if ($this->opensTheEditor() && $this->getService(AclService::class)->hasAccess('read')) {
             list($state, $message) = $this->getService(PasswordForEditingService::class)->isGrantedPasswordForEditing();
             if (!$state) {
                 echo $this->getService(TemplateEngine::class)->renderPage((string)$message);
@@ -99,7 +111,7 @@ class EditHandler extends YesWikiHandler implements RegisteredHandler
             );
         }
 
-        if ($this->getService(AclService::class)->hasAccess('write') && $entryManager->isEntry($this->getService(PageContext::class)->getTag())) {
+        if ($this->opensTheEditor() && $entryManager->isEntry($this->getService(PageContext::class)->getTag())) {
             $plugin_output_new = '';
             ob_start();
             $plugin_output_new .= $this->isWikiHibernated()
@@ -112,6 +124,48 @@ class EditHandler extends YesWikiHandler implements RegisteredHandler
 
             $this->getService(Redirector::class)->terminate($plugin_output_new);
         }
+    }
+
+    /** Whether this person edits the page, or suggests a change to it. */
+    private function opensTheEditor(): bool
+    {
+        return $this->getService(AclService::class)->mayEditContent() || $this->suggests();
+    }
+
+    /** Whether what this person sends is a suggestion rather than a new version. */
+    private function suggests(): bool
+    {
+        return $this->getService(Suggestions::class)->offeredOn((string)$this->getService(PageContext::class)->getTag());
+    }
+
+    /** @return array<string, mixed> the body the suggestion's editor opened on, which may not be the current one any more */
+    private function bodyOpenedOn(mixed $revision): array
+    {
+        $tag = (string)$this->getService(PageContext::class)->getTag();
+        $opened = is_numeric($revision) ? $this->getService(PageManager::class)->getById((int)$revision) : null;
+
+        return $opened !== null && $opened['tag'] === $tag ? $opened['body'] : ($this->getService(PageContext::class)->getPage()['body'] ?? []);
+    }
+
+    /** Takes back the suggestion, then goes to the page. */
+    private function withdrawSuggestion(string $after): void
+    {
+        $this->getService(CsrfTokenChecker::class)->checkToken('main', 'POST', 'csrf-token', false);
+        if ($this->getService(Suggestions::class)->withdraw((string)$this->getService(PageContext::class)->getTag())) {
+            $this->getService(FlashMessageService::class)->setMessage(_t('SUGGESTION_WITHDRAWN'));
+        }
+        $this->getService(Redirector::class)->redirect($after);
+    }
+
+    /** The field asking a visitor who edits through a share link for their name, '' for anyone else. */
+    private function shareAuthorField(): string
+    {
+        $links = $this->getService(ShareLinks::class);
+        if (!$this->getService(AclService::class)->editsThroughALink() || !$links->asksForAName()) {
+            return '';
+        }
+
+        return $this->getService(TemplateEngine::class)->render('@core/share-author.twig', ['name' => $links->authorName()]);
     }
 
     /** Where "delete this page" goes, for whoever may -- or null. */
@@ -133,7 +187,7 @@ class EditHandler extends YesWikiHandler implements RegisteredHandler
         $source = $translatable->sourceLanguageOfPage(
             $this->getService(PageManager::class)->getMetadata($this->getService(PageContext::class)->getTag())
         );
-        if (empty($this->getService(PageContext::class)->getPage())) {
+        if (empty($this->getService(PageContext::class)->getPage()) || $this->getService(AclService::class)->editsThroughALink() || $this->suggests()) {
             return [$source, $source];
         }
         $editing = $translatable->editingLanguage(
@@ -229,6 +283,9 @@ class EditHandler extends YesWikiHandler implements RegisteredHandler
             )) {
                 continue;
             }
+            if ($this->suggests() && $field instanceof FileField) {
+                continue;
+            }
             $split[$side][] = $field;
         }
 
@@ -321,7 +378,7 @@ class EditHandler extends YesWikiHandler implements RegisteredHandler
             }
         }
 
-        if (!$this->getService(AclService::class)->hasAccess('write')) {
+        if (!$this->opensTheEditor()) {
             $body = '<div class="yeswiki-page-widget page-widget page">' . "\n"
                 . '<div class="yw-alert yw-alert--danger">'
                 . _t('LOGIN_NOT_AUTORIZED_EDIT') . '. ' . _t('LOGIN_PLEASE_REGISTER') . '.'
@@ -344,7 +401,7 @@ class EditHandler extends YesWikiHandler implements RegisteredHandler
 
         $request = $this->getService(CurrentRequest::class)->get();
 
-        if ($this->getService(AclService::class)->hasAccess('write') && $this->getService(AclService::class)->hasAccess('read') && !$isWikiHibernated) {
+        if ($this->opensTheEditor() && $this->getService(AclService::class)->hasAccess('read') && !$isWikiHibernated) {
             $submit = $request->request->get('submit') ?: false;
 
             $previous = $request->request->get('previous') ?: (isset($this->getService(PageContext::class)->getPage()['id']) ? $this->getService(PageContext::class)->getPage()['id'] : null);
@@ -356,23 +413,33 @@ class EditHandler extends YesWikiHandler implements RegisteredHandler
                 return;
             }
             $fromTemplate = $isNewPage ? $this->templateStartedFrom() : '';
-            $storedBody = $this->getService(PageContext::class)->getPage()['body'] ?? [];
-            $this->getService(LanguageSwitch::class)->writing(
-                $this->getService(TranslatableContent::class)->editingLanguages(
-                    $source,
-                    $editing,
-                    $storedBody,
-                    $this->translatablePaths()
-                )
-            );
+            $suggesting = $this->suggests();
+            $suggestion = $suggesting ? $this->getService(Suggestions::class)->mine((string)$this->getService(PageContext::class)->getTag()) : null;
+            $storedBody = $suggesting ? $this->bodyOpenedOn($previous) : ($this->getService(PageContext::class)->getPage()['body'] ?? []);
+            $shared = $this->getService(AclService::class)->editsThroughALink();
+            $contentOnly = $shared || $suggesting;
+            if (!$contentOnly) {
+                $this->getService(LanguageSwitch::class)->writing(
+                    $this->getService(TranslatableContent::class)->editingLanguages(
+                        $source,
+                        $editing,
+                        $storedBody,
+                        $this->translatablePaths()
+                    )
+                );
+            }
             $shownBody = $fromTemplate !== ''
                 ? ($this->getService(PageTemplates::class)->bodyOf($fromTemplate) ?? [])
-                : $this->bodyForEditing($storedBody, $editing, $source);
+                : Suggestions::applied($this->bodyForEditing($storedBody, $editing, $source), $suggestion['fields'] ?? null);
 
             $body = (string)($request->request->get('body') ?: PageBody::content($shownBody));
 
             $cancelUrl = $this->incomingUrl()
                 ?? $this->getService(UrlFormatter::class)->href(WikiUrls::iframeSuffixFor());
+
+            if ($suggesting && $submit === 'withdraw') {
+                $this->withdrawSuggestion($cancelUrl);
+            }
 
             $pageFields = $this->contentFormFields();
             $previousBody = $storedBody;
@@ -400,11 +467,14 @@ class EditHandler extends YesWikiHandler implements RegisteredHandler
                     'fieldsBeforeContent' => $this->renderContentFields($pageFields['before'], $editedBody),
                     'fieldsAfterContent' => $this->renderContentFields($pageFields['after'], $editedBody),
                     'fromTemplate' => $fromTemplate,
-                    'layoutPanel' => $this->layoutPanel($isNewPage, false),
+                    'layoutPanel' => $contentOnly ? '' : $this->layoutPanel($isNewPage, false),
+                    'shareAuthor' => $this->shareAuthorField(),
+                    'suggesting' => $suggesting,
+                    'suggestion' => $suggestion,
                 ]);
                 $this->getService(InclusionStack::class)->replace($temp);
             } else {
-                if ($submit == InputFilter::EDIT_PAGE_SUBMIT_VALUE && $this->getService(PageContext::class)->getPage() && $this->getService(PageContext::class)->getPage()['id'] != $request->request->get('previous')) {
+                if ($submit == InputFilter::EDIT_PAGE_SUBMIT_VALUE && !$suggesting && $this->getService(PageContext::class)->getPage() && $this->getService(PageContext::class)->getPage()['id'] != $request->request->get('previous')) {
                     $error = _t('EDIT_ALERT_ALREADY_SAVED_BY_ANOTHER_USER');
                     $submit = false;
                 }
@@ -414,8 +484,13 @@ class EditHandler extends YesWikiHandler implements RegisteredHandler
                     $submit = false;
                 }
 
+                if ($submit == InputFilter::EDIT_PAGE_SUBMIT_VALUE && $shared && !$this->getService(ShareLinks::class)->signEdit((string)$this->getService(PageContext::class)->getTag())) {
+                    $error = _t('SHARE_AUTHOR_MISSING');
+                    $submit = false;
+                }
+
                 $layoutChanges = [];
-                if ($submit == InputFilter::EDIT_PAGE_SUBMIT_VALUE) {
+                if ($submit == InputFilter::EDIT_PAGE_SUBMIT_VALUE && !$contentOnly) {
                     try {
                         $layoutChanges = PageLayout::changes(
                             $this->getService(PageManager::class)->getMetadata((string)$this->getService(PageContext::class)->getTag()) ?? [],
@@ -441,6 +516,15 @@ class EditHandler extends YesWikiHandler implements RegisteredHandler
                             $editing,
                             array_intersect_key($newBody, array_flip($pageFields['translatable']))
                         );
+                    }
+
+                    if ($suggesting) {
+                        $opened = $pageFields['hasContent']
+                            ? [PageBody::CONTENT => rtrim(str_replace("\r", '', PageBody::content($storedBody)))] + $storedBody
+                            : $storedBody;
+                        $sent = $this->getService(Suggestions::class)->save((string)$this->getService(PageContext::class)->getTag(), $opened, $newBody, (int)$previous);
+                        $this->getService(FlashMessageService::class)->setMessage(_t($sent ? 'SUGGESTION_SENT' : 'SUGGESTION_NO_CHANGE'));
+                        $this->getService(Redirector::class)->redirect($cancelUrl);
                     }
 
                     $unchanged = $layoutChanges === [] && !empty($previousBody) && PageBody::equals(
@@ -504,7 +588,10 @@ class EditHandler extends YesWikiHandler implements RegisteredHandler
                         'fieldsBeforeContent' => $this->renderContentFields($pageFields['before'], $editedBody),
                         'fieldsAfterContent' => $this->renderContentFields($pageFields['after'], $editedBody),
                         'fromTemplate' => $fromTemplate,
-                        'layoutPanel' => $this->layoutPanel($isNewPage, isset($error)),
+                        'layoutPanel' => $contentOnly ? '' : $this->layoutPanel($isNewPage, isset($error)),
+                        'shareAuthor' => $this->shareAuthorField(),
+                        'suggesting' => $suggesting,
+                        'suggestion' => $suggestion,
                     ]);
                 }
             }

@@ -5,6 +5,7 @@ namespace YesWiki\Content\Action;
 use YesWiki\Content\Service\PageManager;
 use YesWiki\Core\YesWikiAction;
 use YesWiki\Identity\Service\AuthenticationService;
+use YesWiki\Identity\Service\ShareCredits;
 use YesWiki\Kernel\Performable\RegisteredAction;
 use YesWiki\Kernel\Service\PageContext;
 use YesWiki\Kernel\Service\UrlFormatter;
@@ -88,7 +89,7 @@ class RecentChangesRssAction extends YesWikiAction implements RegisteredAction
             $lastpage = $pages[$next - 1];
 
             $tag = htmlspecialchars($page['tag'], ENT_COMPAT, YW_CHARSET);
-            $user = htmlspecialchars($page['user'], ENT_COMPAT, YW_CHARSET);
+            $user = htmlspecialchars($this->getService(ShareCredits::class)->author($page['tag'], (int)$page['id'], (string)$page['user']), ENT_COMPAT, YW_CHARSET);
             $formatedDate = gmdate('D, d M Y H:i:s \G\M\T', strtotime($page['time']));
             $rawTime = htmlspecialchars(
                 rawurlencode($page['time']),

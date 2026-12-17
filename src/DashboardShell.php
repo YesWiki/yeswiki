@@ -2,6 +2,8 @@
 
 namespace YesWiki\Core;
 
+use YesWiki\Content\Service\ProposedEntries;
+use YesWiki\Content\Service\Suggestions;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\AuthenticationService;
 use YesWiki\Kernel\Health\Severity;
@@ -28,6 +30,7 @@ trait DashboardShell
             'shell_scope' => $this->scopeOf($current),
             // The same count the chrome badge shows, on the rail entry that leads to it (ticket 52).
             'health_broken' => $isAdmin ? $this->getService(HealthService::class)->brokenCount() : 0,
+            'suggestions_to_decide' => $connected ? count($this->getService(Suggestions::class)->toDecide()) + count($this->getService(ProposedEntries::class)->toDecide()) : 0,
             'queue_broken' => $isAdmin ? $this->brokenOn(QueueHealthChecks::ROUTE) : 0,
         ];
     }

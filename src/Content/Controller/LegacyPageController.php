@@ -4,10 +4,13 @@ namespace YesWiki\Content\Controller;
 
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use YesWiki\Content\Entity\RetiredPages;
 use YesWiki\Content\Service\PageManager;
 use YesWiki\Core\YesWikiController;
+use YesWiki\Identity\Service\AclService;
+use YesWiki\Identity\Service\ShareLinks;
 use YesWiki\Kernel\Exception\ExitException;
 use YesWiki\Kernel\Service\PageContext;
 use YesWiki\Kernel\Service\UrlFormatter;
@@ -15,6 +18,7 @@ use YesWiki\Render\Service\ActionRunner;
 use YesWiki\Render\Service\BoostedNavigation;
 use YesWiki\Render\Service\CoreAssets;
 use YesWiki\Render\Service\Performer;
+use YesWiki\Render\Service\TemplateEngine;
 use YesWiki\Render\Service\ThemeManager;
 
 /**
@@ -27,7 +31,17 @@ class LegacyPageController extends YesWikiController
         $tag = $request->attributes->get('_tag');
         $method = $request->attributes->get('_method');
 
-        $this->getService(PageContext::class)->assignPage($this->getService(PageManager::class)->getOne($tag, PageManager::revisionAsked($_REQUEST['revision'] ?? null, $_REQUEST['time'] ?? null)));
+        $token = $request->query->all()[ShareLinks::PARAMETER] ?? null;
+        if (is_string($token)) {
+            return $this->enterThroughALink((string)$tag, (string)$method, $token);
+        }
+
+        $revision = PageManager::revisionAsked($_REQUEST['revision'] ?? null, $_REQUEST['time'] ?? null);
+        if ($revision !== null && $this->getService(AclService::class)->readsOnlyThroughALink((string)$tag)) {
+            throw new AccessDeniedHttpException(_t('SHARE_LINK_NO_HISTORY'));
+        }
+
+        $this->getService(PageContext::class)->assignPage($this->getService(PageManager::class)->getOne($tag, $revision));
 
         $boosted = $this->getService(BoostedNavigation::class);
 
@@ -81,6 +95,23 @@ class LegacyPageController extends YesWikiController
         }
 
         return new Response($content);
+    }
+
+    /** Sends the visitor to the page's plain address with the link remembered, or says the link is closed. */
+    private function enterThroughALink(string $tag, string $method, string $token): Response
+    {
+        if ($this->getService(ShareLinks::class)->enter($tag, $token)) {
+            return new Response('', Response::HTTP_FOUND, [
+                'Location' => $this->getService(UrlFormatter::class)->href($method === 'show' ? '' : $method, $tag, null, false),
+            ]);
+        }
+        $this->getService(CoreAssets::class)->register();
+
+        return new Response(
+            $this->getService(TemplateEngine::class)->renderFullPage('@core/share-link-closed.twig'),
+            Response::HTTP_GONE,
+            ['X-Robots-Tag' => 'noindex, nofollow']
+        );
     }
 
     /** A page Doryphore ran the wiki from goes to the screen doing its job; `BazaR` with a bazar view in the query is still answered. */

@@ -36,10 +36,10 @@
       {{ _t('BAZ_RECHERCHER') }}
     </a>
 
-    {% if form.canCreateContent %}
+    {% if form.canCreateContent or form.canProposeContent %}
       <a class="yw-btn yw-btn--sm" href="{{ url({ params: { view: 'saisir', action: 'saisir_fiche', id: key }}) }}">
         <svg class="yw-icon icon-plus" aria-hidden="true"><use href="src/assets/icons.svg#plus"/></svg>
-        {{ _t('BAZ_SAISIR_UNE_NOUVELLE_FICHE') }}
+        {{ form.canCreateContent ? _t('BAZ_SAISIR_UNE_NOUVELLE_FICHE') : _t('ENTRY_PROPOSE') }}
       </a>
     {% endif %}
   </div>

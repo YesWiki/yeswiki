@@ -107,4 +107,9 @@ class LinkField extends BazarField
             ]
         );
     }
+
+    public function acceptsSuggestions(): bool
+    {
+        return true;
+    }
 }

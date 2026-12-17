@@ -459,6 +459,7 @@ ywInitEach('body', () => {
       if (!(form instanceof HTMLFormElement) || !form.matches('.bazar-form')) {
         return
       }
+      if (e.submitter?.formNoValidate) return
       if (window.ywBotGuard?.isPending(form)) return
       form.classList.add('submitted')
       try {

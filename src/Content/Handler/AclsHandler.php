@@ -4,10 +4,12 @@ namespace YesWiki\Content\Handler;
 
 use Symfony\Component\Security\Csrf\Exception\TokenNotFoundException;
 use YesWiki\Content\Service\PageManager;
+use YesWiki\Content\Service\Suggestions;
 use YesWiki\Core\YesWikiHandler;
 use YesWiki\Identity\Service\AclOptions;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\CsrfTokenChecker;
+use YesWiki\Identity\Service\ShareLinks;
 use YesWiki\Identity\Service\UserManager;
 use YesWiki\Kernel\Performable\RegisteredHandler;
 use YesWiki\Kernel\Service\Flash;
@@ -39,12 +41,17 @@ class AclsHandler extends YesWikiHandler implements RegisteredHandler
             ]);
         }
 
+        $shareable = ShareLinks::supports((string)$this->getService(PageManager::class)->typeOf($tag));
+        if ($shareable && $this->getRequest()->request->has('share_link_action')) {
+            return $this->changeShareLinks($tag);
+        }
         if ($this->getRequest()->isMethod('POST')) {
             return $this->save($tag, !empty($page['parent']));
         }
 
         $options = $this->getService(AclOptions::class);
-        $privileges = [AclOptions::READ, AclOptions::WRITE, AclOptions::COMMENT];
+        $suggestible = empty($page['parent']) && Suggestions::supports((string)$this->getService(PageManager::class)->typeOf($tag));
+        $privileges = [AclOptions::READ, AclOptions::WRITE, ...(empty($page['parent']) ? [AclOptions::COMMENT] : []), ...($suggestible ? [AclOptions::SUGGEST] : [])];
         $acls = [];
         $choices = [];
         foreach ($privileges as $privilege) {
@@ -52,14 +59,64 @@ class AclsHandler extends YesWikiHandler implements RegisteredHandler
             $choices[$privilege] = $options->for($privilege);
         }
 
+        if ($suggestible && trim($acls[AclOptions::SUGGEST] ?? '') === '') {
+            $acls[AclOptions::SUGGEST] = AclOptions::SUGGESTIONS_CLOSED;
+        }
+
         return $this->renderFullPage('@core/handlers/acls.twig', [
+            'privileges' => $privileges,
             'pageLink' => $this->getService(LinkRenderer::class)->linkToPage($tag),
             'acls' => $acls,
             'options' => $choices,
-            'hasParent' => !empty($page['parent']),
             'users' => array_column($this->getService(UserManager::class)->getAll(['name']), 'name'),
+            'shareable' => $shareable,
+            'links' => $shareable ? $this->shareLinks($tag) : [],
+            'durations' => [...array_keys(ShareLinks::DURATIONS), ShareLinks::UNTIL_DATE, ShareLinks::NEVER],
+            'types' => ShareLinks::TYPES,
+            'defaultDuration' => ShareLinks::DEFAULT_DURATION,
             'hibernated' => $this->getService(HibernationService::class)->isWikiHibernated(),
         ]);
+    }
+
+    /** @return list<array<string, mixed>> the page's links with their address, for the screen */
+    private function shareLinks(string $tag): array
+    {
+        $links = $this->getService(ShareLinks::class);
+
+        return array_map(
+            static fn (array $link): array => $link + ['address' => $links->address($tag, $link['id']), 'expired' => $links->isExpired($link)],
+            $links->of($tag)
+        );
+    }
+
+    /** Creates, extends or revokes a share link, then comes back to the rights screen. */
+    private function changeShareLinks(string $tag): string
+    {
+        $links = $this->getService(ShareLinks::class);
+        $post = $this->getRequest()->request;
+        $id = $post->getString('share_link_id');
+
+        try {
+            $this->getService(CsrfTokenChecker::class)->checkToken('main', 'POST', 'csrf-token', false);
+            switch ($post->getString('share_link_action')) {
+                case 'create':
+                    $links->create($tag, $post->getString('share_link_name'), $post->getString('duration'), $post->getString('date'), $post->getString('share_link_type', ShareLinks::READ));
+                    Flash::success(_t('SHARE_LINK_CREATED'));
+                    break;
+                case 'extend':
+                    $links->extend($tag, $id, $post->getString('duration'), $post->getString('date'));
+                    Flash::success(_t('SHARE_LINK_EXTENDED'));
+                    break;
+                case 'revoke':
+                    $links->revoke($tag, $id);
+                    Flash::success(_t('SHARE_LINK_REVOKED'));
+                    break;
+            }
+        } catch (TokenNotFoundException|\Exception $failed) {
+            Flash::error($failed->getMessage());
+        }
+
+        return $this->getService(Redirector::class)->redirect($this->getService(UrlFormatter::class)->href('acls', $tag));
     }
 
     private function save(string $tag, bool $hasParent): string
@@ -74,7 +131,7 @@ class AclsHandler extends YesWikiHandler implements RegisteredHandler
                 AclOptions::READ => (string)$post->get('read_acl', ''),
                 AclOptions::WRITE => (string)$post->get('write_acl', ''),
                 AclOptions::COMMENT => $hasParent ? '' : (string)$post->get('comment_acl', ''),
-            ]);
+            ] + ($post->has('suggest_acl') ? [AclOptions::SUGGEST => (string)$post->get('suggest_acl')] : []));
             $message = _t('YW_ACLS_UPDATED');
 
             $newOwner = trim((string)$post->get('newowner', ''));

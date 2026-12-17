@@ -4,7 +4,9 @@ namespace YesWiki\Content\Field;
 
 use Psr\Container\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
+use YesWiki\Content\Entity\PageBody;
 use YesWiki\Identity\Service\AclService;
+use YesWiki\Identity\Service\AuthenticationService;
 use YesWiki\Kernel\Service\HtmlPurifierService;
 use YesWiki\Render\Service\TemplateEngine;
 
@@ -36,6 +38,12 @@ abstract class BazarField implements \JsonSerializable
     /** @var string */
     protected $writeAccess;
 
+    /** Who may suggest a value for this field without writing it, one rule per line. */
+    protected string $suggestAccess = '';
+
+    /** Whether the input being drawn fills a suggestion. */
+    protected bool $suggesting = false;
+
     protected int $width = 12;
     protected bool $newRow = false;
 
@@ -58,6 +66,7 @@ abstract class BazarField implements \JsonSerializable
     protected const FIELD_HANDLE = 40;
     protected const FIELD_WIDTH = 41;
     protected const FIELD_NEW_ROW = 42;
+    protected const FIELD_SUGGEST_ACCESS = 43;
 
     protected ?string $formId = null;
 
@@ -79,6 +88,7 @@ abstract class BazarField implements \JsonSerializable
         $this->hint = $values[self::FIELD_HINT];
         $this->readAccess = str_replace(',', "\n", $values[self::FIELD_READ_ACCESS]);
         $this->writeAccess = str_replace(',', "\n", $values[self::FIELD_WRITE_ACCESS]);
+        $this->suggestAccess = trim(str_replace(',', "\n", (string)($values[self::FIELD_SUGGEST_ACCESS] ?? '')));
         $rawWidth = (int)($values[self::FIELD_WIDTH] ?? 12);
         $this->width = in_array($rawWidth, self::ALLOWED_WIDTHS, true) ? $rawWidth : 12;
         $this->newRow = !empty($values[self::FIELD_NEW_ROW]);
@@ -357,6 +367,86 @@ abstract class BazarField implements \JsonSerializable
         }
 
         return empty($writeAcl) || $this->getService(AclService::class)->check($writeAcl, null, true, $isCreation ? '' : $entry['tag'], $isCreation ? 'creation' : 'edit');
+    }
+
+    /** Whether a value of this type can wait for a decision: it is stored as it is, and saving it does nothing else. */
+    public function acceptsSuggestions(): bool
+    {
+        return false;
+    }
+
+    /**
+     * Whether the user suggests a value for this field instead of writing it, on an entry that exists.
+     *
+     * @param array<string, mixed> $entry
+     */
+    public function canSuggest(array $entry): bool
+    {
+        $tag = (string)($entry['tag'] ?? '');
+        $acls = $this->getService(AclService::class);
+        if ($tag === '' || empty($this->propertyName) || !$this->acceptsSuggestions()
+            || empty($this->getService(AuthenticationService::class)->getLoggedUser()) || !$this->readAclAllows($entry)) {
+            return false;
+        }
+        $writesEntry = $acls->hasAccess('write', $tag);
+        if (!$writesEntry && !$acls->maySuggest($tag)) {
+            return false;
+        }
+        $writesField = $this->canEdit($entry);
+        if ($writesEntry && $writesField) {
+            return false;
+        }
+
+        return $this->suggestAccess === '' ? $writesField : $acls->check($this->suggestAccess, null, true, $tag);
+    }
+
+    /** @param array<string, mixed> $entry */
+    public function renderInputToSuggest(array $entry): string
+    {
+        if (!$this->canSuggest($entry)) {
+            return '';
+        }
+        $this->suggesting = true;
+        try {
+            return (string)$this->renderInput($entry);
+        } finally {
+            $this->suggesting = false;
+        }
+    }
+
+    /** Whether a value of this type can wait in a proposed entry: formatting it does nothing else. */
+    public function acceptsProposals(): bool
+    {
+        return $this->acceptsSuggestions();
+    }
+
+    /**
+     * This field's input on the form of a proposed entry, '' when it cannot be proposed or the person may not fill it.
+     *
+     * @param array<string, mixed>|null $entry
+     */
+    public function renderInputToPropose(?array $entry): string
+    {
+        if (!empty($this->propertyName) && !$this->acceptsProposals()) {
+            return '';
+        }
+        $this->suggesting = true;
+        try {
+            return $this->renderInputIfPermitted($entry);
+        } finally {
+            $this->suggesting = false;
+        }
+    }
+
+    /** Whether two stored values say the same thing, however they were written. */
+    public function holdsTheSame(mixed $one, mixed $other): bool
+    {
+        if ($this->isEmpty($one) && $this->isEmpty($other)) {
+            return true;
+        }
+        $comparable = static fn (mixed $value): mixed => is_scalar($value) ? rtrim(str_replace("\r", '', (string)$value)) : $value;
+
+        return PageBody::equals(['value' => $comparable($one)], ['value' => $comparable($other)]);
     }
 
     /**

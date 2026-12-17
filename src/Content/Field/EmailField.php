@@ -158,4 +158,9 @@ class EmailField extends BazarField
             ]
         );
     }
+
+    public function acceptsSuggestions(): bool
+    {
+        return true;
+    }
 }

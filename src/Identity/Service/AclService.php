@@ -132,6 +132,11 @@ class AclService implements CachesTheDatabase
                     'privilege' => 'comment',
                     'list' => $this->params->get('default_comment_acl'),
                 ],
+                AclOptions::SUGGEST => [
+                    'page_tag' => $tag,
+                    'privilege' => AclOptions::SUGGEST,
+                    'list' => $this->params->has('default_suggest_acl') ? $this->params->get('default_suggest_acl') : '',
+                ],
             ];
         } else {
             $this->cache[$tag] = [];
@@ -240,7 +245,7 @@ class AclService implements CachesTheDatabase
      *
      * @return void
      */
-    public function delete($tag, $privileges = ['read', 'write', 'comment'])
+    public function delete($tag, $privileges = ['read', 'write', 'comment', 'suggest'])
     {
         if ($this->hibernationService->isWikiHibernated()) {
             throw new \Exception(_t('WIKI_IN_HIBERNATION'));
@@ -367,6 +372,73 @@ class AclService implements CachesTheDatabase
             $tag = $this->container->get(\YesWiki\Kernel\Service\PageContext::class)->getTag();
         }
 
+        return $this->aclGrants((string)$privilege, (string)$tag, $user)
+            || ($privilege === 'read' && !$user && $this->linkOpens((string)$tag));
+    }
+
+    /** Whether the visitor reads the page through a share link only, which shows neither its history nor its comments. */
+    public function readsOnlyThroughALink(string $tag): bool
+    {
+        return !$this->aclGrants('read', $tag) && $this->linkOpens($tag);
+    }
+
+    /** Whether the visitor may edit what the page says: by its lists, or through a share link, which gives none of the other rights of `write`. */
+    public function mayEditContent(string $tag = ''): bool
+    {
+        return $this->hasAccess('write', $tag) || $this->editsThroughALink($tag);
+    }
+
+    /** Whether the current person may suggest a change: they have an account, read the page, may not write it, and are in its `suggest` list. */
+    public function maySuggest(string $tag): bool
+    {
+        $list = trim((string)($this->load($tag, AclOptions::SUGGEST)['list'] ?? ''));
+
+        return $list !== ''
+            && $list !== AclOptions::SUGGESTIONS_CLOSED
+            && !empty($this->authenticationService->getLoggedUser())
+            && $this->aclGrants('read', $tag)
+            && !$this->mayEditContent($tag)
+            && $this->check($list);
+    }
+
+    /** Whether only a share link lets the visitor edit the page. */
+    public function editsThroughALink(string $tag = ''): bool
+    {
+        $tag = trim($tag) !== '' ? trim($tag) : (string)$this->container->get(\YesWiki\Kernel\Service\PageContext::class)->getTag();
+
+        return !$this->hasAccess('write', $tag) && $this->container->get(ShareLinks::class)->opensToWrite($tag);
+    }
+
+    /** Whether this request may save the page: by its lists, or through a link once the editor has signed the edit. */
+    public function maySaveContent(string $tag): bool
+    {
+        return $this->hasAccess('write', $tag) || $this->container->get(ShareLinks::class)->signedEdit($tag) !== null;
+    }
+
+    /** Whether a share link the visitor holds opens the page, or the page this file was uploaded from under the same read list. */
+    private function linkOpens(string $tag): bool
+    {
+        $links = $this->container->get(ShareLinks::class);
+        if ($links->opens($tag)) {
+            return true;
+        }
+        if (!$links->anyHeld()) {
+            return false;
+        }
+        $pages = $this->container->get(PageManager::class);
+        if ($pages->typeOf($tag) !== PageType::FILE) {
+            return false;
+        }
+        $source = (string)($pages->getOne($tag, null, true, true)['body']['uploaded_from'] ?? '');
+
+        return $source !== ''
+            && ($this->load($tag, 'read')['list'] ?? null) === ($this->load($source, 'read')['list'] ?? null)
+            && $links->opens($source);
+    }
+
+    /** Whether the page's own lists grant a privilege, share links left aside. */
+    private function aclGrants(string $privilege, string $tag, ?string $user = ''): bool
+    {
         if (!$user) {
             $loggedUser = $this->authenticationService->getLoggedUser();
             $user = $loggedUser['name'] ?? '';
@@ -412,7 +484,7 @@ class AclService implements CachesTheDatabase
         }
 
         return $root === $tag
-            || ($this->container->get(PageManager::class)->getOne($root, null, true, true) !== null && $this->hasAccess('read', $root, $user));
+            || ($this->container->get(PageManager::class)->getOne($root, null, true, true) !== null && $this->aclGrants('read', $root, $user));
     }
 
     /** The page a comment is posted on, '' for a page that is not a comment. */

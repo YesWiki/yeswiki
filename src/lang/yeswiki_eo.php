@@ -89,7 +89,6 @@ return [
     'DASHBOARD_ADMIN_CONFIG' => 'Agorda dosiero',
     'DASHBOARD_ADMIN_UPDATES' => 'Ĝisdatigoj kaj etendaĵoj',
     'DASHBOARD_ADMIN_BACKUPS' => 'Sekurkopioj',
-    'ADMIN_PERMISSIONS_PAGES' => 'Rajtoj de la paĝoj',
     'ADMIN_PERMISSIONS_ACTIONS' => 'Rajtoj de la agoj',
     'ADMIN_PERMISSIONS_HANDLERS' => 'Rajtoj de la traktiloj',
     'DASHBOARD_ADMIN_LOGS' => 'Ĵurnalo',
@@ -1527,10 +1526,6 @@ Vi havas la version %{CURRENTPHPVERSION}.
 Enhavo de la langeto "{tabName}"
 {{end elem="tab"}}',
     'ACLS_SELECT_PAGES_FILTER' => 'Filtri :',
-    'ACLS_SELECT_PAGES_FILTER_ON_PAGES' => 'nur la paĝoj',
-    'ACLS_SELECT_PAGES_FILTER_ON_SPECIALPAGES' => 'nur la specialaj paĝoj',
-    'ACLS_SELECT_PAGES_FILTER_ON_LISTS' => 'nur la listoj',
-    'ACLS_SELECT_PAGES_FILTER_FORM' => 'la slipoj de la formularo : {name} ({id})',
     'GERERTHEMES_ACTIONS' => 'Agoj',
     'GERERTHEMES_HINT' => 'Marku la paĝojn kiujn vi volas modifi kaj elektu agon sube',
     'GERERTHEMES_INIT_THEME_FOR_SELECTED_PAGES' => 'Reagordi la elektitajn paĝojn (ili uzos la defaŭltan etoson)',
@@ -2237,19 +2232,9 @@ Via konto %{userName} devas esti aktivigita klakante la suban ligilon aŭ kopian
     'ACLS_RESERVED_FOR_ADMINS' => 'Tiu ĉi ago estas rezervita al la administrantoj',
     'ACLS_NO_SELECTED_PAGE' => 'Neniu paĝo estis elektita.',
     'ACLS_NO_SELECTED_RIGHTS' => 'Vi ne elektis rajtojn por modifi.',
-    'ACLS_RIGHTS_WERE_SUCCESFULLY_CHANGED' => 'Rajtoj sukcese modifitaj',
-    'ACLS_SELECT_PAGES_TO_MODIFY' => 'Marku la paĝojn kiujn vi volas modifi kaj elektu agon sube',
     'ACLS_PAGE' => 'Paĝo',
-    'ACLS_FOR_SELECTED_PAGES' => 'Agoj por la paĝoj markitaj supre',
     'ACLS_RESET_SELECTED_PAGES' => 'Reagordi (per la defaŭltaj valoroj difinitaj en',
     'ACLS_REPLACE_SELECTED_PAGES' => 'Anstataŭigi (la nunaj rajtoj estos forigitaj)',
-    'ACLS_HELPER' => 'Apartigu ĉiun elementon per komoj, ekzemple</br>
-    <b>*</b> (ĉiuj uzantoj)</br>
-    <b>+</b> (registritaj uzantoj)</br>
-    <b>%</b> (kreinto de la slipo/paĝo)</br>
-    <b>@nomo_de_la_grupo</b> (uzantgrupo, ekz: @admins)</br>
-    <b>JamesBond</b> (YesWiki-nomo de uzanto)</br>
-    <b>!SuperCat</b> (neado, SuperCat ne estas permesita)</br>',
     'ACLS_MODE_SIMPLE' => 'Simpla reĝimo',
     'ACLS_MODE_ADVANCED' => 'Altnivela reĝimo',
     'ACLS_NO_CHANGE' => 'Ŝanĝi nenion',
@@ -2257,7 +2242,6 @@ Via konto %{userName} devas esti aktivigita klakante la suban ligilon aŭ kopian
     'ACLS_AUTHENTIFICATED_USERS' => 'Ensalutintaj uzantoj',
     'ACLS_OWNER' => 'Posedanto de la paĝo',
     'ACLS_ADMIN_GROUP' => 'Grupo admin',
-    'ACLS_LIST_OF_ACLS' => 'Listo de la rajtoj apartigitaj per komoj',
     'ACLS_UPDATE' => 'Ĝisdatigi',
     'ACLS_COMMENTS_CLOSED' => 'Komentoj fermitaj',
     'ACL_PICKER_GROUP' => 'Grupo %{name}',
@@ -2378,8 +2362,6 @@ Via konto %{userName} devas esti aktivigita klakante la suban ligilon aŭ kopian
     'YW_ACLS_UPDATED' => 'Alirrajtoj ĝisdatigitaj',
     'YW_NEW_OWNER' => ' kaj ŝanĝo de la posedanto. Nova posedanto : ',
     'YW_CANCEL' => 'Nuligi',
-    'YW_ACLS_READ' => 'Legrajtoj (* por ĉiuj, + identigitaj personoj, @admins grupo admin)',
-    'YW_ACLS_WRITE' => 'Skribrajtoj (* por ĉiuj, + identigitaj personoj, @admins grupo admin)',
     'YW_ACLS_COMMENT' => 'Rajtoj por komenti',
     'YW_CHANGE_OWNER' => 'Ŝanĝi la posedanton',
     'YW_CHANGE_NOTHING' => 'Ŝanĝi nenion',

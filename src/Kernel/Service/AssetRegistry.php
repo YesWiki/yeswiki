@@ -36,7 +36,6 @@ class AssetRegistry implements RequestScopedState
         'tools/templates/presentation/styles/install.css' => 'styles/install.css',
         'tools/templates/javascripts/change-theme.js' => 'javascripts/change-theme.js',
         'tools/templates/javascripts/template-edit.js' => 'javascripts/template-edit.js',
-        'tools/templates/javascripts/reload-gerer-droits.js' => 'javascripts/reload-gerer-droits.js',
     ];
 
     protected ContainerInterface $container;

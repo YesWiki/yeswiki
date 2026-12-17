@@ -11,7 +11,9 @@
               {{ include('@core/_avatar.twig', { avatar: page.avatar, class: 'yw-avatar--xs' }) }}
               {{ page.avatar.system ? _t('DASHBOARD_AUTHOR_SYSTEM') : page.user }}
             {% endset %}
-            {% if page.avatar.isNobody %}
+            {% if page.credit %}
+              <span class="yw-feed__who">{{ page.credit }}</span>
+            {% elseif page.avatar.isNobody %}
               <span class="yw-feed__who"{% if page.avatar.anonymous %} title="{{ _t('DASHBOARD_ANONYMOUS') }}"{% endif %}>{{ who }}</span>
             {% else %}
               <a class="yw-feed__who" href="{{ url({ tag: page.user }) }}">{{ who }}</a>

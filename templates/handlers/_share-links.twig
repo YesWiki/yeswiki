@@ -1,0 +1,78 @@
+{{ include_javascript('javascripts/share-links.js', false, true) }}
+<section class="yw-share-links" id="share-links" data-copied="{{ _t('SHARE_LINK_COPIED') }}">
+  <h2>{{ _t('SHARE_LINKS') }}</h2>
+  <p>{{ _t('SHARE_LINKS_HELP') }}</p>
+
+  {% if links is not empty %}
+    <div class="yw-table-scroll">
+      <table class="yw-table">
+        <thead>
+          <tr>
+            <th>{{ _t('SHARE_LINK_NAME') }}</th>
+            <th>{{ _t('SHARE_LINK_TYPE') }}</th>
+            <th>{{ _t('SHARE_LINK_ADDRESS') }}</th>
+            <th>{{ _t('SHARE_LINK_EXPIRES') }}</th>
+            <th>{{ _t('SHARE_LINK_EXTEND') }}</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for link in links %}
+            <tr>
+              <td>{{ link.name ?: _t('SHARE_LINK_UNNAMED') }}<br><small>{{ link.by }}, {{ link.created|localdate('short') }}</small></td>
+              <td>{{ _t('SHARE_LINK_TYPE_' ~ link.type|upper) }}</td>
+              <td>
+                <input class="yw-input" type="text" readonly value="{{ link.address }}" aria-label="{{ _t('SHARE_LINK_ADDRESS') }}">
+                <button type="button" class="yw-btn yw-btn--sm" data-share-link-copy>{{ _t('SHARE_LINK_COPY') }}</button>
+              </td>
+              <td>
+                {% if link.expires is null %}{{ _t('SHARE_LINK_DURATION_NEVER') }}{% else %}{{ link.expires|localdate('datetime') }}{% endif %}
+                {% if link.expired %}<br><strong>{{ _t('SHARE_LINK_EXPIRED') }}</strong>{% endif %}
+              </td>
+              <td>
+                <form method="post" action="{{ url({handler: 'acls'}) }}">
+                  <input type="hidden" name="csrf-token" value="{{ csrfToken({id:'main',refresh:false})|e('html_attr') }}">
+                  <input type="hidden" name="share_link_action" value="extend">
+                  <input type="hidden" value="{{ link.type }}" data-share-link-type>
+                  <input type="hidden" name="share_link_id" value="{{ link.id }}">
+                  {{ include('@core/handlers/_share-link-duration.twig', {id: 'share-link-' ~ link.id}) }}
+                  <button type="submit" class="yw-btn yw-btn--sm"{% if hibernated %} disabled{% endif %}>{{ _t('SHARE_LINK_EXTEND') }}</button>
+                </form>
+              </td>
+              <td>
+                <form method="post" action="{{ url({handler: 'acls'}) }}">
+                  <input type="hidden" name="csrf-token" value="{{ csrfToken({id:'main',refresh:false})|e('html_attr') }}">
+                  <input type="hidden" name="share_link_action" value="revoke">
+                  <input type="hidden" name="share_link_id" value="{{ link.id }}">
+                  <button type="submit" class="yw-btn yw-btn--sm yw-btn--danger"{% if hibernated %} disabled{% endif %}>{{ _t('SHARE_LINK_REVOKE') }}</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% endif %}
+
+  <form method="post" action="{{ url({handler: 'acls'}) }}">
+    <input type="hidden" name="csrf-token" value="{{ csrfToken({id:'main',refresh:false})|e('html_attr') }}">
+    <input type="hidden" name="share_link_action" value="create">
+    <h3>{{ _t('SHARE_LINK_NEW') }}</h3>
+    <div class="yw-form-group">
+      <label class="yw-form-label" for="share-link-name">{{ _t('SHARE_LINK_NAME') }}</label>
+      <input class="yw-input" type="text" id="share-link-name" name="share_link_name" maxlength="100" placeholder="{{ _t('SHARE_LINK_NAME_EXAMPLE') }}">
+    </div>
+    <div class="yw-form-group">
+      <label class="yw-form-label" for="share-link-type">{{ _t('SHARE_LINK_TYPE') }}</label>
+      <select class="yw-input" id="share-link-type" name="share_link_type" data-share-link-type>
+        {% for type in types %}
+          <option value="{{ type }}">{{ _t('SHARE_LINK_TYPE_' ~ type|upper) }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="yw-form-group">
+      {{ include('@core/handlers/_share-link-duration.twig', {id: 'share-link-new'}) }}
+    </div>
+    <button type="submit" class="yw-btn yw-btn--primary"{% if hibernated %} disabled{% endif %}>{{ _t('SHARE_LINK_CREATE') }}</button>
+  </form>
+</section>

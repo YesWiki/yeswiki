@@ -1,0 +1,33 @@
+{% extends "@core/dashboard/layout.twig" %}
+
+{% block dashboard_content %}
+  {{ include_css('styles/yw-entries.css') }}
+  {{ include_javascript('javascripts/bazar.js', true, true) }}
+  {{ include_javascript('javascripts/unsaved-changes.js', false, true) }}
+  {{ include_javascript('javascripts/entry-form-upload.js', false, true) }}
+  <h1>{{ _t('PROPOSAL_TITLE', { title: proposal.title }) }}</h1>
+  <p>{{ _t('PROPOSAL_BY', { name: proposal.by, date: proposal.updated|localdate('datetime'), form: form.label }) }}</p>
+  {% if proposal.parent %}
+    <p>{{ _t('PROPOSAL_PARENT') }} <a href="{{ url({ tag: proposal.parent }) }}">{{ parentTitle }}</a></p>
+  {% endif %}
+  {{ error|raw }}
+  {% if locked is not empty %}
+    <div class="yw-alert yw-alert--info">{{ _t('PROPOSAL_LOCKED', { fields: locked|join(', ') }) }}</div>
+  {% endif %}
+
+  <form method="post" action="{{ url({ tag: 'dashboard/proposals/' ~ proposal.id }) }}" name="bazar-form-{{ form.id }}" id="bazar-form-{{ form.id }}" class="bazar-form yw-entry-form" hx-boost="false" novalidate data-yw-unsaved-guard>
+    <input type="hidden" name="csrf-token" value="{{ csrfToken({id: 'main', refresh: false})|e('html_attr') }}">
+    <input type="hidden" name="review_version" value="{{ proposal.version }}">
+    <input type="hidden" name="form_id" value="{{ form.id }}">
+    {% for renderedInput in renderedInputs %}
+      {{ renderedInput|raw }}
+    {% endfor %}
+    <div class="yw-form-group">
+      <label class="yw-form-label" for="proposal-message">{{ _t('SUGGESTION_MESSAGE', { name: proposal.by }) }}</label>
+      <textarea class="yw-input" id="proposal-message" name="review_message" rows="3" maxlength="2000">{{ message }}</textarea>
+    </div>
+    <button type="submit" name="review_decision" value="publish" class="yw-btn yw-btn--primary">{{ _t('PROPOSAL_PUBLISH') }}</button>
+    <button type="submit" name="review_decision" value="refuse" class="yw-btn yw-btn--danger" formnovalidate>{{ _t('PROPOSAL_REFUSE') }}</button>
+  </form>
+  {{ include('@core/aceditor-rails.twig') }}
+{% endblock %}

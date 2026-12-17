@@ -2,7 +2,7 @@
 {{ include_css('styles/yw-entries.css') }}
 {{ include_javascript('javascripts/bazar.js', true, true) }}
 {{ error|raw }}
-<h3 class="titre_type_fiche">{{ _t('BAZ_TITRE_SAISIE_FICHE') }}&nbsp;{{ form.label }}</h3>
+<h3 class="titre_type_fiche">{{ proposing|default('') ? _t('PROPOSAL_FORM_TITLE') : _t('BAZ_TITRE_SAISIE_FICHE') }}&nbsp;{{ form.label }}</h3>
 
 <div class="yw-designer">
 <div class="yw-designer__canvas">
@@ -10,17 +10,24 @@
 {{ include_javascript('javascripts/unsaved-changes.js', false, true) }}
 {{ include_javascript('javascripts/entry-form-upload.js', false, true) }}
 
-<form action="{{ formAction }}" method="post" name="bazar-form-{{ form.id }}" id="bazar-form-{{ form.id }}" class="bazar-form yw-entry-form yw-entry-width--{{ form.entry_form_width|default('standard') }}" enctype="multipart/form-data" hx-boost="false" novalidate{% if not (preview ?? false) %} data-yw-unsaved-guard{% endif %}>
+<form action="{{ formAction }}" method="post" name="bazar-form-{{ form.id }}" id="bazar-form-{{ form.id }}" class="bazar-form yw-entry-form yw-entry-width--{{ form.entry_form_width|default('standard') }}" enctype="multipart/form-data" hx-boost="false" novalidate{% if not (preview ?? false) %} data-yw-unsaved-guard{% endif %}{% if proposing|default('') %} data-yw-suggesting="{{ proposing }}"{% endif %}>
   {% if editingTranslation ?? false and renderedInputs|filter(input => input|trim)|length == 0 %}
     <div class="yw-alert yw-alert--info">{{ _t('TRANSLATE_EDIT_NOTHING') }}</div>
+  {% endif %}
+  {{ suggestionNotice|default('')|raw }}
+  {% if suggestionBase|default(null) is not null %}
+    <input type="hidden" name="suggestion_base" value="{{ suggestionBase }}">
   {% endif %}
   {% for renderedInput in renderedInputs %}
     {{ renderedInput|raw }}
   {% endfor %}
+  {{ shareAuthor|default('')|raw }}
   {{ botGuardFields|default('')|raw }}
   <div class="form-actions yw-form-group">
     <div class="yw-entry-form__actions">
-      <button type="submit" name="valider" value="1" class="yw-btn yw-btn--primary">{{ _t('BAZ_SAVE') }}</button>
+      {% if not nothingToSend|default(false) %}
+        <button type="submit" name="valider" value="1" class="yw-btn yw-btn--primary">{{ proposing|default('') ? _t('PROPOSAL_SEND') : onlySuggests|default(false) ? _t('SUGGESTION_SEND') : _t('BAZ_SAVE') }}</button>
+      {% endif %}
       {% if entryId %}
         <a class="yw-btn yw-btn--sm yw-btn--quiet" href="{{ cancelUrl }}">{{ _t('BAZ_ANNULER') }}</a>
       {% endif %}

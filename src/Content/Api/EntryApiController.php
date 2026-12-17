@@ -12,6 +12,7 @@ use YesWiki\Content\Exception\EntryValidationException;
 use YesWiki\Content\Exception\TagAlreadyUsedException;
 use YesWiki\Content\Service\BazarListService;
 use YesWiki\Content\Service\CSVManager;
+use YesWiki\Content\Service\EntryCreation;
 use YesWiki\Content\Service\EntryFastAccessService;
 use YesWiki\Content\Service\EntryManager;
 use YesWiki\Content\Service\FormManager;
@@ -273,6 +274,7 @@ class EntryApiController extends YesWikiController
 
         try {
             if (!isset($postData['tag']) || !$this->getService(EntryManager::class)->isEntry($postData['tag'])) {
+                $this->getService(EntryCreation::class)->denyUnlessOpen((string)$formId);
                 $entry = $this->getService(EntryManager::class)->create($formId, $postData, false, $request->headers->get('source-url'));
             } else {
                 $entry = $this->getService(EntryManager::class)->update($postData['tag'], $postData, false, true);
@@ -303,6 +305,7 @@ class EntryApiController extends YesWikiController
         if (!$mayImport) {
             throw new AccessDeniedHttpException();
         }
+        $this->getService(EntryCreation::class)->denyUnlessOpen($formId);
 
         try {
             $tag = $this->getService(CSVManager::class)->importOne($formId, $this->postedEntry());
@@ -341,6 +344,7 @@ class EntryApiController extends YesWikiController
     #[Route('/api/entries/{formId}/json-ld', methods: ['POST'], options: ['acl' => ['+']])]
     public function createSemanticEntry($formId): Response
     {
+        $this->getService(EntryCreation::class)->denyUnlessOpen((string)$formId);
         $postData = $this->getRequest()->request->all();
         $entry = $this->getService(EntryManager::class)->create($formId, $postData, true, $this->getRequest()->headers->get('source-url'));
 

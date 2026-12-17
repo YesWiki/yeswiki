@@ -191,6 +191,7 @@ class YesWikiInit
             'default_write_acl' => '*',
             'default_read_acl' => '*',
             'default_comment_acl' => 'comments-closed',
+            'default_suggest_acl' => '',
 
             'signup_email_activation' => false,
             'user_activation_key_length' => 20,

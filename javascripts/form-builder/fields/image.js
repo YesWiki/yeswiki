@@ -1,4 +1,4 @@
-import { readConf, writeConf } from './commons/attributes.js'
+import { readConf, writeConf, suggestConf } from './commons/attributes.js'
 
 export default {
   field: {
@@ -35,10 +35,12 @@ export default {
     max_size: { label: _t('BAZ_FORM_EDIT_FILE_MAXSIZE_LABEL'), value: '' },
     read_access: readConf,
     write_access: writeConf,
+    suggest_access: suggestConf,
   },
   advancedAttributes: [
     'read_access',
     'write_access',
+    'suggest_access',
     'thumbnail_height',
     'thumbnail_width',
     'image_height',

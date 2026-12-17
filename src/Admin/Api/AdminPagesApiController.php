@@ -10,9 +10,12 @@ use YesWiki\Content\Entity\PageType;
 use YesWiki\Content\Service\PageManager;
 use YesWiki\Content\Service\PageOperationsService;
 use YesWiki\Content\Service\PageTemplates;
+use YesWiki\Content\Service\Suggestions;
 use YesWiki\Core\YesWikiController;
+use YesWiki\Identity\Service\AclOptions;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\CsrfTokenChecker;
+use YesWiki\Identity\Service\UserManager;
 use YesWiki\Kernel\Database\SqlParameters;
 use YesWiki\Kernel\Service\DbService;
 use YesWiki\Kernel\Service\UrlFormatter;
@@ -90,9 +93,10 @@ class AdminPagesApiController extends YesWikiController
         $defaultRead = $this->getService(\YesWiki\Kernel\Service\RuntimeConfig::class)['default_read_acl'] ?? '*';
         $defaultWrite = $this->getService(\YesWiki\Kernel\Service\RuntimeConfig::class)['default_write_acl'] ?? '*';
         $defaultComment = $this->getService(\YesWiki\Kernel\Service\RuntimeConfig::class)['default_comment_acl'] ?? '*';
+        $defaultSuggest = $this->getService(\YesWiki\Kernel\Service\RuntimeConfig::class)['default_suggest_acl'] ?? '';
 
         $templates = array_column($this->getService(\YesWiki\Kernel\Service\TripleStore::class)->getMatching(null, PageTemplates::PROPERTY, null, '=', '=', '='), 'resource');
-        $pages = array_map(function ($r) use ($defaultRead, $defaultWrite, $defaultComment, $templates) {
+        $pages = array_map(function ($r) use ($defaultRead, $defaultWrite, $defaultComment, $defaultSuggest, $templates) {
             $metadata = !empty($r['page_metadata']) ? (json_decode($r['page_metadata'], true) ?? []) : [];
             $acls = $metadata['acls'] ?? [];
 
@@ -104,6 +108,7 @@ class AdminPagesApiController extends YesWikiController
                 'acl_read' => $acls['read'] ?? $defaultRead,
                 'acl_write' => $acls['write'] ?? $defaultWrite,
                 'acl_comment' => $acls['comment'] ?? $defaultComment,
+                'acl_suggest' => Suggestions::supports((string)($r['page_type'] ?? '')) ? (trim((string)($acls['suggest'] ?? $defaultSuggest)) ?: AclOptions::SUGGESTIONS_CLOSED) : '',
                 'parent' => $r['parent'] ?? '',
                 'page_type' => $r['page_type'] ?? '',
                 'form_id' => $r['form_id'] ?? '',
@@ -254,31 +259,59 @@ class AdminPagesApiController extends YesWikiController
     private function bulkChangeAcls(Request $request, array $pageTags, array &$success, array &$errors): void
     {
         $mode = $request->request->get('acl_mode', 'replace');
-        $appendAcl = ($mode === 'append');
-        $newRead = (string)$request->request->get('acl_read', '');
-        $newWrite = (string)$request->request->get('acl_write', '');
-        $newComment = (string)$request->request->get('acl_comment', '');
+        $lists = [];
+        foreach (AclOptions::ALL as $privilege) {
+            $list = trim($request->request->getString($privilege . '_acl'));
+            if ($list !== '') {
+                $lists[$privilege] = $privilege === AclOptions::COMMENT ? $this->filterCommentAcl($list) : $list;
+            }
+        }
+        $newOwner = trim($request->request->getString('newowner'));
+        if ($mode !== 'default' && $lists === [] && $newOwner === '') {
+            $errors[] = _t('ACLS_NO_SELECTED_RIGHTS');
 
+            return;
+        }
+        if ($mode !== 'default' && $newOwner !== '' && empty($this->getService(UserManager::class)->getOneByName($newOwner))) {
+            $errors[] = _t('ADMIN_CONTENT_UNKNOWN_OWNER', ['name' => $newOwner]);
+
+            return;
+        }
+
+        $acls = $this->getService(AclService::class);
+        $pages = $this->getService(PageManager::class);
         foreach ($pageTags as $tag) {
             try {
                 if ($mode === 'default') {
-                    $this->getService(AclService::class)->delete($tag);
-                } else {
-                    if (!empty($newRead)) {
-                        $this->getService(AclService::class)->save($tag, 'read', $newRead, $appendAcl);
-                    }
-                    if (!empty($newWrite)) {
-                        $this->getService(AclService::class)->save($tag, 'write', $newWrite, $appendAcl);
-                    }
-                    if (!empty($newComment)) {
-                        $this->getService(AclService::class)->save($tag, 'comment', $this->filterCommentAcl($newComment), $appendAcl);
-                    }
+                    $acls->delete($tag);
+                    $success[] = $tag;
+                    continue;
+                }
+                $applied = $lists;
+                if (!Suggestions::supports((string)$pages->typeOf($tag))) {
+                    unset($applied[AclOptions::SUGGEST]);
+                }
+                if ($applied === [] && $newOwner === '') {
+                    $errors[] = $tag . ' : ' . _t('ACLS_SUGGEST_PAGES_ONLY');
+                    continue;
+                }
+                foreach ($applied as $privilege => $list) {
+                    $acls->save($tag, $privilege, $list, $mode === 'append' && !$this->closes($list) && !$this->closes((string)($acls->load($tag, $privilege, false)['list'] ?? '')));
+                }
+                if ($newOwner !== '') {
+                    $pages->setOwner($tag, $newOwner);
                 }
                 $success[] = $tag;
             } catch (\Throwable $th) {
                 $errors[] = $tag . ': ' . $th->getMessage();
             }
         }
+    }
+
+    /** Whether a list closes a right to everybody, which no other rule can be added to. */
+    private function closes(string $list): bool
+    {
+        return in_array(trim($list), [AclOptions::COMMENTS_CLOSED, AclOptions::SUGGESTIONS_CLOSED], true);
     }
 
     /**
@@ -453,7 +486,7 @@ class AdminPagesApiController extends YesWikiController
             return [null, []];
         }
         [$privilege, $value] = $parts;
-        if (!in_array($privilege, ['read', 'write', 'comment'], true)) {
+        if (!in_array($privilege, AclOptions::ALL, true)) {
             return [null, []];
         }
 
@@ -468,7 +501,7 @@ class AdminPagesApiController extends YesWikiController
     private function filterCommentAcl(string $list): string
     {
         $filtered = implode(',', array_filter(
-            explode(',', $list),
+            preg_split('/[\n,]/', $list) ?: [],
             fn ($e) => $e !== '' && trim($e) !== '' && trim($e) !== '*'
         ));
 

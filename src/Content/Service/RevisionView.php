@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use YesWiki\Content\Controller\EntryController;
 use YesWiki\Content\Entity\PageBody;
 use YesWiki\Content\Entity\PageType;
+use YesWiki\Identity\Service\ShareCredits;
 use YesWiki\Kernel\Service\LanguageService;
 use YesWiki\Render\Service\MarkdownFormatterService;
 
@@ -21,6 +22,7 @@ class RevisionView
         private readonly DiffService $diffService,
         private readonly MarkdownFormatterService $markdown,
         private readonly LanguageService $languages,
+        private readonly ShareCredits $credits,
     ) {
     }
 
@@ -96,7 +98,7 @@ class RevisionView
      *
      * @return list<array{id: int, number: int, label: string, place: float, user: string}>
      */
-    public function timeline(array $revisions, int $count): array
+    public function timeline(array $revisions, int $count, string $tag = ''): array
     {
         if ($revisions === []) {
             return [];
@@ -126,7 +128,7 @@ class RevisionView
                 'number' => $count - $index,
                 'label' => self::label($moments[$index], $locale),
                 'place' => $places[$index],
-                'user' => (string)($revision['user'] ?? ''),
+                'user' => $this->credits->author((string)($revision['tag'] ?? $tag), (int)$revision['id'], (string)($revision['user'] ?? '')),
             ];
         }
 

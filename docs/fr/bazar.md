@@ -199,6 +199,17 @@ champs. Ils sont repris ici.
   personne ayant le droit de saisir une fiche du formulaire. Ce paramètre permet
   de modifier ce comportement pour le champ en question. On peut ainsi masquer
   un champ à certains utilisateurs.
+- **Peut être suggéré par** : sert pour un champ que certaines personnes ne
+  peuvent pas saisir. Les personnes choisies ici proposent une valeur, qui
+  attend l'accord d'une personne ayant le droit de saisir ce champ. Dans la
+  fiche, le champ porte la mention « Soumis à validation » ; le reste de la
+  fiche est publié tout de suite. Si rien n'est choisi, un champ fermé en
+  saisie reste fermé aux suggestions. Les mots de passe, les abonnements, la
+  date de fin d'un événement et les listes qui remplissent un groupe de membres
+  n'acceptent pas de suggestion. Un fichier ou une image joints à une suggestion
+  ne sont visibles que par la personne qui les envoie et par celles qui peuvent
+  décider. Ils deviennent des fichiers ordinaires si la suggestion est publiée,
+  et sont supprimés si elle est refusée ou retirée.
 
 ### 1.2.2. Le seul champ indispensable : le titre
 
@@ -779,6 +790,37 @@ après son paramétrage. Autrement dit, si vous ajoutez ce « champ » à votre
 formulaire, ou si vous le modifiez, seules les fiches saisies ou modifiées après
 cet ajout, ou cette modfication, auront les droits que vous avez définis.
 :::
+
+#### Qui peut ajouter des fiches
+
+Dans les réglages du formulaire, « Permissions des fiches » commence par « Qui peut
+ajouter des fiches ». Sans réglage, tout le monde le peut. Les personnes qui
+n'ont pas ce droit ne voient plus les boutons d'ajout, et l'adresse du formulaire
+comme l'API les refusent. Les imports automatiques (flux, courriels, autres
+wikis) ne sont pas concernés.
+
+#### Proposer une fiche
+
+« Qui peut proposer des fiches » s'adresse aux personnes qui ont un compte mais
+ne peuvent pas ajouter de fiche elles-mêmes. Elles voient « Proposer une fiche »
+à la place du bouton d'ajout. La fiche n'existe pas tant qu'elle n'est pas
+acceptée : elle n'est ni dans les listes, ni dans la recherche, ni dans l'API.
+
+Si la fiche proposée en désigne une autre (une action et son projet), ce sont les
+personnes qui peuvent modifier cette autre fiche qui décident. Sinon, ce sont
+celles qui peuvent modifier le formulaire. Le propriétaire reçoit un courriel.
+Quand plusieurs champs désignent une fiche, choisissez dans les réglages celui
+qui compte.
+
+La personne qui décide voit la fiche entière. Elle peut la corriger avant de la
+publier, ou la refuser avec un message. La fiche publiée appartient à la personne
+qui l'a proposée. Les propositions se suivent dans le tableau de bord, sous
+« Suggestions ».
+
+Un formulaire qui crée des comptes n'accepte pas de proposition.
+
+Si le formulaire crée des comptes, laissez l'ajout ouvert à tout le monde : une
+personne sans compte ne pourrait pas s'inscrire.
 
 ### 1.2.23. Config thème de la fiche
 

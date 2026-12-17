@@ -1,4 +1,4 @@
-import { readConf, writeConf } from './commons/attributes.js'
+import { readConf, writeConf, suggestConf } from './commons/attributes.js'
 
 export default {
   field: {
@@ -24,6 +24,13 @@ export default {
     hint: { label: _t('BAZ_FORM_EDIT_HELP'), value: '' },
     read_access: readConf,
     write_access: writeConf,
+    suggest_access: suggestConf,
   },
-  advancedAttributes: ['read_access', 'write_access', 'default', 'entry_mode'],
+  advancedAttributes: [
+    'read_access',
+    'write_access',
+    'suggest_access',
+    'default',
+    'entry_mode',
+  ],
 }

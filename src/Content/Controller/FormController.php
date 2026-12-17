@@ -13,6 +13,7 @@ use YesWiki\Content\Field\BazarField;
 use YesWiki\Content\Field\EnumField;
 use YesWiki\Content\Field\FileContentField;
 use YesWiki\Content\Field\PasswordField;
+use YesWiki\Content\Service\EntryCreation;
 use YesWiki\Content\Service\EntryDisplay;
 use YesWiki\Content\Service\ExportLinks;
 use YesWiki\Content\Service\FieldRoleResolver;
@@ -20,6 +21,7 @@ use YesWiki\Content\Service\FormBuilderExtensions;
 use YesWiki\Content\Service\FormManager;
 use YesWiki\Content\Service\FormOverview;
 use YesWiki\Content\Service\FormPropertiesService;
+use YesWiki\Content\Service\ProposedEntries;
 use YesWiki\Content\Service\TranslatableContent;
 use YesWiki\Core\YesWikiController;
 use YesWiki\Federation\Service\ActivityPubInbox;
@@ -353,6 +355,10 @@ class FormController extends YesWikiController
             $data[AccountGroups::FORM_PROPERTY] = $accountGroups === '' ? null : $accountGroups;
         }
 
+        if (($data[EntryCreation::PROPOSE_PROPERTY] ?? '') === AclOptions::SUGGESTIONS_CLOSED) {
+            $data[EntryCreation::PROPOSE_PROPERTY] = null;
+        }
+
         foreach (['entry_creates_user', 'entry_bookmarklet'] as $property) {
             if (empty($data[$property . '_enable'])) {
                 $data[$property] = null;
@@ -382,6 +388,7 @@ class FormController extends YesWikiController
                 $form = $this->formManager->getFromRawData($post->all());
                 if ($this->formIsValid($form)) {
                     $this->formManager->create($this->normalizeFormPropertiesPost($post->all()));
+                    $this->warnAboutNewcomers($post->all());
 
                     return $this->getService(Redirector::class)->redirect($this->getService(UrlFormatter::class)->href('', '', ['view' => 'formulaire', 'msg' => 'BAZ_NOUVEAU_FORMULAIRE_ENREGISTRE'], false));
                 }
@@ -434,6 +441,7 @@ class FormController extends YesWikiController
                 $bot = $webhooks === null ? null : ['name' => trim((string)$post->get('webhook_bot_name', '')), 'icon' => trim((string)$post->get('webhook_bot_icon', ''))];
                 if ($this->formIsValid($form) && $this->entryTemplateIsValid((string)$id) && $this->webhooksAreValid((int)$id, $webhooks, $bot['icon'] ?? '')) {
                     $this->formManager->update($this->normalizeFormPropertiesPost($post->all()));
+                    $this->warnAboutNewcomers($post->all());
                     $this->saveEntryTemplate((string)$id);
                     if ($webhooks !== null) {
                         $webhooksController = $this->getService(WebhooksController::class);
@@ -470,6 +478,18 @@ class FormController extends YesWikiController
         }
 
         return $this->getService(Redirector::class)->redirect($this->getService(UrlFormatter::class)->href('', '', ['view' => 'formulaire', 'msg' => 'BAZ_NEED_ADMIN_RIGHTS'], false));
+    }
+
+    /**
+     * Says that a form creating accounts asks for one first.
+     *
+     * @param array<string, mixed> $posted
+     */
+    private function warnAboutNewcomers(array $posted): void
+    {
+        if ($this->getService(EntryCreation::class)->shutsNewcomersOut($this->normalizeFormPropertiesPost($posted))) {
+            Flash::warning(_t('FORM_CREATE_ACCESS_SHUTS_NEWCOMERS_OUT'));
+        }
     }
 
     /** @return list<array{format: string, url: string}>|null the webhook rows an admin posted, null when the post carries none */
@@ -632,7 +652,15 @@ class FormController extends YesWikiController
                 AclOptions::READ => $aclOptions->for(AclOptions::READ, true),
                 AclOptions::WRITE => $aclOptions->for(AclOptions::WRITE, true),
                 AclOptions::COMMENT => $aclOptions->for(AclOptions::COMMENT, true),
+                AclOptions::SUGGEST => $aclOptions->for(AclOptions::SUGGEST, true),
+                AclOptions::CREATE => $aclOptions->for(AclOptions::CREATE, true),
+                AclOptions::PROPOSE => $aclOptions->for(AclOptions::PROPOSE, true),
             ],
+            'parentFields' => array_map(
+                static fn (BazarField $field): string => trim(strip_tags((string)$field->getLabel())) ?: (string)$field->getPropertyName(),
+                ProposedEntries::parentFields(empty($form['id']) ? [] : ($this->formManager->getOne($form['id']) ?? []))
+            ),
+            'shutsNewcomersOut' => $form !== null && $this->getService(EntryCreation::class)->shutsNewcomersOut($form),
             'presentation' => $this->presentationChoices($form),
             'builderExtensions' => $this->getService(FormBuilderExtensions::class)->forDesigner(),
         ] + $this->entryTemplateContext($form);

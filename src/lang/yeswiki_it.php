@@ -1,7 +1,6 @@
 <?php
 
 return [
-    'ADMIN_PERMISSIONS_PAGES' => 'Diritti delle pagine',
     'ADMIN_PERMISSIONS_ACTIONS' => 'Diritti delle azioni',
     'ADMIN_PERMISSIONS_HANDLERS' => 'Diritti degli handler',
     'DASHBOARD_ADMIN_LOGS' => 'Giornale',
@@ -1593,10 +1592,6 @@ Testo della tua sezione da sostituire in seguito',
 Contenuto della scheda "{tabName}"
 {{end elem="tab"}}',
     'ACLS_SELECT_PAGES_FILTER' => 'Filtra:',
-    'ACLS_SELECT_PAGES_FILTER_ON_PAGES' => 'solo le pagine',
-    'ACLS_SELECT_PAGES_FILTER_ON_SPECIALPAGES' => 'solo le pagine speciali',
-    'ACLS_SELECT_PAGES_FILTER_ON_LISTS' => 'solo gli elenchi',
-    'ACLS_SELECT_PAGES_FILTER_FORM' => 'le schede del modulo: {name} ({id})',
     'GERERTHEMES_ACTIONS' => 'Azioni',
     'GERERTHEMES_HINT' => 'Spunta le pagine che vuoi modificare e scegli un\'azione in fondo alla pagina',
     'GERERTHEMES_INIT_THEME_FOR_SELECTED_PAGES' => 'Reimposta le pagine selezionate (useranno il tema predefinito)',
@@ -2104,19 +2099,9 @@ Il tuo account %{userName} deve essere attivato cliccando sul link qui sotto o c
     'ACLS_RESERVED_FOR_ADMINS' => 'Questa azione è riservata agli admin',
     'ACLS_NO_SELECTED_PAGE' => 'Nessuna pagina è stata selezionata.',
     'ACLS_NO_SELECTED_RIGHTS' => 'Non hai selezionato diritti da modificare.',
-    'ACLS_RIGHTS_WERE_SUCCESFULLY_CHANGED' => 'Diritti modificati con successo',
-    'ACLS_SELECT_PAGES_TO_MODIFY' => 'Spunta le pagine che vuoi modificare e scegli un\'azione in fondo alla pagina',
     'ACLS_PAGE' => 'Pagina',
-    'ACLS_FOR_SELECTED_PAGES' => 'Azioni per le pagine spuntate qui sopra',
     'ACLS_RESET_SELECTED_PAGES' => 'Reimposta (con i valori predefiniti indicati in',
     'ACLS_REPLACE_SELECTED_PAGES' => 'Sostituisci (i diritti attuali saranno eliminati)',
-    'ACLS_HELPER' => 'Separa ogni voce con delle virgole, per esempio</br>
-    <b>*</b> (tutti gli utenti)</br>
-    <b>+</b> (utenti registrati)</br>
-    <b>%</b> (creatore della scheda/pagina)</br>
-    <b>@nome_del_gruppo</b> (gruppo di utenti, es: @admins)</br>
-    <b>JamesBond</b> (nome YesWiki di un utente)</br>
-    <b>!SuperCat</b> (negazione, SuperCat non è autorizzato)</br>',
     'ACLS_MODE_SIMPLE' => 'Modalità semplice',
     'ACLS_MODE_ADVANCED' => 'Modalità avanzata',
     'ACLS_NO_CHANGE' => 'Non cambiare nulla',
@@ -2124,7 +2109,6 @@ Il tuo account %{userName} deve essere attivato cliccando sul link qui sotto o c
     'ACLS_AUTHENTIFICATED_USERS' => 'Utenti connessi',
     'ACLS_OWNER' => 'Proprietario della pagina',
     'ACLS_ADMIN_GROUP' => 'Gruppo admin',
-    'ACLS_LIST_OF_ACLS' => 'Elenco dei diritti separati da virgole',
     'ACLS_UPDATE' => 'Aggiorna',
     'ACLS_COMMENTS_CLOSED' => 'Commenti chiusi',
     'ACL_PICKER_GROUP' => 'Gruppo %{name}',
@@ -2328,8 +2312,6 @@ Il tuo account %{userName} deve essere attivato cliccando sul link qui sotto o c
     'YW_ACLS_UPDATED' => 'Diritti di accesso aggiornati',
     'YW_NEW_OWNER' => ' e cambio del proprietario. Nuovo proprietario: ',
     'YW_CANCEL' => 'Annulla',
-    'YW_ACLS_READ' => 'Diritti di lettura (* per tutti, + persone identificate, @admins gruppo admin)',
-    'YW_ACLS_WRITE' => 'Diritti di scrittura (* per tutti, + persone identificate, @admins gruppo admin)',
     'YW_ACLS_COMMENT' => 'Diritti per commentare',
     'YW_CHANGE_OWNER' => 'Cambia il proprietario',
     'YW_CHANGE_NOTHING' => 'Non modificare nulla',

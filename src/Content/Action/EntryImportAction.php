@@ -5,6 +5,7 @@ namespace YesWiki\Content\Action;
 use YesWiki\Content\Controller\EntryController;
 use YesWiki\Content\Service\BazarListService;
 use YesWiki\Content\Service\CSVManager;
+use YesWiki\Content\Service\EntryCreation;
 use YesWiki\Content\Service\FormManager;
 use YesWiki\Content\Service\FormPropertiesService;
 use YesWiki\Core\YesWikiAction;
@@ -114,6 +115,7 @@ class EntryImportAction extends YesWikiAction implements RegisteredAction
                     throw new \Exception('The specified ID for import should be local');
                 }
 
+                $this->getService(EntryCreation::class)->denyUnlessOpen((string)$vID['id']);
                 $importedEntries = $csvManager->importEntry($this->arguments['importentries'], $vID['id']);
                 break;
 

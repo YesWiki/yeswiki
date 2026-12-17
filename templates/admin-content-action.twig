@@ -59,6 +59,13 @@
                             <option value="write|@{{ group }}">{{ _t("ADMIN_CONTENT_ACL_WRITE_LABEL") }} : @{{ group }}</option>
                         {% endfor %}
                     </optgroup>
+                    <optgroup label="{{ _t("ADMIN_CONTENT_ACL_SUGGEST_LABEL") }}">
+                        <option value="suggest|suggestions-closed">{{ _t("ADMIN_CONTENT_ACL_SUGGEST_LABEL") }} : {{ _t("ACLS_NOBODY") }}</option>
+                        <option value="suggest|+">{{ _t("ADMIN_CONTENT_ACL_SUGGEST_LABEL") }} : {{ _t("ACLS_AUTHENTIFICATED_USERS") }}</option>
+                        {% for group in groups %}
+                            <option value="suggest|@{{ group }}">{{ _t("ADMIN_CONTENT_ACL_SUGGEST_LABEL") }} : @{{ group }}</option>
+                        {% endfor %}
+                    </optgroup>
                     <optgroup label="{{ _t("ADMIN_CONTENT_ACL_COMMENT_LABEL") }}">
                         <option value="comment|*">{{ _t("ADMIN_CONTENT_ACL_COMMENT_LABEL") }} : {{ _t("ACLS_EVERYBODY") }}</option>
                         <option value="comment|+">{{ _t("ADMIN_CONTENT_ACL_COMMENT_LABEL") }} : {{ _t("ACLS_AUTHENTIFICATED_USERS") }}</option>
@@ -271,37 +278,8 @@
                                 </label>
                             </div>
                         </div>
-                        <div class="yw-alert yw-alert--info" style="font-size:12px;">{{ _t("ACLS_HELPER") |raw }}</div>
-                        <div class="yw-form-row">
-                            {% for role in ['read','write','comment'] %}
-                                <div class="yw-form-group">
-                                    <label>
-                                        {% if role == 'read' %}
-                                            {{ _t("YW_ACLS_READ") }}
-                                        {% elseif role == 'write' %}
-                                            {{ _t("YW_ACLS_WRITE") }}
-                                        {% else %}
-                                            {{ _t("YW_ACLS_COMMENT") }}
-                                        {% endif %}
-                                    </label>
-                                    <select name="acl_{{ role }}" class="yw-input acl-select">
-                                        <option value="">— {{ _t("ACLS_NO_CHANGE") }} —</option>
-                                        {% if role == 'comment' %}
-                                            <option value="comments-closed">{{ _t("ACLS_COMMENTS_CLOSED") }}</option>
-                                        {% else %}
-                                            <option value="*">{{ _t("ACLS_EVERYBODY") }}</option>
-                                        {% endif %}
-                                        <option value="+">{{ _t("ACLS_AUTHENTIFICATED_USERS") }}</option>
-                                        <option value="%">{{ _t("ACLS_OWNER") }}</option>
-                                        {% for group in groups %}<option value="@{{ group }}">@{{ group }}</option>{% endfor %}
-                                    </select>
-                                    <input type="text"
-                                           name="acl_{{ role }}_custom"
-                                           class="yw-input"
-                                           style="margin-top:4px"
-                                           placeholder="{{ _t("ACLS_LIST_OF_ACLS") }}">
-                                </div>
-                            {% endfor %}
+                        <div class="yw-acls" id="acls-fields">
+                            {{ include('@core/_acl-fields.twig', {acls: {}}) }}
                         </div>
                     </div>
                     <div class="yw-modal__footer">
@@ -538,6 +516,7 @@
                 document.getElementById('delete-pages-inputs').innerHTML   = inputs;
 
             } else if (type === 'acls') {
+                document.getElementById('form-acls').reset();
                 document.getElementById('acls-count-label').textContent = pages.length;
                 document.getElementById('acls-pages-inputs').innerHTML   = inputs;
 
@@ -804,38 +783,12 @@
         });
     }
 
-    // -----------------------------------------------------------------------
-    // ACLs modal: custom text input overrides the select
-    // -----------------------------------------------------------------------
-    document.querySelectorAll('.acl-select').forEach(function (sel) {
-        var customInput = sel.nextElementSibling;
-        sel.addEventListener('change', function () {
-            if (this.value) {
-                customInput.value = '';
-            }
-        });
-        customInput.addEventListener('input', function () {
-            if (this.value) {
-                sel.value = '';
-            }
-        });
-    });
-    // Before submitting acls form, copy custom values to the select name
-    document.getElementById('form-acls').addEventListener('htmx:configRequest', function (e) {
-        ['read','write','comment'].forEach(function (r) {
-            var sel  = document.querySelector('#form-acls [name="acl_' + r + '"]');
-            var cust = document.querySelector('#form-acls [name="acl_' + r + '_custom"]');
-            if (cust && cust.value.trim()) {
-                // rename the select so only the custom value gets submitted
-                sel.disabled = true;
-                var hidden = document.createElement('input');
-                hidden.type  = 'hidden';
-                hidden.name  = 'acl_' + r;
-                hidden.value = cust.value.trim();
-                cust.parentNode.appendChild(hidden);
-            }
-        });
-    });
+    var aclsForm = document.getElementById('form-acls');
+    var showAclFields = function () {
+        document.getElementById('acls-fields').hidden = aclsForm.elements.acl_mode.value === 'default';
+    };
+    aclsForm.addEventListener('change', showAclFields);
+    aclsForm.addEventListener('reset', function () { setTimeout(showAclFields); });
 
 }());
 </script>

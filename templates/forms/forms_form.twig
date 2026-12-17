@@ -146,10 +146,44 @@
 
     {% embed '@core/_accordion-item.twig' with { summary: _t('FORM_EDIT_PERMISSIONS') } %}
       {% block body %}
+        {% if entryOnlyPropertiesAvailable %}
+          {% if shutsNewcomersOut|default(false) %}
+            <div class="yw-alert yw-alert--warning">{{ _t('FORM_CREATE_ACCESS_SHUTS_NEWCOMERS_OUT') }}</div>
+          {% endif %}
+          <fieldset class="yw-form-group">
+            <legend class="yw-form-label">{{ _t('BAZ_FORM_EDIT_ACL_CREATE_LABEL') }}</legend>
+            {{ include('@core/_acl-picker.twig', {
+              name: 'create_access',
+              value: form.create_access|default('*'),
+              options: aclOptions.create,
+            }) }}
+          </fieldset>
+          <fieldset class="yw-form-group">
+            <legend class="yw-form-label">{{ _t('BAZ_FORM_EDIT_ACL_PROPOSE_LABEL') }}</legend>
+            <p class="yw-form-hint">{{ _t('FORM_EDIT_PROPOSE_HINT') }}</p>
+            {{ include('@core/_acl-picker.twig', {
+              name: 'propose_access',
+              value: form.propose_access|default('suggestions-closed'),
+              options: aclOptions.propose,
+            }) }}
+          </fieldset>
+          {% if parentFields|default([]) is not empty %}
+            <div class="yw-form-group">
+              <label class="yw-form-label" for="propose-parent-field">{{ _t('FORM_EDIT_PROPOSE_PARENT_FIELD') }}</label>
+              <select class="yw-input" id="propose-parent-field" name="propose_parent_field">
+                <option value="">{{ _t('FORM_EDIT_PROPOSE_PARENT_FIELD_FIRST', { field: parentFields|first }) }}</option>
+                {% for name, fieldLabel in parentFields %}
+                  <option value="{{ name }}"{% if form.propose_parent_field|default('') == name %} selected{% endif %}>{{ fieldLabel }}</option>
+                {% endfor %}
+              </select>
+            </div>
+          {% endif %}
+        {% endif %}
         {% for privilege, label in {
           read: _t('BAZ_FORM_EDIT_ACL_READ_LABEL'),
           write: _t('BAZ_FORM_EDIT_ACL_WRITE_LABEL'),
           comment: _t('BAZ_FORM_EDIT_ACL_COMMENT_LABEL'),
+          suggest: _t('BAZ_FORM_EDIT_ACL_SUGGEST_LABEL'),
         } %}
           <fieldset class="yw-form-group">
             <legend class="yw-form-label">{{ label }}</legend>

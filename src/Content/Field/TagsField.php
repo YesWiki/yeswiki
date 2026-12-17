@@ -120,4 +120,20 @@ class TagsField extends EnumField
         $keywords = array_column($this->getService(TagsManager::class)->getAll(), 'value');
         $this->options = array_combine($keywords, array_map(fn ($keyword) => htmlspecialchars((string)$keyword, ENT_NOQUOTES, 'UTF-8', false), $keywords));
     }
+
+    /** The chosen options, whatever their order. */
+    public function holdsTheSame(mixed $one, mixed $other): bool
+    {
+        $sorted = static function (mixed $value): mixed {
+            if (!is_string($value)) {
+                return $value;
+            }
+            $chosen = array_map('trim', explode(',', $value));
+            sort($chosen);
+
+            return implode(',', $chosen);
+        };
+
+        return parent::holdsTheSame($sorted($one), $sorted($other));
+    }
 }

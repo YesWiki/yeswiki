@@ -12,6 +12,9 @@ use YesWiki\Render\Service\MarkdownFormatterService;
 
 class DiffService
 {
+    /** Above this many bytes, comparing word by word takes too long. */
+    private const WORD_DIFF_LIMIT = 10000;
+
     protected EntryController $entryController;
     protected EntryManager $entryManager;
     protected PageManager $pageManager;
@@ -66,6 +69,36 @@ class DiffService
         $firstHtmlDiff = HtmlDiff::create($textA, $textB, $config);
 
         return $firstHtmlDiff->build();
+    }
+
+    /** The differences between two texts, shown as text: nothing they contain is rendered or run. Only the lines between the first and the last change are compared, word by word unless there are too many. */
+    public static function textDiff(string $before, string $after): string
+    {
+        $old = explode("\n", str_replace("\r", '', $before));
+        $new = explode("\n", str_replace("\r", '', $after));
+        $shortest = min(count($old), count($new));
+        for ($head = 0; $head < $shortest && $old[$head] === $new[$head]; $head++) {
+        }
+        for ($tail = 0; $tail < $shortest - $head && $old[count($old) - 1 - $tail] === $new[count($new) - 1 - $tail]; $tail++) {
+        }
+        $escaped = static fn (array $lines): string => htmlspecialchars(implode("\n", $lines), ENT_QUOTES);
+        $removed = $escaped(array_slice($old, $head, count($old) - $head - $tail));
+        $added = $escaped(array_slice($new, $head, count($new) - $head - $tail));
+
+        if (max(strlen($removed), strlen($added)) > self::WORD_DIFF_LIMIT) {
+            $middle = '<del>' . $removed . "</del>\n<ins>" . $added . '</ins>';
+        } else {
+            $config = new HtmlDiffConfig();
+            $config->setKeepNewLines(true);
+            $config->setIsolatedDiffTags([]);
+            $middle = HtmlDiff::create($removed, $added, $config)->build();
+        }
+
+        return implode("\n", array_filter([
+            $head === 0 ? null : $escaped(array_slice($old, 0, $head)),
+            $removed === '' && $added === '' ? null : $middle,
+            $tail === 0 ? null : $escaped(array_slice($old, -$tail)),
+        ], static fn (?string $part): bool => $part !== null));
     }
 
     /**

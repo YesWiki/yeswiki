@@ -7,24 +7,13 @@ use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use YesWiki\Content\Controller\EntryController;
 use YesWiki\Files\Service\Storage;
 use YesWiki\Identity\Service\AuthenticationService;
-use YesWiki\Identity\Service\GroupOperationsService;
+use YesWiki\Identity\Service\OwnerAccounts;
 use YesWiki\Identity\Service\UserManager;
 use YesWiki\Kernel\Service\CurrentRequest;
 use YesWiki\Kernel\Service\Mailer;
 use YesWiki\Render\Service\TemplateEngine;
 
-/**
- * The emails a wiki sends when its content changes.
- *
- * This was the other half of `Kernel\Service\Mailer`, and it was the half that made a Kernel
- * service import four feature modules (ADR-0013). Composing a notification is not a Kernel
- * concern: it renders an entry, looks a user up by email, asks who is logged in and picks a Twig
- * template. Sending one is, and that is all `Mailer` does now.
- *
- * Every caller of these five methods was already in Content -- `EntryManager`,
- * `FormPropertiesService` and `ListController` -- which is what says this is where they belong
- * rather than where they merely compile.
- */
+/** The emails a wiki sends when its content changes; Mailer only sends them (ADR-0013). */
 class ContentNotifier
 {
     public function __construct(
@@ -207,14 +196,7 @@ class ContentNotifier
         );
     }
 
-    /**
-     * Who the entry is rendered as, which decides what the recipient is allowed to see in it.
-     *
-     * A known user is rendered as themselves. Nobody logged in and no account for this address is
-     * rendered as nobody. The remaining case -- somebody is logged in but the recipient has no
-     * account -- is rendered as a name no account holds, so the entry comes out with the
-     * permissions of a stranger rather than with the sender's.
-     */
+    /** Who the entry is rendered as: the account of this address, nobody, or a name no account holds so that the sender's own rights are not used. */
     private function rendersAs(string $email): ?string
     {
         $user = $this->userManager->getOneByEmail($email);
@@ -237,13 +219,7 @@ class ContentNotifier
         return (string)$this->container->get(EntryController::class)->view($tag, '', true, $userName);
     }
 
-    /**
-     * The stylesheet the HTML emails inline, read through Storage.
-     *
-     * `readForeign` and not `read`: this is a Program path, and ADR-0022's tiers describe an
-     * Instance's data. The stylesheet is code that ships with the release, so it is foreign to the
-     * wiki the way an upload or a lease is.
-     */
+    /** The stylesheet the HTML emails inline. */
     private function emailStyles(): string
     {
         return $this->container->get(Storage::class)->readForeign(YESWIKI_PROGRAM_DIR . '/styles/email.css');
@@ -254,20 +230,6 @@ class ContentNotifier
      */
     private function getAdminsList(): array
     {
-        $adminsAcl = $this->container->get(GroupOperationsService::class)->getMembersText(ADMIN_GROUP);
-        $admins = [];
-        foreach (explode("\n", $adminsAcl) as $line) {
-            $line = trim($line);
-            if (!empty($line)
-                && substr($line, 0, 1) != '#'
-                && substr($line, 0, 1) != '@') {
-                $adminUser = $this->userManager->getOneByName($line);
-                if (!empty($adminUser)) {
-                    $admins[] = $adminUser;
-                }
-            }
-        }
-
-        return $admins;
+        return $this->container->get(OwnerAccounts::class)->admins();
     }
 }

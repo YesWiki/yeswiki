@@ -212,4 +212,15 @@ abstract class EnumField extends BazarField
             ]
         );
     }
+
+    /** Not when the choice also fills a group of members. */
+    public function acceptsSuggestions(): bool
+    {
+        return !($this instanceof KeepsAMembersGroup && $this->membersGroupOf('entry') !== null);
+    }
+
+    public function acceptsProposals(): bool
+    {
+        return true;
+    }
 }

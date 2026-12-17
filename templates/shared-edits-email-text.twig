@@ -1,0 +1,12 @@
+{% autoescape false %}
+{{ _t('SHARED_EDITS_MAIL_INTRO', {wiki: wiki}) }}
+{% for page in pages %}
+
+{{ page.tag }}
+{% for link in page.links %}
+- {{ link.name ? _t('SHARED_EDITS_MAIL_LINK', {link: link.name}) : _t('SHARED_EDITS_MAIL_UNNAMED_LINK') }} {{ _t('SHARED_EDITS_MAIL_EDITS', {count: link.edits, names: link.authors|join(', ')}) }}
+{% endfor %}
+{{ _t('SHARED_EDITS_MAIL_HISTORY') }} {{ page.history }}
+{{ _t('SHARED_EDITS_MAIL_RIGHTS') }} {{ page.rights }}
+{% endfor %}
+{% endautoescape %}

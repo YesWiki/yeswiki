@@ -9,9 +9,9 @@ final class RetiredPages
     private const SCREENS = [
         'gerersite' => ['admin', []],
         'gererconfig' => ['admin/config', []],
-        'gererdroits' => ['admin/rights', []],
-        'gererdroitsactions' => ['admin/rights', []],
-        'gererdroitshandlers' => ['admin/rights', []],
+        'gererdroits' => ['admin/content', []],
+        'gererdroitsactions' => ['admin/content', []],
+        'gererdroitshandlers' => ['admin/content', []],
         'gerermisesajour' => ['admin/updates', []],
         'gerermiseajour' => ['admin/updates', []],
         'gerersauvegardes' => ['admin/backups', []],

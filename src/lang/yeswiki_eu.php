@@ -58,7 +58,6 @@ return [
     'TRANSLATE_STATE_EMPTY' => 'oraindik itzuli gabe',
     'TRANSLATE_EDIT_NOTHING' => 'Eduki honek ez du eremu itzulgarririk.',
     'DASHBOARD_ADMIN_BACKUPS' => 'Segurtasun-kopiak',
-    'ADMIN_PERMISSIONS_PAGES' => 'Orrialdeen eskubideak',
     'ADMIN_PERMISSIONS_ACTIONS' => 'Ekintzen eskubideak',
     'ADMIN_PERMISSIONS_HANDLERS' => 'Handlerren eskubideak',
     'DASHBOARD_ADMIN_LOGS' => 'Erregistroa',
@@ -1429,7 +1428,6 @@ Zalantzarik izanez gero, ireki inprimaki hau orrialde propio batean esteka honet
     'YW_ACLS_UPDATED' => 'Sarbide-eskubide eguneratuak',
     'YW_NEW_OWNER' => ' eta jabea aldatzea. Jabe berria: ',
     'YW_CANCEL' => 'Ezeztatu',
-    'YW_ACLS_WRITE' => 'Idazteko eskubideak (* guztientzat, + pertsona identifikatuak, @admins grp admin)',
     'YW_ACLS_COMMENT' => 'Iruzkintzeko eskubideak',
     'YW_CHANGE_OWNER' => 'Aldatu jabea',
     'YW_CHANGE_NOTHING' => 'Ez aldatu ezer',
@@ -1477,7 +1475,6 @@ Zalantzarik izanez gero, ireki inprimaki hau orrialde propio batean esteka honet
     'DENY_DELETE' => 'Ez duzu baimenik orrialde hau ezabatzeko',
     'DISCONNECT' => 'Deskonektatu',
     'ADMIN_BACKUPS_ARCHIVE_TYPE_FULL' => 'Segurtasun-kopia osoa (fitxategiak eta datu-basea)',
-    'YW_ACLS_READ' => 'Irakurtzeko eskubideak (* guztientzat, + pertsona identifikatuak, @admins grp admin)',
     'COMMENT_RESERVED_TO_CONNECTED' => 'Mesedez, konektatu "{{usercomments}}" ekintza erabili ahal izateko!',
     'LIST_OF_PAGES_WHERE_YOU_ARE_THE_OWNER' => 'Zu jabea zaren orrien zerrenda',
     'YOU_DIDNT_MODIFY_ANY_PAGE' => 'Ez duzu orririk aldatu',
@@ -1549,13 +1546,6 @@ Zalantzarik izanez gero, ireki inprimaki hau orrialde propio batean esteka honet
     'USER_WRONG_PASSWORD' => 'Pasahitz okerra',
     'USER_INCORRECT_PASSWORD_KEY' => 'Pasahitza baliozkotzeko gakoa ez da zuzena',
     'USER_CREATION_FAILED' => 'Huts egin du erabiltzailea sortzean',
-    'ACLS_HELPER' => 'Bereizi sarrera bakoitza komaz, adibidez</br>
-    <b>*</b> (erabiltzaile guztiak)</br>
-    <b>+</b> (erabiltzaile erregistratuak)</br>
-    <b>%</b> (fitxaren/orriaren sortzailea)</br>
-    <b>@taldearen_izena</b> (erabiltzaile-taldea, adib: @admins)</br>
-    <b>JamesBond</b> (erabiltzaile baten YesWiki izena)</br>
-    <b>!SuperCat</b> (ezeztapena, SuperCat ez dago baimenduta)</br>',
     'EDIT_CONFIG_HINT_ROOT_PAGE' => 'Hasierako orriaren izena',
     'EDIT_CONFIG_HINT_CONTACT_FROM' => 'Posta-igorle gisa adierazitako erabiltzailea (spama saihesteko, smtp erabiltzaileak bezalakoa izan behar du)',
     'EDIT_CONFIG_HINT_MAIL_CUSTOM_MESSAGE' => '\'contact\' ekintzatik bidalitako mezu elektronikoen mezu pertsonalizatua',
@@ -1621,9 +1611,7 @@ Zalantzarik izanez gero, ireki inprimaki hau orrialde propio batean esteka honet
     'USER_YOU_MUST_SPECIFY_A_STRING' => '%{name}entzat karaktere-katea behar da.',
     'ACLS_RESERVED_FOR_ADMINS' => 'Ekintza hau adminentzat bakarrik da',
     'ACLS_NO_SELECTED_PAGE' => 'Ez da orririk hautatu.',
-    'ACLS_RIGHTS_WERE_SUCCESFULLY_CHANGED' => 'Eskubideak ongi aldatu dira',
     'ACLS_PAGE' => 'Orrialdea',
-    'ACLS_FOR_SELECTED_PAGES' => 'Goian markatutako orrientzako ekintzak',
     'ACLS_REPLACE_SELECTED_PAGES' => 'Ordeztu (Uneko eskubideak ezabatuko dira)',
     'ACLS_MODE_SIMPLE' => 'Modu sinplea',
     'ACLS_MODE_ADVANCED' => 'Modu aurreratua',
@@ -1632,7 +1620,6 @@ Zalantzarik izanez gero, ireki inprimaki hau orrialde propio batean esteka honet
     'ACLS_AUTHENTIFICATED_USERS' => 'Konektatutako erabiltzaileak',
     'ACLS_OWNER' => 'Orriaren jabea',
     'ACLS_ADMIN_GROUP' => 'Admin taldea',
-    'ACLS_LIST_OF_ACLS' => 'Komaz bereizitako eskubideen zerrenda',
     'ACLS_UPDATE' => 'Eguneratu',
     'ACLS_READ' => 'Irakurtzeko eskubidea',
     'ACLS_WRITE' => 'Idazteko eskubideak',
@@ -1776,7 +1763,6 @@ Zalantzarik izanez gero, ireki inprimaki hau orrialde propio batean esteka honet
     'USER_NOT_ALLOWED_TO_COMMENT' => 'Ez zaude iruzkinak uzteko baimena duen talde batean.',
     'COMMENT_NEW_COMMENT_ANSWER_MESSAGE_TAG' => '%{user}(e)k [%{site}] webguneko %{tag} orriko iruzkin bati emandako erantzun batean aipatu zaituzte.',
     'CONFIGURATION_FILE_NOT_CREATED' => 'ezin izan da sortu',
-    'ACLS_SELECT_PAGES_TO_MODIFY' => 'Markatu aldatu nahi dituzun orriak, eta hautatu ekintza bat orri-oinean',
     'USER_PASSWORD_MINIMUM_NUMBER_OF_CHARACTERS_IS' => 'Hau da pasahitz baten gutxieneko karaktere-kopurua:',
     'VERIFY_PAGE_AVAILABILITY' => 'Egiaztatu orriaren erabilgarritasuna',
     'USER_NAME_S_MAXIMUM_LENGTH_IS' => 'Hau da erabiltzaile-izen baten gehienezko karaktere-kopurua:',
@@ -2072,10 +2058,6 @@ Zutabearen testua, gero aldatzeko
 "{tabName}" fitxaren edukia 
 {{end elem="tab"}}',
     'ACLS_SELECT_PAGES_FILTER' => 'Iragazi:',
-    'ACLS_SELECT_PAGES_FILTER_ON_PAGES' => 'orrialdeak soilik',
-    'ACLS_SELECT_PAGES_FILTER_ON_SPECIALPAGES' => 'orri bereziak soilik',
-    'ACLS_SELECT_PAGES_FILTER_ON_LISTS' => 'zerrendak soilik',
-    'ACLS_SELECT_PAGES_FILTER_FORM' => 'inprimakiaren fitxak: {name} ({id})',
     'GERERTHEMES_ACTIONS' => 'Ekintzak',
     'GERERTHEMES_HINT' => 'Markatu aldatu nahi dituzun orriak eta hautatu ekintza bat orriaren oinean.',
     'GERERTHEMES_INIT_THEME_FOR_SELECTED_PAGES' => 'Berrasieratu hautatutako orriak (gai lehenetsia erabiliko dute)',

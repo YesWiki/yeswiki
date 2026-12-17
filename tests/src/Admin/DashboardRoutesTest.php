@@ -152,8 +152,11 @@ class DashboardRoutesTest extends YesWikiTestCase
                 'the permissions are a section of the content screen now, not an entry of their own'
             );
 
-            foreach (['ADMIN_PERMISSIONS_PAGES', 'ADMIN_PERMISSIONS_ACTIONS', 'ADMIN_PERMISSIONS_HANDLERS'] as $key) {
+            foreach (['ADMIN_PERMISSIONS_ACTIONS', 'ADMIN_PERMISSIONS_HANDLERS'] as $key) {
                 $this->assertStringContainsString(_t($key), $rail, "the content screen carries {$key}");
+            }
+            foreach (['read_acl', 'write_acl', 'comment_acl', 'suggest_acl', 'newowner'] as $name) {
+                $this->assertStringContainsString('name="' . $name . '"', $rail, "the bulk dialog carries {$name}, as /acls does");
             }
 
             $this->assertSame(

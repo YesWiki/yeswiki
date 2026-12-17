@@ -643,22 +643,13 @@ class AdminController extends YesWikiController
         return new RedirectResponse($this->getService(UrlFormatter::class)->href('', $onboarding->rootPage()));
     }
 
+    /** The rights are set on the content screen; menus and pages may still link here. */
     #[Route('/admin/rights', options: ['acl' => self::ADMIN_ACL])]
+    #[Route('/admin/rights/actions', options: ['acl' => self::ADMIN_ACL])]
+    #[Route('/admin/rights/handlers', options: ['acl' => self::ADMIN_ACL])]
     public function rights(): Response
     {
-        return $this->page('@core/admin/rights.twig', 'admin/rights', ['action' => 'adminacls']);
-    }
-
-    #[Route('/admin/rights/actions', options: ['acl' => self::ADMIN_ACL])]
-    public function actionRights(): Response
-    {
-        return $this->page('@core/admin/rights.twig', 'admin/rights/actions', ['action' => 'editactionsacls']);
-    }
-
-    #[Route('/admin/rights/handlers', options: ['acl' => self::ADMIN_ACL])]
-    public function handlerRights(): Response
-    {
-        return $this->page('@core/admin/rights.twig', 'admin/rights/handlers', ['action' => 'edithandlersacls']);
+        return new RedirectResponse($this->getService(UrlFormatter::class)->href('', 'admin/content'));
     }
 
     #[Route('/admin/reactions', options: ['acl' => self::ADMIN_ACL])]

@@ -1,4 +1,4 @@
-import { readConf, writeConf } from './commons/attributes.js'
+import { readConf, writeConf, suggestConf } from './commons/attributes.js'
 
 export default {
   field: {
@@ -26,11 +26,13 @@ export default {
     placeholder: { label: _t('BAZ_FORM_EDIT_PLACEHOLDER'), value: '' },
     read_access: readConf,
     write_access: writeConf,
+    suggest_access: suggestConf,
   },
   advancedAttributes: [
     'placeholder',
     'read_access',
     'write_access',
+    'suggest_access',
     'syntax',
     'num_rows',
   ],

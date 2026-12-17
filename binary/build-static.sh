@@ -3,8 +3,8 @@ set -euo pipefail
 
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-FRANKENPHP_VERSION="${FRANKENPHP_VERSION:-1.13.5}"
-PHP_VERSION="${PHP_VERSION:-8.5.12}"
+FRANKENPHP_VERSION="${FRANKENPHP_VERSION:-1.14.1}"
+PHP_VERSION="${PHP_VERSION:-8.5.13}"
 TARGETARCH="${TARGETARCH:-$(uname -m)}"
 case "${COMPRESS:-1}" in
     ''|0|no|false|off) COMPRESS='' ;;
@@ -25,6 +25,8 @@ ALWAYS_IN_THE_BINARY="opcache pdo_mysql pdo_pgsql pdo_sqlite intl"
 IMPOSSIBLE_IN_A_THREADED_BINARY="imap"
 
 EXTENSION_LIBS="freetype,libjpeg,libwebp,libavif"
+
+SQLITE_FLAGS="-DSQLITE_ENABLE_FTS5"
 
 PLUGIN_DIR="yeswiki-binary"
 
@@ -116,9 +118,6 @@ main() {
     tar -C "$repo/binary" --exclude=./.frankenphp --exclude=./dist -cf - . | tar -C "$staged" -xf -
     printf 'staged the caddy plugin and the Program into %s\n' "$staged"
 
-    # Since 1.13.4 the image is only the toolchain and the build happens when the container runs,
-    # configured by its environment. The image is LIBC=gnu unless told otherwise, which would link
-    # against glibc: musl is what makes the binary static.
     local image="yeswiki-static-builder-${TARGETARCH}"
     ( cd "$FRANKENPHP_SRC" && docker buildx build --load \
         --file static-builder.Dockerfile \
@@ -138,8 +137,6 @@ main() {
             --env "NO_PROXY=localhost,127.0.0.1")
     fi
 
-    # One container, started again on failure: what it downloaded and built is still in it.
-    # The musl toolchain opens more files than the default limit allows.
     local container="yeswiki-static-build-${TARGETARCH}"
     docker rm --force "$container" >/dev/null 2>&1 || true
     GITHUB_TOKEN="${GITHUB_TOKEN:-}" docker create --name "$container" \
@@ -153,6 +150,7 @@ main() {
         --env "PHP_EXTENSIONS=${extensions}" \
         --env "PHP_EXTENSION_LIBS=${EXTENSION_LIBS}" \
         --env "XCADDY_ARGS=${CADDY_MODULES[*]}" \
+        --env "SPC_COMPILER_EXTRA=${SQLITE_FLAGS}" \
         --env "COMPRESS=${COMPRESS}" \
         --env "DEBUG_SYMBOLS=${DEBUG_SYMBOLS}" \
         "$image" >/dev/null

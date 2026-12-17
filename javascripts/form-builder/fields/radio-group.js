@@ -44,6 +44,7 @@ export default {
   advancedAttributes: [
     'read_access',
     'write_access',
+    'suggest_access',
     'queries',
     'display_method',
     'filter_limit',

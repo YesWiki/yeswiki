@@ -42,9 +42,12 @@ class FormPropertiesService
     /** Every optional form property: entry_title_template is required. */
     public const OPTIONAL_PROPERTIES = [
         'entry_read_access', 'entry_write_access', 'entry_comment_access',
-        'entry_permit_activate_comments', 'entry_metadatas', 'entry_form_width',
+        'entry_suggest_access', 'entry_permit_activate_comments', 'entry_metadatas', 'entry_form_width',
         'entry_template_grid', 'entry_creates_user', 'entry_bookmarklet',
         'max_entries', 'max_entries_message', 'max_entries_count_message',
+        EntryCreation::FORM_PROPERTY,
+        EntryCreation::PROPOSE_PROPERTY,
+        ProposedEntries::PARENT_FIELD_PROPERTY,
         AccountGroups::FORM_PROPERTY,
     ];
 
@@ -233,7 +236,7 @@ class FormPropertiesService
     }
 
     /**
-     * Stamps the form's entry_read_access / entry_write_access / entry_comment_access onto a saved entry.
+     * Stamps the form's entry_read_access, entry_write_access, entry_suggest_access and entry_comment_access onto a saved entry.
      *
      * @param array<string, mixed> $form
      * @param array<string, mixed> $entry
@@ -246,7 +249,7 @@ class FormPropertiesService
         }
 
         $toStamp = [];
-        foreach (['read' => 'entry_read_access', 'write' => 'entry_write_access'] as $mode => $property) {
+        foreach (['read' => 'entry_read_access', 'write' => 'entry_write_access', 'suggest' => 'entry_suggest_access'] as $mode => $property) {
             $right = trim((string)($form[$property] ?? ''));
             if ($right === '') {
                 continue;

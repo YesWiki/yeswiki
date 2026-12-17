@@ -1,0 +1,128 @@
+{% extends "@core/dashboard/layout.twig" %}
+
+{% block dashboard_content %}
+  <h1>{{ _t('DASHBOARD_SUGGESTIONS') }}</h1>
+
+  <section class="yw-dashboard__card yw-dashboard__card--wide">
+    <h2>{{ _t('SUGGESTIONS_TO_DECIDE') }}</h2>
+    {% if toDecide is empty and proposalsToDecide is empty %}
+      <p>{{ _t('SUGGESTIONS_TO_DECIDE_NONE') }}</p>
+    {% else %}
+      <div class="yw-table-scroll">
+        <table class="yw-table">
+          <thead>
+            <tr>
+              <th>{{ _t('SUGGESTIONS_COLUMN_PAGE') }}</th>
+              <th>{{ _t('SUGGESTIONS_COLUMN_BY') }}</th>
+              <th>{{ _t('SUGGESTIONS_COLUMN_DATE') }}</th>
+              <th>{{ _t('SUGGESTIONS_COLUMN_FIELDS') }}</th>
+              <th><span class="sr-only">{{ _t('SUGGESTIONS_COLUMN_ACTIONS') }}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for one in proposalsToDecide %}
+              <tr>
+                <td>{{ one.title }}<br><small>{{ _t('PROPOSAL_WHERE', { where: one.where }) }}</small></td>
+                <td>{{ one.by }}</td>
+                <td>{{ one.created|localdate('short') }}</td>
+                <td>{{ _t('PROPOSAL_NEW_ENTRY') }}</td>
+                <td><a class="yw-btn yw-btn--sm yw-btn--primary" href="{{ url({ tag: 'dashboard/proposals/' ~ one.id }) }}">{{ _t('SUGGESTIONS_REVIEW') }}</a></td>
+              </tr>
+            {% endfor %}
+            {% for one in toDecide %}
+              <tr>
+                <td><a href="{{ url({ tag: one.tag }) }}">{{ one.title }}</a></td>
+                <td>{{ one.suggestion.by }}</td>
+                <td>{{ one.suggestion.created|localdate('short') }}</td>
+                <td>{{ one.fields|length }} ({{ one.fields|join(', ') }})</td>
+                <td><a class="yw-btn yw-btn--sm yw-btn--primary" href="{{ url({ tag: one.tag, handler: 'suggestions', params: { suggestion: one.suggestion.id } }) }}">{{ _t('SUGGESTIONS_REVIEW') }}</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="yw-dashboard__card yw-dashboard__card--wide">
+    <h2>{{ _t('SUGGESTIONS_MINE') }}</h2>
+    {% if minePending is empty and mineClosed is empty and myProposals is empty and myClosedProposals is empty %}
+      <p>{{ _t('SUGGESTIONS_MINE_NONE') }}</p>
+    {% else %}
+      <p class="yw-form-hint">{{ _t('SUGGESTIONS_MINE_HELP', { days: keptDays }) }}</p>
+      <div class="yw-table-scroll">
+        <table class="yw-table">
+          <thead>
+            <tr>
+              <th>{{ _t('SUGGESTIONS_COLUMN_PAGE') }}</th>
+              <th>{{ _t('SUGGESTIONS_COLUMN_DATE') }}</th>
+              <th>{{ _t('SUGGESTIONS_COLUMN_STATE') }}</th>
+              <th><span class="sr-only">{{ _t('SUGGESTIONS_COLUMN_ACTIONS') }}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for one in myProposals %}
+              <tr>
+                <td>{{ one.title }}<br><small>{{ _t('PROPOSAL_WHERE', { where: one.where }) }}</small></td>
+                <td>{{ one.updated|localdate('short') }}</td>
+                <td>{{ _t('SUGGESTION_STATE_PENDING') }}<br><small>{{ _t('PROPOSAL_NEW_ENTRY') }}</small></td>
+                <td>
+                  <a class="yw-btn yw-btn--sm" href="{{ url({ tag: 'BazaR', params: { view: 'saisir', action: 'saisir_fiche', id: one.form, proposal: one.id, incomingurl: url({ tag: 'dashboard/suggestions' }) } }) }}">{{ _t('SUGGESTIONS_EDIT') }}</a>
+                  <form method="post" action="{{ url({ tag: 'dashboard/suggestions' }) }}" hx-boost="false">
+                    <input type="hidden" name="csrf-token" value="{{ csrfToken({id: 'main', refresh: false})|e('html_attr') }}">
+                    <input type="hidden" name="proposal" value="{{ one.id }}">
+                    <button type="submit" class="yw-btn yw-btn--sm yw-btn--danger">{{ _t('PROPOSAL_WITHDRAW') }}</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+            {% for one in minePending %}
+              <tr>
+                <td><a href="{{ url({ tag: one.tag }) }}">{{ one.title }}</a></td>
+                <td>{{ one.suggestion.updated|localdate('short') }}</td>
+                <td>{{ _t('SUGGESTION_STATE_PENDING') }}<br><small>{{ one.fields|join(', ') }}</small></td>
+                <td>
+                  {% if one.editable %}
+                    <a class="yw-btn yw-btn--sm" href="{{ url({ tag: one.tag, handler: 'edit' }) }}">{{ _t('SUGGESTIONS_EDIT') }}</a>
+                  {% endif %}
+                  <form method="post" action="{{ url({ tag: 'dashboard/suggestions' }) }}" hx-boost="false">
+                    <input type="hidden" name="csrf-token" value="{{ csrfToken({id: 'main', refresh: false})|e('html_attr') }}">
+                    <input type="hidden" name="tag" value="{{ one.tag }}">
+                    <button type="submit" class="yw-btn yw-btn--sm yw-btn--danger">{{ _t('SUGGESTION_WITHDRAW') }}</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+            {% for one in myClosedProposals %}
+              <tr>
+                <td>{% if one.entry %}<a href="{{ url({ tag: one.entry }) }}">{{ one.title }}</a>{% else %}{{ one.title }}{% endif %}<br><small>{{ _t('PROPOSAL_WHERE', { where: one.where }) }}</small></td>
+                <td>{{ one.updated|localdate('short') }}</td>
+                <td>
+                  {{ _t(one.entry ? 'SUGGESTION_STATE_ACCEPTED' : 'SUGGESTION_STATE_REFUSED', { name: one.decided_by, date: one.decided|localdate('short') }) }}
+                  {% if one.corrected %}<br><small>{{ _t('PROPOSAL_CORRECTED') }}</small>{% endif %}
+                  {% if one.message %}<blockquote>{{ one.message|nl2br }}</blockquote>{% endif %}
+                </td>
+                <td></td>
+              </tr>
+            {% endfor %}
+            {% for one in mineClosed %}
+              {% set state = one.kept is empty ? 'SUGGESTION_STATE_REFUSED' : (one.dropped is empty ? 'SUGGESTION_STATE_ACCEPTED' : 'SUGGESTION_STATE_PARTLY') %}
+              <tr>
+                <td><a href="{{ url({ tag: one.tag }) }}">{{ one.title }}</a></td>
+                <td>{{ one.suggestion.updated|localdate('short') }}</td>
+                <td>
+                  {{ _t(state, { name: one.suggestion.decided_by, date: one.suggestion.decided|localdate('short') }) }}
+                  {% if one.kept is not empty %}<br><small>{{ _t('SUGGESTION_MAIL_KEPT', { fields: one.kept|join(', ') }) }}</small>{% endif %}
+                  {% if one.kept is not empty and one.dropped is not empty %}<br><small>{{ _t('SUGGESTION_MAIL_DROPPED', { fields: one.dropped|join(', ') }) }}</small>{% endif %}
+                  {% if one.suggestion.corrected %}<br><small>{{ _t('SUGGESTION_MAIL_CORRECTED') }}</small>{% endif %}
+                  {% if one.suggestion.message %}<blockquote>{{ one.suggestion.message|nl2br }}</blockquote>{% endif %}
+                </td>
+                <td></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}

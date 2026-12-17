@@ -8,6 +8,7 @@ use YesWiki\Content\Entity\PageType;
 use YesWiki\Content\Service\ContentTypeResolver;
 use YesWiki\Content\Service\FavoritesManager;
 use YesWiki\Content\Service\PageManager;
+use YesWiki\Content\Service\Suggestions;
 use YesWiki\Core\YesWikiAction;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\AuthenticationService;
@@ -63,7 +64,7 @@ class EditBarAction extends YesWikiAction implements RegisteredAction
         }
 
         $user = $this->getService(AuthenticationService::class)->getLoggedUser();
-        if ((!empty($user) || $this->getService(AclService::class)->hasAccess('write')) && $this->getService(PageContext::class)->getRawMethod() != 'revisions') {
+        if ((!empty($user) || $this->getService(AclService::class)->mayEditContent()) && $this->getService(PageContext::class)->getRawMethod() != 'revisions') {
             $page = $this->getService(PerformableArguments::class)->get('page');
             if (empty($page)) {
                 $page = $this->getService(PageContext::class)->getTag();
@@ -83,8 +84,8 @@ class EditBarAction extends YesWikiAction implements RegisteredAction
 
             $options['class'] = ($this->getService(PerformableArguments::class)->get('class') ? 'footer ' . $this->getService(PerformableArguments::class)->get('class') : 'footer');
 
-            if ($this->getService(AclService::class)->hasAccess('write')) {
-                if ($this->getService(AclService::class)->hasAccess('write', $page)
+            if ($this->getService(AclService::class)->mayEditContent()) {
+                if ($this->getService(AclService::class)->mayEditContent((string)$page)
                     && !$this->getService(HibernationService::class)->isWikiHibernated()
                     && !$this->isEditingThisPage($page)) {
                     $options['linkedit'] = $this->getService(UrlFormatter::class)->href(
@@ -95,7 +96,7 @@ class EditBarAction extends YesWikiAction implements RegisteredAction
                     );
                 }
 
-                if ($time) {
+                if ($time && !$this->getService(AclService::class)->readsOnlyThroughALink((string)$page)) {
                     date_default_timezone_set(@date_default_timezone_get());
                     $options['linkrevisions'] = $this->getService(UrlFormatter::class)->href('revisions', $page);
                     $options['time'] = $this->day($time);
@@ -136,7 +137,19 @@ class EditBarAction extends YesWikiAction implements RegisteredAction
                     }
                 }
             }
-            $options['editLabel'] = _t(self::EDIT_LABELS[$this->getService(PageManager::class)->typeOf($page) ?? PageType::PAGE] ?? 'TEMPLATE_EDIT_THIS_PAGE');
+            $suggests = !isset($options['linkedit'])
+                && !$this->getService(HibernationService::class)->isWikiHibernated()
+                && !$this->isEditingThisPage($page)
+                && $this->getService(Suggestions::class)->offeredOn((string)$page);
+            if ($suggests) {
+                $options['linkedit'] = $this->getService(UrlFormatter::class)->href('edit', $page, ['incomingurl' => WikiUrls::absoluteUrl()], false);
+                $options['suggests'] = true;
+            }
+            $options['editLabel'] = $suggests ? _t('SUGGEST_A_CHANGE') : _t(self::EDIT_LABELS[$this->getService(PageManager::class)->typeOf($page) ?? PageType::PAGE] ?? 'TEMPLATE_EDIT_THIS_PAGE');
+            if ($this->getService(Suggestions::class)->mayDecide((string)$page)) {
+                $options['suggestionCount'] = $this->getService(Suggestions::class)->countToDecideOn((string)$page);
+                $options['linksuggestions'] = $this->getService(UrlFormatter::class)->href('suggestions', $page);
+            }
             $options['linkduplicate'] = $this->getService(UrlFormatter::class)->href('duplicate', $page);
             $options['linkshare'] = $this->getService(UrlFormatter::class)->href('share', $page);
             $options += $this->contentFacts($page, $content);

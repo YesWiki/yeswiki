@@ -325,38 +325,6 @@ class TemplateHelperService
         return (string)preg_replace($pattern, $replacement, $output);
     }
 
-    /**
-     * @param array<string, mixed> $page
-     *
-     * @return array<int|string, mixed>
-     */
-    public function recupDroits($page)
-    {
-        $acls = [
-            'page' => $page['tag'],
-            'lire' => $this->container->get(\YesWiki\Kernel\Service\RuntimeConfig::class)->getValue('default_read_acl'),
-            'lire_default' => true,
-            'ecrire' => $this->container->get(\YesWiki\Kernel\Service\RuntimeConfig::class)->getValue('default_write_acl'),
-            'ecrire_default' => true,
-            'comment' => $this->container->get(\YesWiki\Kernel\Service\RuntimeConfig::class)->getValue('default_comment_acl'),
-            'comment_default' => true,
-        ];
-        if (!empty($page['acl_read'])) {
-            $acls['lire'] = $page['acl_read'];
-            $acls['lire_default'] = false;
-        }
-        if (!empty($page['acl_write'])) {
-            $acls['ecrire'] = $page['acl_write'];
-            $acls['ecrire_default'] = false;
-        }
-        if (!empty($page['acl_comment'])) {
-            $acls['comment'] = $page['acl_comment'];
-            $acls['comment_default'] = false;
-        }
-
-        return $acls;
-    }
-
     /** @param array<string, mixed> $page the first heading of the page, or the title of the entry */
     public function getTitleFromBody($page): string
     {

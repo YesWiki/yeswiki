@@ -8,6 +8,7 @@ use YesWiki\Identity\Entity\Avatar;
 use YesWiki\Identity\Entity\User;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\AvatarService;
+use YesWiki\Identity\Service\ShareCredits;
 use YesWiki\Identity\Service\UserManager;
 use YesWiki\Kernel\Service\DbService;
 use YesWiki\Kernel\Service\TripleStore;
@@ -36,11 +37,12 @@ class DashboardData
         private readonly AclService $aclService,
         private readonly TagsManager $tagsManager,
         private readonly UrlFormatter $urlFormatter,
+        private readonly ShareCredits $credits,
     ) {
     }
 
     /**
-     * @return list<array{tag: string, time: string, user: string, avatar: Avatar, url: string, history: string}>
+     * @return list<array{tag: string, time: string, user: string, credit: string|null, avatar: Avatar, url: string, history: string}>
      */
     public function recentPages(int $max): array
     {
@@ -54,6 +56,7 @@ class DashboardData
             'tag' => (string)$page['tag'],
             'time' => (string)$page['time'],
             'user' => (string)$page['user'],
+            'credit' => $this->credits->creditOf((string)$page['tag'], (int)$page['id'], (string)$page['user']),
             'avatar' => $this->avatarService->forName((string)$page['user']),
             'url' => $this->urlFormatter->href('', (string)$page['tag'], null, false),
             'history' => $this->urlFormatter->href('revisions', (string)$page['tag'], null, false),

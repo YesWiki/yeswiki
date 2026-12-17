@@ -1,0 +1,99 @@
+<h1>{{ _t('SUGGESTIONS_TITLE') }} {{ pageLink|raw }}</h1>
+
+{% if error %}
+  <div class="yw-alert yw-alert--warning" role="alert">{{ error }}</div>
+{% endif %}
+{% if hibernated %}
+  <div class="yw-alert yw-alert--warning">{{ _t('WIKI_IN_HIBERNATION') }}</div>
+{% endif %}
+
+{% if pending is empty %}
+  <p>{{ _t('SUGGESTIONS_NONE') }}</p>
+{% elseif chosen is null or pending|length > 1 %}
+  <ul>
+    {% for suggestion in pending %}
+      <li>
+        <a href="{{ url({handler: 'suggestions', params: {suggestion: suggestion.id}}) }}"{% if chosen and chosen.id == suggestion.id %} aria-current="page"{% endif %}>
+          {{- _t('SUGGESTION_BY', {name: suggestion.by, date: suggestion.updated|localdate('datetime')}) -}}
+        </a>
+      </li>
+    {% endfor %}
+  </ul>
+{% endif %}
+
+{% if chosen %}
+  {{ include_javascript('javascripts/suggestion-review.js', false, true) }}
+  {% if review.fields|filter(field => field.input)|length > 0 %}
+    {{ include_css('styles/yw-entries.css') }}
+    {{ include_javascript('javascripts/bazar.js', true, true) }}
+  {% endif %}
+  <form method="post" action="{{ url({handler: 'suggestions'}) }}" class="yw-suggestion" novalidate>
+    <input type="hidden" name="csrf-token" value="{{ csrfToken({id:'main',refresh:false})|e('html_attr') }}">
+    <input type="hidden" name="review_suggestion" value="{{ chosen.id }}">
+    <input type="hidden" name="review_version" value="{{ chosen.version }}">
+    <input type="hidden" name="review_revision" value="{{ review.revision }}">
+
+    <h2>{{ _t('SUGGESTION_BY', {name: chosen.by, date: chosen.updated|localdate('datetime')}) }}</h2>
+    <p class="yw-text-muted">{{ _t('SUGGESTION_KEEP_HELP') }}</p>
+
+    {% for field in review.fields %}
+      <fieldset class="yw-form-group" data-suggestion-field>
+        <legend class="yw-form-label">{{ field.label }}</legend>
+        {% if field.gone %}
+          <p class="yw-form-hint">{{ _t('SUGGESTION_FIELD_GONE') }}</p>
+        {% else %}
+        {% if field.conflict %}
+          <div class="yw-alert yw-alert--warning">{{ _t('SUGGESTION_CONFLICT') }}</div>
+          {% for label, value in {SUGGESTION_STARTING: field.from, SUGGESTION_CURRENT: field.current, SUGGESTION_PROPOSED: field.to} %}
+            <p><strong>{{ _t(label) }}</strong></p>
+            <div class="yw-suggestion__text">{{ value }}</div>
+          {% endfor %}
+        {% endif %}
+        {% if field.files is not empty %}
+          <p><strong>{{ _t('SUGGESTION_FILES') }}</strong></p>
+          <ul class="yw-suggestion__files">
+            {% for file in field.files %}
+              <li><a href="{{ file.url }}" target="_blank" rel="noopener">{% if file.image %}<img src="{{ file.url }}" alt="" loading="lazy">{% endif %}{{ file.name }}</a></li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+        <p><strong>{{ _t('SUGGESTION_DIFFERENCES') }}</strong></p>
+        <div class="yw-suggestion__text">{{ field.diff|raw }}</div>
+        {% if field.locked %}
+          <p class="yw-form-hint">{{ _t('SUGGESTION_FIELD_LOCKED') }}</p>
+        {% else %}
+        <p>
+          <label>
+            <input type="checkbox" name="review_keep[]" value="{{ field.name }}"{% if not field.conflict %} checked{% endif %}>
+            {{ _t('SUGGESTION_KEEP') }}
+          </label>
+        </p>
+        {% endif %}
+        {% if field.editable %}
+          {% set typed = attribute(texts, field.name) is defined ? attribute(texts, field.name) : field.to %}
+          <label class="yw-form-label" for="suggestion-{{ loop.index }}">{{ _t('SUGGESTION_PUBLISHED_VALUE') }}</label>
+          {% if field.multiline %}
+            <textarea class="yw-input" id="suggestion-{{ loop.index }}" name="texts[{{ field.name }}]" rows="10">{{ "\n" ~ typed }}</textarea>
+          {% else %}
+            <input class="yw-input" type="text" id="suggestion-{{ loop.index }}" name="texts[{{ field.name }}]" value="{{ typed }}">
+          {% endif %}
+        {% endif %}
+        {% if field.input %}
+          <p><strong>{{ _t('SUGGESTION_PUBLISHED_VALUE') }}</strong></p>
+          {{ field.input|raw }}
+        {% endif %}
+        {% endif %}
+      </fieldset>
+    {% endfor %}
+
+    {% if review.decidable %}
+    <div class="yw-form-group">
+      <label class="yw-form-label" for="suggestion-message">{{ _t('SUGGESTION_MESSAGE', {name: chosen.by}) }}</label>
+      <textarea class="yw-input" id="suggestion-message" name="review_message" rows="3" maxlength="2000">{{ message }}</textarea>
+    </div>
+
+    <button type="submit" name="review_decision" value="publish" class="yw-btn yw-btn--primary"{% if hibernated %} disabled{% endif %}>{{ _t('SUGGESTION_PUBLISH') }}</button>
+    <button type="submit" name="review_decision" value="refuse" class="yw-btn yw-btn--danger"{% if hibernated %} disabled{% endif %}>{{ _t('SUGGESTION_REFUSE') }}</button>
+    {% endif %}
+  </form>
+{% endif %}

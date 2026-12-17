@@ -8,6 +8,21 @@ class AclOptions
     public const READ = 'read';
     public const WRITE = 'write';
     public const COMMENT = 'comment';
+    public const SUGGEST = 'suggest';
+
+    /** Adding an entry to a form: a list on the form, not on a Content. */
+    public const CREATE = 'create';
+
+    /** Sending an entry somebody else decides to add. */
+    public const PROPOSE = 'propose';
+
+    /** The list that lets nobody suggest, whatever the wiki's default says. */
+    public const SUGGESTIONS_CLOSED = 'suggestions-closed';
+
+    public const ALL = [self::READ, self::WRITE, self::COMMENT, self::SUGGEST];
+
+    /** The list that closes comments. */
+    public const COMMENTS_CLOSED = 'comments-closed';
 
     /** The audience value meaning "the members listed below", which is no rule of its own. */
     public const ONLY_SOME = 'only';
@@ -18,7 +33,20 @@ class AclOptions
     }
 
     /**
-     * @param string $privilege one of READ, WRITE, COMMENT
+     * The same choices for many pages at once, where leaving a list alone comes first.
+     *
+     * @return array{audience: list<array{value: string, label: string}>, members: list<array{value: string, label: string}>}
+     */
+    public function forMany(string $privilege): array
+    {
+        $options = $this->for($privilege);
+        array_unshift($options['audience'], ['value' => '', 'label' => _t('ACLS_NO_CHANGE')]);
+
+        return $options;
+    }
+
+    /**
+     * @param string $privilege one of READ, WRITE, COMMENT, SUGGEST, CREATE, PROPOSE
      * @param bool   $entry     whether the rights are stamped on bazar entries rather than a page
      *
      * @return array{audience: list<array{value: string, label: string}>, members: list<array{value: string, label: string}>}
@@ -27,7 +55,9 @@ class AclOptions
     {
         $audience = [];
         if ($privilege === self::COMMENT) {
-            $audience[] = ['value' => 'comments-closed', 'label' => _t('ACLS_COMMENTS_CLOSED')];
+            $audience[] = ['value' => self::COMMENTS_CLOSED, 'label' => _t('ACLS_COMMENTS_CLOSED')];
+        } elseif ($privilege === self::SUGGEST || $privilege === self::PROPOSE) {
+            $audience[] = ['value' => self::SUGGESTIONS_CLOSED, 'label' => _t('ACLS_NOBODY')];
         } else {
             $audience[] = ['value' => '*', 'label' => _t('ACLS_EVERYBODY')];
         }
@@ -35,8 +65,10 @@ class AclOptions
         $audience[] = ['value' => self::ONLY_SOME, 'label' => _t('ACL_PICKER_ONLY')];
 
         $members = [];
-        $members[] = ['value' => '%', 'label' => _t($entry ? 'BAZ_FORM_EDIT_OWNER_AND_ADMINS' : 'ACLS_OWNER')];
-        if ($entry && $privilege !== self::COMMENT) {
+        if (!in_array($privilege, [self::SUGGEST, self::CREATE, self::PROPOSE], true)) {
+            $members[] = ['value' => '%', 'label' => _t($entry ? 'BAZ_FORM_EDIT_OWNER_AND_ADMINS' : 'ACLS_OWNER')];
+        }
+        if ($entry && !in_array($privilege, [self::COMMENT, self::SUGGEST, self::CREATE, self::PROPOSE], true)) {
             $members[] = ['value' => 'user', 'label' => _t('BAZ_FORM_EDIT_USER')];
         }
         $members[] = ['value' => '@admins', 'label' => _t('ACLS_ADMIN_GROUP')];

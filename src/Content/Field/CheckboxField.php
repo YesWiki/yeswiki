@@ -54,7 +54,7 @@ abstract class CheckboxField extends EnumField
         self::CHECKBOX_DISPLAY_MODE_LIST => '@core/inputs/checkbox_list.twig',
     ];
 
-    protected const FROM_FORM_ID = '_fromForm';
+    public const FROM_FORM_ID = '_fromForm';
 
     /**
      * @param array<int|string, mixed> $values
@@ -312,5 +312,21 @@ abstract class CheckboxField extends EnumField
     protected function getFormName()
     {
         return $this->formName;
+    }
+
+    /** The chosen options, whatever their order. */
+    public function holdsTheSame(mixed $one, mixed $other): bool
+    {
+        $sorted = static function (mixed $value): mixed {
+            if (!is_string($value)) {
+                return $value;
+            }
+            $chosen = array_map('trim', explode(',', $value));
+            sort($chosen);
+
+            return implode(',', $chosen);
+        };
+
+        return parent::holdsTheSame($sorted($one), $sorted($other));
     }
 }

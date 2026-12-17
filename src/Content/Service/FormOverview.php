@@ -19,6 +19,7 @@ class FormOverview
         private readonly Guard $guard,
         private readonly IcalFormatter $icalFormatter,
         private readonly SearchIndexQuery $searchIndexQuery,
+        private readonly EntryCreation $creation,
     ) {
     }
 
@@ -84,7 +85,8 @@ class FormOverview
             'bookmarklet' => $form['entry_bookmarklet'] ?? null,
             'isSystem' => ContentTypeSchema::isBuiltIn($contentType),
             'contentType' => $contentType,
-            'canCreateContent' => ContentCreator::supports($contentType),
+            'canProposeContent' => $this->creation->mayPropose($form),
+            'canCreateContent' => ContentCreator::supports($contentType) && $this->creation->isOpenTo($form),
         ];
     }
 

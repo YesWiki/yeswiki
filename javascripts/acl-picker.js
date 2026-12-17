@@ -33,10 +33,9 @@ ywInitEach('[data-yw-acl]', (picker) => {
   const read = () => {
     const current = rules(source.value)
     const wide = broad.find((value) => current.includes(value))
+    const chosen = wide ?? (current.length > 0 ? ONLY : '')
     audiences.forEach((r) => {
-      r.checked = wide
-        ? r.value === wide
-        : current.length > 0 && r.value === ONLY
+      r.checked = r.value === chosen
     })
     members.forEach((box) => {
       box.checked = current.includes(box.value)
@@ -78,6 +77,11 @@ ywInitEach('[data-yw-acl]', (picker) => {
   extra.addEventListener('input', write)
   toggle.addEventListener('click', () => setAdvanced(!guided.hidden))
 
-  read()
-  setAdvanced(needsAdvanced(rules(source.value)))
+  const start = () => {
+    read()
+    setAdvanced(needsAdvanced(rules(source.value)))
+  }
+
+  source.form?.addEventListener('reset', () => setTimeout(start))
+  start()
 })

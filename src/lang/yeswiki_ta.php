@@ -149,7 +149,6 @@ return [
     'DASHBOARD_ADMIN_CONFIG' => 'அமைவுக் கோப்பு',
     'DASHBOARD_ADMIN_UPDATES' => 'புதுப்பிப்புகளும் நீட்சிகளும்',
     'DASHBOARD_ADMIN_BACKUPS' => 'காப்புப்பிரதிகள்',
-    'ADMIN_PERMISSIONS_PAGES' => 'பக்கங்களின் உரிமைகள்',
     'ADMIN_PERMISSIONS_ACTIONS' => 'செயல்களின் உரிமைகள்',
     'ADMIN_PERMISSIONS_HANDLERS' => 'handler-களின் உரிமைகள்',
     'DASHBOARD_ADMIN_LOGS' => 'பதிவேடு',
@@ -886,13 +885,6 @@ Url: {{ baseUrl }}
     'ROBOT_TXT_NOT_WRITABLE' => 'robots.txt கோப்பை எழுத முடியவில்லை',
     'WRITE_CONFIG' => 'அமைவுக் கோப்பு எழுதப்படுகிறது',
     'CONFIGURATION_FILE_NOT_WRITABLE' => 'அமைவுக் கோப்பு எழுத முடியாதபடி பாதுகாக்கப்பட்டுள்ளது போலும்',
-    'ACLS_HELPER' => 'ஒவ்வொரு உள்ளீட்டையும் காற்புள்ளியால் பிரிக்கவும், எடுத்துக்காட்டாக</br>
-    <b>*</b> (அனைத்துப் பயனர்களும்)</br>
-    <b>+</b> (பதிவு செய்த பயனர்கள்)</br>
-    <b>%</b> (பதிவு/பக்கத்தை உருவாக்கியவர்)</br>
-    <b>@குழுவின்_பெயர்</b> (பயனர் குழு, எ.கா: @admins)</br>
-    <b>JamesBond</b> (ஒரு பயனரின் YesWiki பெயர்)</br>
-    <b>!SuperCat</b> (மறுப்பு, SuperCat-க்கு அனுமதி இல்லை)</br>',
     'ACL_PICKER_GROUP' => '%{name} குழு',
     'ACL_PICKER_OTHER' => 'பயனர் பெயர்கள், காற்புள்ளியால் பிரிக்கப்பட்டவை',
     'ACL_PICKER_ONLY' => 'மட்டும்…',
@@ -1515,8 +1507,6 @@ Url: {{ baseUrl }}
     'YW_ACLS_UPDATED' => 'அணுகல் உரிமைகள் புதுப்பிக்கப்பட்டன',
     'YW_NEW_OWNER' => ' மற்றும் உரிமையாளரின் மாற்றம். புதிய உரிமையாளர்: ',
     'YW_CANCEL' => 'ரத்துசெய்',
-    'YW_ACLS_READ' => 'வாசிப்பு உரிமைகள் (* அனைவருக்கும், + அடையாளம் காணப்பட்டவர்களுக்கு, @admins நிர்வாகிக் குழுவுக்கு)',
-    'YW_ACLS_WRITE' => 'எழுதும் உரிமைகள் (* அனைவருக்கும், + அடையாளம் காணப்பட்டவர்களுக்கு, @admins நிர்வாகிக் குழுவுக்கு)',
     'YW_ACLS_COMMENT' => 'கருத்து உரிமைகள்',
     'YW_CHANGE_OWNER' => 'உரிமையாளரை மாற்றவும்',
     'YW_CHANGE_NOTHING' => 'எதுவும் மாற்ற வேண்டாம்',
@@ -1713,10 +1703,7 @@ Url: {{ baseUrl }}
     'ACLS_RESERVED_FOR_ADMINS' => 'இந்தச் செயல் நிர்வாகிகளுக்கு மட்டுமே ஒதுக்கப்பட்டுள்ளது',
     'ACLS_NO_SELECTED_PAGE' => 'எந்தப் பக்கமும் தேர்ந்தெடுக்கப்படவில்லை.',
     'ACLS_NO_SELECTED_RIGHTS' => 'மாற்றுவதற்கான எந்த உரிமையும் நீங்கள் தேர்வு செய்யவில்லை.',
-    'ACLS_RIGHTS_WERE_SUCCESFULLY_CHANGED' => 'உரிமைகள் வெற்றிகரமாக மாற்றப்பட்டன',
-    'ACLS_SELECT_PAGES_TO_MODIFY' => 'நீங்கள் மாற்ற விரும்பும் பக்கங்களைத் தேர்வுசெய்து, பக்கத்தின் கீழே ஒரு செயலைத் தேர்ந்தெடுக்கவும்',
     'ACLS_PAGE' => 'பக்கம்',
-    'ACLS_FOR_SELECTED_PAGES' => 'மேலே தேர்வுசெய்யப்பட்ட பக்கங்களுக்கான செயல்கள்',
     'ACLS_RESET_SELECTED_PAGES' => 'மீட்டமைக்கவும் (இதில் வரையறுக்கப்பட்ட இயல்புநிலை மதிப்புகளுடன்',
     'ACLS_REPLACE_SELECTED_PAGES' => 'மாற்றவும் (தற்போதைய உரிமைகள் நீக்கப்படும்)',
     'ACLS_MODE_SIMPLE' => 'எளிய பயன்முறை',
@@ -1726,7 +1713,6 @@ Url: {{ baseUrl }}
     'ACLS_AUTHENTIFICATED_USERS' => 'உள்நுழைந்த பயனர்கள்',
     'ACLS_OWNER' => 'பக்க உரிமையாளர்',
     'ACLS_ADMIN_GROUP' => 'நிர்வாகிக் குழு',
-    'ACLS_LIST_OF_ACLS' => 'காற்புள்ளிகளால் பிரிக்கப்பட்ட உரிமைகளின் பட்டியல்',
     'ACLS_UPDATE' => 'புதுப்பிக்க',
     'ACLS_COMMENTS_CLOSED' => 'கருத்துகள் மூடப்பட்டுள்ளன',
     'ACLS_READ' => 'வாசிப்பு உரிமைகள்',
@@ -2101,10 +2087,6 @@ Url: {{ baseUrl }}
     'AB_templates_tabs_btncolor_secondary_2' => 'இரண்டாம்நிலை 2',
     'AB_templates_tabs_selectedtab_label' => 'தேர்ந்தெடுக்கப்பட்ட கீற்று',
     'ACLS_SELECT_PAGES_FILTER' => 'வடிகட்டி :',
-    'ACLS_SELECT_PAGES_FILTER_ON_PAGES' => 'பக்கங்கள் மட்டும்',
-    'ACLS_SELECT_PAGES_FILTER_ON_SPECIALPAGES' => 'சிறப்புப் பக்கங்கள் மட்டும்',
-    'ACLS_SELECT_PAGES_FILTER_ON_LISTS' => 'பட்டியல்கள் மட்டும்',
-    'ACLS_SELECT_PAGES_FILTER_FORM' => 'படிவத்தின் பதிவுகள்: {name} ({id})',
     'GERERTHEMES_ACTIONS' => 'செயல்கள்',
     'GERERTHEMES_HINT' => 'நீங்கள் மாற்ற விரும்பும் பக்கங்களைத் தேர்வுசெய்து, பக்கத்தின் கீழே ஒரு செயலைத் தேர்ந்தெடுக்கவும்',
     'GERERTHEMES_INIT_THEME_FOR_SELECTED_PAGES' => 'தேர்ந்தெடுக்கப்பட்ட பக்கங்களை மீட்டமை (அவை இயல்புநிலைக் கருப்பொருளைப் பயன்படுத்தும்)',

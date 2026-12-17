@@ -122,7 +122,7 @@ class TextareaField extends BazarField
             'tempTag' => $tempTag,
             'vditorLang' => $vditorLang,
             'uploadPageTag' => $uploadPageTag,
-            'uploadToken' => $uploadPageTag === '' ? '' : $this->getService(SignedTokens::class)->sign(FileApiController::uploadTokenId($uploadPageTag)),
+            'uploadToken' => $uploadPageTag === '' || $this->suggesting ? '' : $this->getService(SignedTokens::class)->sign(FileApiController::uploadTokenId($uploadPageTag)),
         ]);
     }
 
@@ -369,6 +369,11 @@ class TextareaField extends BazarField
             return false;
         }
 
+        return true;
+    }
+
+    public function acceptsSuggestions(): bool
+    {
         return true;
     }
 }

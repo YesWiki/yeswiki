@@ -27,6 +27,7 @@ export default {
   advancedAttributes: [
     'read_access',
     'write_access',
+    'suggest_access',
     'queries',
     ...entriesDisplayAttributes,
   ],

@@ -1,0 +1,9 @@
+<div class="yw-alert yw-alert--info">
+  {% if mine %}
+    <input type="hidden" name="csrf-token" value="{{ csrfToken({id:'main',refresh:false})|e('html_attr') }}">
+    <p>{{ _t('PROPOSAL_PENDING', {date: mine.updated|localdate('datetime')}) }}</p>
+    <button type="submit" name="submit" value="withdraw" class="yw-btn yw-btn--sm" formnovalidate>{{ _t('PROPOSAL_WITHDRAW') }}</button>
+  {% else %}
+    {{ _t('PROPOSAL_HELP') }}
+  {% endif %}
+</div>

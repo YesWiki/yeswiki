@@ -249,11 +249,13 @@ class FileManager
     }
 
     /**
-     * Register an already-uploaded/moved physical file as a new file-entry, seeding its ACL from $ownerPageTag's current read ACL.
+     * Register an already-uploaded/moved physical file as a new file-entry, with $acls when given, else with $ownerPageTag's current read ACL.
+     *
+     * @param array<string, string>|null $acls
      *
      * @return array<string, mixed>
      */
-    public function create(string $originalFilename, string $storedFilename, string $ownerPageTag, int $size, string $mimeType): array
+    public function create(string $originalFilename, string $storedFilename, string $ownerPageTag, int $size, string $mimeType, ?array $acls = null): array
     {
         $tag = $this->pageManager->suggestFreeTag($this->slugForTag($originalFilename));
 
@@ -263,13 +265,13 @@ class FileManager
             'size' => $size,
             'mime_type' => $mimeType,
             'uploaded_from' => $ownerPageTag,
-        ], '', true, null, PageType::FILE);
+        ], '', true, null, PageType::FILE, $acls);
         if ($saved !== 0) {
             throw new \Exception("Could not save new file entry for '$originalFilename'.");
         }
         $this->pageManager->cacheType($tag, PageType::FILE);
 
-        if ($ownerPageTag !== '') {
+        if ($ownerPageTag !== '' && $acls === null) {
             $readAcl = $this->aclService->load($ownerPageTag, 'read');
             if (!empty($readAcl['list'])) {
                 $this->aclService->save($tag, 'read', $readAcl['list']);
@@ -341,8 +343,20 @@ class FileManager
             if ($this->storage->fileExists($path)) {
                 $this->storage->delete($path);
             }
+            $this->deleteResizedCopies((string)$entry['stored_filename']);
         }
         $this->pageManager->deleteOrphaned($tag);
+    }
+
+    /** Deletes the resized copies of a stored file, which a later file of the same name would otherwise be shown with. */
+    private function deleteResizedCopies(string $storedFilename): void
+    {
+        $copies = '`^' . preg_quote(pathinfo($storedFilename, PATHINFO_FILENAME), '`') . '_(crop|fit)_\d+_\d+\.\w+$`';
+        foreach ($this->storage->files(self::STORAGE_DIR . '/cache') as $copy) {
+            if (preg_match($copies, basename($copy)) === 1) {
+                $this->storage->delete($copy);
+            }
+        }
     }
 
     private function slugForTag(string $originalFilename): string
