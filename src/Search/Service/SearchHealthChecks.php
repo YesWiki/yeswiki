@@ -13,8 +13,11 @@ class SearchHealthChecks implements ProvidesHealthChecks
 
     private SearchIndexSchema $schema;
 
-    public function __construct(ComposerManifest $manifest, SearchIndexSchema $schema)
+    private SearchEngineSelector $selector;
+
+    public function __construct(ComposerManifest $manifest, SearchIndexSchema $schema, SearchEngineSelector $selector)
     {
+        $this->selector = $selector;
         $this->manifest = $manifest;
         $this->schema = $schema;
     }
@@ -40,6 +43,17 @@ class SearchHealthChecks implements ProvidesHealthChecks
                 ->says(_t('HEALTH_SEARCH_INDEX_SAYS'))
                 ->runs(function (): ?string {
                     return $this->schema->exists() ? null : _t('HEALTH_SEARCH_INDEX_MISSING');
+                }),
+
+            HealthCheck::named('search-engines')
+                ->label(_t('HEALTH_SEARCH_ENGINES'))
+                ->degraded()
+                ->runs(function (): ?string {
+                    $provided = $this->selector->provided();
+
+                    return count($provided) > 1
+                        ? _t('HEALTH_SEARCH_ENGINES_SEVERAL', ['engines' => implode(', ', $provided)])
+                        : null;
                 }),
         ];
     }

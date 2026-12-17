@@ -49,6 +49,8 @@ class YesWikiKernel extends Kernel
         \YesWiki\Kernel\Health\ProvidesHealthChecks::class => 'yeswiki.health_check_provider',
         \Symfony\Component\EventDispatcher\EventSubscriberInterface::class => 'yeswiki.event_subscriber',
         \YesWiki\Kernel\Service\RequestScopedState::class => 'yeswiki.request_scoped',
+        \YesWiki\Search\Entity\SearchEngine::class => 'yeswiki.search_engine',
+        \YesWiki\Search\Entity\IndexesContent::class => 'yeswiki.search_index_listener',
         \YesWiki\Kernel\Queue\ProvidesSchedule::class => 'yeswiki.schedule_provider',
         \YesWiki\Identity\SignIn\Contract\ProviderType::class => 'yeswiki.sign_in_provider_type',
     ];

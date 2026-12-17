@@ -747,10 +747,14 @@ Check whether any page or template of yours depends on these, because nothing re
   - **`{{qrcodetroc}}` renders inside the page** rather than filling the window as the handler did.
     Give its page a minimal squelette for the old look — that is a `layout_*` setting now.
 
-- **The `fulltextsearch` extension** is superseded and should be uninstalled. It was never part
-  of core, so nothing removed it for you — but search is now a denormalised index table in the
-  wiki's own database (ADR-0015), and the extension's own indexing is at best redundant with it.
-  The built-in index is not a drop-in replacement for the extension's configuration.
+- **The `fulltextsearch` extension** comes back in 5.x as an optional search engine under core's
+  search, not as a search of its own (ADR-0032). Search is a denormalised index table in the wiki's
+  own database (ADR-0015) and stays so; an active extension may answer instead, through Loupe or
+  Typesense, and only while its own index is complete. Its `{{fulltextsearchsearch}}` and
+  `{{fulltextsearchadmin}}` actions are gone and no migration rewrites the pages that call them: edit
+  them to call `{{search}}` instead of the first and drop the second. The extension's configuration
+  and its old index are not carried over: update the extension, then rebuild its index
+  (`./yeswicli fulltextsearch:rebuild`); until that is done core answers.
 - **The login modal** — the navbar links to `/user` instead. A bare `{{login}}` now renders the
   **account button**, not the sign-in form; ask for `login-form.twig` by name if you want the
   fields. There is deliberately no template called `default`.
