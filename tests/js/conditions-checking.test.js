@@ -14,7 +14,16 @@ const fieldValues = { color: 'red', tags: ['a', 'b'], empty: [], num: ['3'] }
 
 function loadConditionsChecking() {
   const context = {
-    document: { querySelectorAll: () => [] },
+    blocks: [],
+    document: {
+      querySelectorAll: (selector) =>
+        selector.includes('conditionschecking') ? context.blocks : [],
+      addEventListener() {},
+    },
+    ywInit: (init) => {
+      context.reload = init
+      init()
+    },
     window: { dispatchEvent() {} },
     Event: class {},
     WeakMap,
@@ -98,4 +107,33 @@ test('a quote in a compared value is not run as code', () => {
   checker.resolveCondition(0)
   assert.strictEqual(context.injected, false)
   assert.strictEqual(node.style.display, 'none')
+})
+
+test('a form that joins the page later has its conditions read too', () => {
+  const { checker, context } = loadConditionsChecking()
+  checker.registerFieldName = (name) => {
+    checker.fieldNamesCache[name] = { isArray: false, conditionIds: [] }
+  }
+  const block = (condition) => ({
+    dataset: { conditionschecking: condition },
+    style: { display: 'none' },
+    offsetParent: null,
+  })
+
+  const first = block('color == red')
+  context.blocks = [first]
+  context.reload()
+  assert.strictEqual(first.style.display, '')
+
+  const second = block('color == red')
+  const hidden = block('color == blue')
+  context.blocks = [second, hidden]
+  context.reload()
+  assert.strictEqual(second.style.display, '')
+  assert.strictEqual(hidden.style.display, 'none')
+  assert.strictEqual(checker.conditionsCache.length, 2)
+
+  second.style.display = 'changed by the person'
+  context.reload()
+  assert.strictEqual(second.style.display, 'changed by the person')
 })

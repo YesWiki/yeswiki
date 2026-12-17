@@ -19,7 +19,7 @@
     {% for reaction in reactionItems %}
       <div class="reaction-content">
         {% if connected -%}
-          <a href="{{ url({tag:'api/reactions'}) }}"
+          <a href="{{ url({tag:'api/reactions'}) }}" hx-boost="false"
             title="{{reaction.label}}"
             data-id="{{reaction.id}}" data-reactionId="{{reactionId}}" data-pageTag="{{pageTag}}" data-maxReaction="{{maxReaction}}" data-userName="{{userName}}"
             class="link-reaction{{ (userReaction and reaction.id in userReaction) ? ' user-reaction' : '' }}"

@@ -561,17 +561,16 @@ ywInitEach('body', () => {
     startDate.addEventListener('change', () => {
       if (startDate.value) {
         endDate.min = startDate.value
+        if (endDate.value && endDate.value < startDate.value) {
+          endDate.value = startDate.value
+        }
         checkTimeConstraint('start')
       }
     })
     endDate.addEventListener('change', () => {
-      if (endDate.value) {
-        startDate.max = endDate.value
-        checkTimeConstraint('end')
-      }
+      if (endDate.value) checkTimeConstraint('end')
     })
     if (startDate.value) endDate.min = startDate.value
-    if (endDate.value) startDate.max = endDate.value
 
     const timeSelects = [startHour, startMin, startAllDay]
     timeSelects.forEach((select) => {

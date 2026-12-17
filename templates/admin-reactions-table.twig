@@ -25,7 +25,7 @@
               <td><span class="mini-react">{{ reaction.parameters.images[react.id]|raw }} {{ reaction.parameters.labels[react.id] }}</span></td>
               <td>{{ react.date }}</td>
               <td>
-                <a href="{{ url({
+                <a hx-boost="false" href="{{ url({
                     tag:'api',
                     handler:"reactions/#{react.idReaction}/#{react.id}/#{react.pageTag}/#{react.user}/delete"
                   }) }}"

@@ -2931,6 +2931,14 @@ label input.filter-checkbox:focus ~ span {
   font-size: 16px;
 }
 
+.bazar-marker.xl .bazar-entry .yw-icon {
+  top: 21.5px;
+  left: 50%;
+  width: 16px;
+  height: 16px;
+  transform: translate(-50%, -50%);
+}
+
 .bazar-map-container {
   position: relative;
   overflow: hidden;

@@ -83,7 +83,12 @@ class PanelAction extends YesWikiAction implements RegisteredAction, ProvidesCom
         $accordionID = $elements->currentAccordion($pagetag);
         if ($accordionID !== '') {
             $collapsible = true;
-            $collapsed = $elements->accordionTakesAnotherPanel($pagetag);
+            $another = $elements->accordionTakesAnotherPanel($pagetag);
+            $collapsed = match ($type) {
+                'collapsed' => true,
+                'collapsible' => false,
+                default => $another,
+            };
         }
 
         $inAccordion = !empty($accordionID);

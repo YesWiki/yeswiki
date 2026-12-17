@@ -429,29 +429,18 @@
 (function () {
     'use strict';
 
-    // -----------------------------------------------------------------------
-    // Templates data (PHP → JS) for dynamic squelette/style/preset selects
-    // -----------------------------------------------------------------------
     var TEMPLATES = {{ templates|json_encode|raw }};
 
-    // Translated UI strings
     var I18N = {
         noChange:    '— {{ _t('ACLS_NO_CHANGE')|e('js') }} —',
         selectedFmt: '{{ _t('ADMIN_CONTENT_SELECTED_N_PAGES')|e('js') }}',
     };
 
-    // -----------------------------------------------------------------------
-    // State
-    // -----------------------------------------------------------------------
-    var selectedPages = new Set();   // page tags currently selected
-    var lastCheckedIndex = -1;       // for shift+click range selection
+    var selectedPages = new Set();
+    var lastCheckedIndex = -1;
 
-    // -----------------------------------------------------------------------
-    // Core object
-    // -----------------------------------------------------------------------
     var adminContent = {
 
-        // -- Selection management ------------------------------------------
         togglePage: function (tag, checked) {
             if (checked) {
                 selectedPages.add(tag);
@@ -479,7 +468,6 @@
             adminContent.updateBulkPanel();
         },
 
-        // Re-check boxes for already-selected pages after an HTMX swap
         restoreChecks: function () {
             document.querySelectorAll('#admin-content-table-container .page-checkbox')
                 .forEach(function (cb) {
@@ -487,7 +475,6 @@
                 });
         },
 
-        // -- Bulk panel UI --------------------------------------------------
         updateBulkPanel: function () {
             var panel = document.getElementById('admin-bulk-panel');
             var label = document.getElementById('bulk-count-label');
@@ -500,7 +487,6 @@
             }
         },
 
-        // -- Modal population -----------------------------------------------
         populateModal: function (type) {
             var pages  = Array.from(selectedPages);
             var inputs = '';
@@ -530,7 +516,6 @@
             }
         },
 
-        // -- Sorting --------------------------------------------------------
         setSort: function (col) {
             var sortEl = document.getElementById('acf-sort');
             var dirEl  = document.getElementById('acf-dir');
@@ -543,20 +528,17 @@
                 sortEl.value = col;
                 dirEl.value  = 'asc';
             }
-            // Reset to page 1
             document.getElementById('acf-page').value = 1;
             pushState();
             adminContent.loadTable();
         },
 
-        // -- Pagination -----------------------------------------------------
         goToPage: function (p) {
             document.getElementById('acf-page').value = p;
             pushState();
             adminContent.loadTable();
         },
 
-        // -- Load table via HTMX -------------------------------------------
         loadTable: function () {
             var params = new URLSearchParams(
                 new FormData(document.getElementById('admin-content-filter-form'))
@@ -570,7 +552,6 @@
             });
         },
 
-        // -- Escaping helper -----------------------------------------------
         esc: function (str) {
             return str
                 .replace(/&/g, '&amp;')
@@ -579,12 +560,8 @@
         },
     };
 
-    // Make accessible globally (called from inline event attrs)
     window.adminContent = adminContent;
 
-    // -----------------------------------------------------------------------
-    // Debounce utility
-    // -----------------------------------------------------------------------
     function debounce(fn, ms) {
         var t;
         return function () {
@@ -593,17 +570,11 @@
         };
     }
 
-    // -----------------------------------------------------------------------
-    // URL sync helpers
-    // -----------------------------------------------------------------------
     var DEFAULTS = { search: '', type: 'all', owner: '', tag_filter: '', acl_filter: '', theme_filter: '', perpage: '50', sort: 'tag', dir: 'asc', page: '1' };
 
-    // The YesWiki page tag is always the first query segment (e.g. "?GererSite&…").
-    // Extract it once so we can preserve it when rewriting the query string.
     var PAGE_TAG_SEGMENT = (function () {
-        var raw = location.search.slice(1); // drop leading '?'
+        var raw = location.search.slice(1);
         var first = raw.split('&')[0];
-        // It's the page tag if it contains no '=' or its value is empty
         return (first && first.indexOf('=') === -1) ? first : '';
     }());
 
@@ -632,9 +603,6 @@
         });
     }
 
-    // -----------------------------------------------------------------------
-    // Filter form events
-    // -----------------------------------------------------------------------
     var filterForm = document.getElementById('admin-content-filter-form');
     var debouncedLoad = debounce(function () {
         document.getElementById('acf-page').value = 1;
@@ -664,19 +632,12 @@
         adminContent.loadTable();
     });
 
-    // Restore filter state from URL, then fire initial table load.
-    // ticket 16: ywInitEach, not DOMContentLoaded -- internal links load through htmx and
-    // DOMContentLoaded fires once per document, so this never ran on a page reached by a
-    // navigation and the table stayed empty.
     ywInitEach('#admin-content-table-container', function () {
         restoreFromUrl();
         pushState();
         adminContent.loadTable();
     });
 
-    // -----------------------------------------------------------------------
-    // HTMX: restore checkbox state after table swap
-    // -----------------------------------------------------------------------
     document.body.addEventListener('htmx:afterSwap', function (e) {
         if (e.detail.target.id === 'admin-content-table-container') {
             adminContent.restoreChecks();
@@ -684,33 +645,24 @@
         }
     });
 
-    // -----------------------------------------------------------------------
-    // Row click → toggle checkbox (with shift+click range support)
-    // Clicks on <a> links pass through normally.
-    // Clicks on the label prevent the browser's built-in toggle so we
-    // handle it ourselves (avoiding the focus-scroll side-effect).
-    // -----------------------------------------------------------------------
     var tableContainer = document.getElementById('admin-content-table-container');
 
     tableContainer.addEventListener('click', function (e) {
-        // Let links work normally
         if (e.target.closest('a')) return;
 
-        // Only act on body rows that have a page-checkbox
         var row = e.target.closest('tbody tr');
         if (!row) return;
         var cb = row.querySelector('input.page-checkbox');
         if (!cb) return;
 
-        // Prevent browser's built-in label→input toggle (we do it manually)
-        // This also prevents the focus-scroll side-effect
-        if (e.target.closest('label')) e.preventDefault();
+        var onTheBox = e.target === cb;
+        if (!onTheBox && e.target.closest('label')) e.preventDefault();
+        var newState = onTheBox ? cb.checked : !cb.checked;
 
         var all = Array.from(tableContainer.querySelectorAll('.page-checkbox'));
         var idx = all.indexOf(cb);
 
         if (e.shiftKey && lastCheckedIndex >= 0 && idx !== lastCheckedIndex) {
-            var newState = !cb.checked;
             var from = Math.min(idx, lastCheckedIndex);
             var to   = Math.max(idx, lastCheckedIndex);
             for (var i = from; i <= to; i++) {
@@ -718,17 +670,14 @@
                 adminContent.togglePage(all[i].dataset.tag, newState);
             }
         } else {
-            cb.checked = !cb.checked;
-            adminContent.togglePage(cb.dataset.tag, cb.checked);
+            cb.checked = newState;
+            adminContent.togglePage(cb.dataset.tag, newState);
         }
 
         cb.focus({ preventScroll: true });
         lastCheckedIndex = idx;
     });
 
-    // -----------------------------------------------------------------------
-    // After bulk form submission: close the modal that triggered it
-    // -----------------------------------------------------------------------
     ['form-delete','form-acls','form-theme','form-template'].forEach(function (id) {
         var form = document.getElementById(id);
         if (!form) return;
@@ -741,7 +690,6 @@
         });
     });
 
-    // Theme modal: populate squelette / style / preset when theme changes
     var themeSelect = document.getElementById('theme-select');
     if (themeSelect) {
         themeSelect.addEventListener('change', function () {
@@ -771,7 +719,6 @@
         });
     };
 
-    // Toggle reset mode: disable all selects when reset is checked
     var chkReset = document.getElementById('chk-reset-theme');
     if (chkReset) {
         chkReset.addEventListener('change', function () {

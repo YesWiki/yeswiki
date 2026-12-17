@@ -77,7 +77,7 @@ class PublishedAssetStampTest extends YesWikiTestCase
 
         try {
             AssetPublisher::publishedUrl($this->source('stamp-probe-replica.js', time() - 3600), 'another-replicas-folder');
-            touch($this->instance . '/cache/assets/another-replicas-folder/.references-published', time());
+            touch($this->instance . '/cache/assets/another-replicas-folder/.all-references-published', time());
 
             $this->assertSame('0', AssetPublisher::publishedStamp());
         } finally {

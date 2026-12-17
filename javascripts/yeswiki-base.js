@@ -458,7 +458,7 @@ function checkAll(state) {
       })
   }
 
-  document.querySelectorAll('.reactions-container').forEach((container) => {
+  ywInitEach('.reactions-container', (container) => {
     const userReaction = container.querySelectorAll('.user-reaction').length
     const maxReaction = container.querySelector('.max-reaction')
     if (maxReaction) {
@@ -476,7 +476,7 @@ function checkAll(state) {
       }
     },
     deleteATag(elem) {
-      fetch(elem.getAttribute('href'))
+      fetch(elem.getAttribute('href'), { method: 'POST' })
         .then((response) =>
           response.ok
             ? response

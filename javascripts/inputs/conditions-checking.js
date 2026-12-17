@@ -4,6 +4,8 @@ const ConditionsChecking = {
   fieldNamesCache: {},
   triggersCache: {},
   tagsDefaultsCache: new WeakMap(),
+  initialised: new WeakSet(),
+  listened: new WeakSet(),
   boolList: ['false', 'true'],
   operationsList: ['!(', 'not(', 'not (', '(', ')'],
   operationsListIncludInSpaceParenthesis: ['and', 'or'],
@@ -614,6 +616,7 @@ const ConditionsChecking = {
   },
   snapshotTagsDefaults() {
     document.querySelectorAll('[data-yw-tag-input]').forEach((widget) => {
+      if (this.tagsDefaultsCache.has(widget)) return
       const defaults = Array.from(
         widget.querySelectorAll('[data-yw-tag-input-chip]'),
       ).map((chip) => ({
@@ -753,6 +756,8 @@ const ConditionsChecking = {
     const inputId = input.getAttribute('id')
     if (typeof this.triggersCache[inputId] === 'undefined') {
       this.triggersCache[inputId] = [fieldName]
+      if (this.listened.has(input)) return
+      this.listened.add(input)
 
       const handler = () => {
         ConditionsChecking.resolveTrigger(inputId)
@@ -869,11 +874,16 @@ const ConditionsChecking = {
       result.nodes = inputs
       inputs.forEach((textarea) => {
         if (
-          textarea.classList.contains('aceditor-textarea') ||
-          textarea.classList.contains('vditor-html')
+          !ConditionsChecking.listened.has(textarea) &&
+          (textarea.classList.contains('aceditor-textarea') ||
+            textarea.classList.contains('vditor-html'))
         ) {
           let lastValue = textarea.value
-          setInterval(() => {
+          const watch = setInterval(() => {
+            if (!textarea.isConnected) {
+              clearInterval(watch)
+              return
+            }
             if (textarea.value !== lastValue) {
               lastValue = textarea.value
               ConditionsChecking.fireChange(textarea)
@@ -1008,13 +1018,20 @@ const ConditionsChecking = {
       })
     }
   },
+  /** Reads the conditions of the page, again each time a form joins it. */
   init() {
+    const blocks = Array.from(
+      document.querySelectorAll('div[data-conditionschecking]'),
+    )
+    if (blocks.every((block) => this.initialised.has(block))) return
+    this.conditionsCache = []
+    this.fieldNamesCache = {}
+    this.triggersCache = {}
     this.snapshotTagsDefaults()
-    document
-      .querySelectorAll('div[data-conditionschecking]')
-      .forEach((element) => {
-        this.parseCondition(element)
-      })
+    blocks.forEach((block) => {
+      this.initialised.add(block)
+      this.parseCondition(block)
+    })
     const elemsToClean = {}
     for (let index = 0; index < this.conditionsCache.length; index += 1) {
       this.resolveCondition(index, false, elemsToClean)
@@ -1028,4 +1045,5 @@ const ConditionsChecking = {
   },
 }
 
-ConditionsChecking.init()
+ywInit(() => ConditionsChecking.init())
+document.addEventListener('yw-modal-open', () => ConditionsChecking.init())

@@ -51,6 +51,21 @@ class PublishedAssetClosureTest extends YesWikiTestCase
         }
     }
 
+    /** Leaflet names its marker `images/marker-icon.png`, without a leading dot. */
+    public function testAPictureNamedWithoutALeadingDotIsPublishedToo(): void
+    {
+        $dir = $this->instance . '/custom/closure';
+        mkdir($dir . '/images', 0755, true);
+        file_put_contents($dir . '/map.css', ".a { background: url(images/marker.png) }\n.b { background: url(\"images/layers.png\") }\n");
+        file_put_contents($dir . '/images/marker.png', 'png');
+        file_put_contents($dir . '/images/layers.png', 'png');
+
+        AssetPublisher::publishedUrl('custom/closure/map.css', '1');
+
+        $this->assertFileExists($this->published('custom/closure/images/marker.png'));
+        $this->assertFileExists($this->published('custom/closure/images/layers.png'));
+    }
+
     public function testAModulesStaticImportsArePublishedWithIt(): void
     {
         $source = \YESWIKI_PROGRAM_DIR . '/javascripts/aceditor.js';
@@ -214,7 +229,7 @@ class PublishedAssetClosureTest extends YesWikiTestCase
         foreach (['step-circle-icon.svg', 'step-circle-icon--disabled.svg'] as $referenced) {
             unlink($this->published('src/assets/images/' . $referenced));
         }
-        $marker = $this->instance . '/' . AssetPublisher::PUBLISHED_PREFIX . '1/.references-published';
+        $marker = $this->instance . '/' . AssetPublisher::PUBLISHED_PREFIX . '1/.all-references-published';
         if (is_file($marker)) {
             unlink($marker);
         }

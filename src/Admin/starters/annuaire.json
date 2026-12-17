@@ -150,7 +150,7 @@
   "pages": {
     "TrombiAnnuaire": "{{nav menu=\"MenuAnnuaire\"}}\n\n{{entrylist id=\"%formId%\" template=\"card\"  displayfields=\"visual=imagebf_image,title=bf_titre\" imgstyle=\"contain\" columns=\"3\" style=\"square\" }}",
     "AnnuaireAlpha": "{{nav menu=\"MenuAnnuaire\"}}\n\n{{entrylist id=\"%formId%\" template=\"annuaire_alphabetique\"}}",
-    "CartoAnnuaire": "{{nav menu=\"MenuAnnuaire\"}}\n\n{{entrylist id=\"%formId%\" template=\"map\" markersize=\"small\" height=\"800px\" zoom=\"6\"}}",
+    "CartoAnnuaire": "{{nav menu=\"MenuAnnuaire\"}}\n\n{{entrylist id=\"%formId%\" template=\"map\" height=\"800px\" zoom=\"6\"}}",
     "SaisirAnnuaire": "{{nav menu=\"MenuAnnuaire\"}}\n\n{{bazar showmenu=\"0\" view=\"saisir\" id=\"%formId%\"}}"
   },
   "menus": [

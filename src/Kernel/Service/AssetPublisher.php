@@ -420,7 +420,7 @@ class AssetPublisher
             if (preg_match_all($pattern, $content, $matches)) {
                 foreach ($matches[1] as $reference) {
                     $reference = trim($reference);
-                    if ($reference === '' || !str_starts_with($reference, '.')) {
+                    if ($reference === '' || ($extension === 'css' ? preg_match('~^(?:[a-z][a-z0-9+.-]*:|[/#])~i', $reference) === 1 : !str_starts_with($reference, '.'))) {
                         continue;
                     }
                     $found[] = $reference;
@@ -495,7 +495,7 @@ class AssetPublisher
      */
     private static function publishMissingReferences(string $version, string $versionDir): void
     {
-        $marker = $versionDir . '/.references-published';
+        $marker = $versionDir . '/.all-references-published';
         if (!is_dir($versionDir) || is_file($marker)) {
             return;
         }
