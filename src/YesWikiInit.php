@@ -53,7 +53,10 @@ class YesWikiInit
         $this->method = '';
         $scriptlocation = str_replace('/index.php', '', $_SERVER['SCRIPT_NAME']);
         $requestUri = $_SERVER['REQUEST_URI'] ?? '';
-        $uri = is_string($requestUri) ? str_replace($scriptlocation, '', $requestUri) : '';
+        $uri = is_string($requestUri) ? $requestUri : '';
+        if ($scriptlocation !== '' && str_starts_with($uri, $scriptlocation)) {
+            $uri = substr($uri, strlen($scriptlocation));
+        }
         $uri = SignInCallback::routeIn($uri, $_GET['wiki'] ?? null) ?? $uri;
         $uri = preg_replace('~^/\??~', '', $uri) ?? '';
         $uri = explode('&', $uri);

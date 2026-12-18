@@ -197,9 +197,21 @@ class YesWikiInitRouteTest extends YesWikiTestCase
         $this->assertSame($isCallback, $init->page === 'user' && preg_match('#^sign-in/[^/]+/callback$#D', (string)$init->method) === 1, $requestUri);
     }
 
-    private function route(YesWikiInit $init, string $requestUri): void
+    /** A wiki served under a short path, such as a farm wiki named `e`, keeps that path inside its page names and handlers. */
+    public function testTheWikiPathIsOnlyTakenOffTheStartOfTheAddress(): void
     {
-        $_SERVER['SCRIPT_NAME'] = '/index.php';
+        $init = (new \ReflectionClass(YesWikiInit::class))->newInstanceWithoutConstructor();
+
+        $this->route($init, '/e/?PagePrincipale/edit', '/e/index.php');
+        $this->assertSame(['PagePrincipale', 'edit'], [$init->page, $init->method]);
+
+        $this->route($init, '/e/?Page/e', '/e/index.php');
+        $this->assertSame(['Page', 'e'], [$init->page, $init->method]);
+    }
+
+    private function route(YesWikiInit $init, string $requestUri, string $scriptName = '/index.php'): void
+    {
+        $_SERVER['SCRIPT_NAME'] = $scriptName;
         $_SERVER['REQUEST_URI'] = $requestUri;
         $_SERVER['REQUEST_METHOD'] = 'GET';
         $_GET = [];
