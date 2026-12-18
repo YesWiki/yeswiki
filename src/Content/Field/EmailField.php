@@ -57,7 +57,7 @@ class EmailField extends BazarField
         $value = trim((string)$this->getValue($entry));
 
         return array_merge(
-            [$this->propertyName => filter_var($value, FILTER_VALIDATE_EMAIL, FILTER_FLAG_EMAIL_UNICODE) ? $value : ''],
+            [$this->propertyName => filter_var($value, FILTER_VALIDATE_EMAIL, FILTER_FLAG_EMAIL_UNICODE) && !preg_match('/["<>\\\\\s]/', $value) ? $value : ''],
             $sendmailArray
         );
     }

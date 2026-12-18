@@ -239,6 +239,42 @@ class AclService implements CachesTheDatabase
         ];
     }
 
+    /** Takes a user name out of every stored page ACL, so the name grants nothing once someone else registers it. */
+    public function forgetUser(string $name): void
+    {
+        if ($name === '') {
+            return;
+        }
+        $pages = $this->dbService->prefixTable('pages');
+        $found = $this->dbService->strpos($this->dbService->jsonAsText('metadata'), '?');
+        $rows = $this->dbService->loadAll("SELECT tag FROM {$pages} WHERE latest = 'Y' AND metadata IS NOT NULL AND {$found} > 0", [$name]);
+        foreach ($rows as $row) {
+            $tag = (string)$row['tag'];
+            $changes = [];
+            foreach ($this->readMetadataAcls($tag) as $privilege => $list) {
+                $remaining = self::withoutUser((string)$list, $name);
+                if ($remaining !== null) {
+                    $changes[$privilege] = $remaining;
+                }
+            }
+            if ($changes !== []) {
+                $this->saveMany($tag, $changes);
+            }
+        }
+    }
+
+    /** The ACL list without the entries granting $name, '@admins' when nothing is left, or null when $name was not granted. */
+    public static function withoutUser(string $list, string $name): ?string
+    {
+        $entries = explode("\n", self::normalizeList($list));
+        $remaining = array_values(array_filter($entries, fn (string $entry) => $entry !== $name));
+        if (count($remaining) === count($entries)) {
+            return null;
+        }
+
+        return $remaining === [] ? '@' . ADMIN_GROUP : implode("\n", $remaining);
+    }
+
     /**
      * @param string                    $tag        The page's WikiName
      * @param string|array<int, string> $privileges a privilege or several privileges to delete from database

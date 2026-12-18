@@ -492,6 +492,31 @@ class EntryManager
     }
 
     /**
+     * Brings back an older revision of an entry, keeping the current value of every field the user may not edit.
+     *
+     * @param array<string, mixed> $revisionData
+     */
+    public function restoreRevision(string $tag, array $revisionData): void
+    {
+        if ($this->hibernationService->isWikiHibernated()) {
+            throw new \Exception(_t('WIKI_IN_HIBERNATION'));
+        }
+        if (!$this->aclService->maySaveContent($tag)) {
+            throw new \Exception(_t('BAZ_ERROR_EDIT_UNAUTHORIZED'));
+        }
+        $previousData = $this->getUntranslated($tag);
+        if ($previousData === null) {
+            throw new \Exception("cannot restore entry '{$tag}': it does not exist");
+        }
+        $revisionData['tag'] = $tag;
+        $revisionData['form_id'] = $previousData['form_id'];
+        $form = $this->container->get(FormManager::class)->getOne($previousData['form_id']);
+        $data = $this->assignRestrictedFields($revisionData, $previousData, $form);
+        unset($data['sendmail']);
+        $this->pageManager->save($tag, $data, '');
+    }
+
+    /**
      * Publishes the accepted fields of a suggestion in one revision carrying its author's name; the values are stored as they are, already formatted.
      *
      * @param array<string, array{from: mixed, to: mixed}> $changes
@@ -675,6 +700,13 @@ class EntryManager
         }
         if (!$this->aclService->hasAccess('write', $tag)) {
             throw new \Exception(_t('BAZ_ERROR_EDIT_UNAUTHORIZED'));
+        }
+        $entry = $this->getUntranslated($tag) ?? [];
+        $form = empty($entry['form_id']) ? null : $this->container->get(FormManager::class)->getOne($entry['form_id']);
+        foreach ($form['prepared'] ?? [] as $field) {
+            if ($field instanceof BazarField && !$field->canEdit($entry)) {
+                unset($values[(string)$field->getPropertyName()]);
+            }
         }
 
         $this->pageManager->saveTranslations($tag, $language, $values);

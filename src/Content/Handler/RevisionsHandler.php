@@ -5,6 +5,8 @@ namespace YesWiki\Content\Handler;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use YesWiki\Content\Entity\PageType;
 use YesWiki\Content\Service\EntryManager;
+use YesWiki\Content\Service\ListManager;
+use YesWiki\Content\Service\ListOverview;
 use YesWiki\Content\Service\PageManager;
 use YesWiki\Content\Service\RevisionView;
 use YesWiki\Core\YesWikiHandler;
@@ -50,11 +52,10 @@ class RevisionsHandler extends YesWikiHandler implements RegisteredHandler
                     $this->getService(CsrfTokenChecker::class)->checkToken('main', 'POST', 'csrf-token', false);
                     $tag = $this->getService(PageContext::class)->getTag();
                     $fullRevert = (bool)$this->getRequest()->request->get('fullRevert');
-                    if ($pageManager->typeOf($tag) === PageType::TEMPLATE) {
-                        $this->restoreTemplate($tag, $restoreRevisionId);
-                    } else {
-                        $pageManager->revertToRevision($tag, $restoreRevisionId, $fullRevert);
+                    if ($fullRevert && !$aclService->isOwner($tag) && !$aclService->isAdmin()) {
+                        throw new \RuntimeException(_t('DENY_WRITE'));
                     }
+                    $this->restore($tag, $restoreRevisionId, $fullRevert);
                     Flash::success(_t($fullRevert ? 'SUCCESS_RESTORE_REVISION_FULL' : 'SUCCESS_RESTORE_REVISION'));
                 } catch (\Throwable $error) {
                     Flash::error($error->getMessage());
@@ -100,6 +101,35 @@ class RevisionsHandler extends YesWikiHandler implements RegisteredHandler
     }
 
     /** A template's old revision comes back as a new one, through the same Twig check as a save from the editor (ticket 18). */
+    /** Brings back a revision through the service that owns the Content, so its own checks still apply. */
+    private function restore(string $tag, string $revisionId, bool $fullRevert): void
+    {
+        $pageManager = $this->getService(PageManager::class);
+        $type = $pageManager->typeOf($tag);
+        if ($type === PageType::TEMPLATE) {
+            $this->restoreTemplate($tag, $revisionId);
+
+            return;
+        }
+        if (in_array($type, [PageType::PAGE, PageType::COMMENT], true) || $this->getService(AclService::class)->isAdmin()) {
+            $pageManager->revertToRevision($tag, $revisionId, $fullRevert);
+
+            return;
+        }
+        $revision = $pageManager->getById($revisionId, true);
+        if (($revision['tag'] ?? null) !== $tag || $fullRevert) {
+            throw new \RuntimeException(_t('ERROR_NO_ACCESS'));
+        }
+        $body = is_array($revision['body'] ?? null) ? $revision['body'] : [];
+        if ($type === PageType::ENTRY) {
+            $this->getService(EntryManager::class)->restoreRevision($tag, $body);
+        } elseif ($type === PageType::LIST && $this->getService(ListOverview::class)->mayEdit($tag)) {
+            $this->getService(ListManager::class)->update($tag, $body['title'] ?? '', is_array($body['nodes'] ?? null) ? $body['nodes'] : []);
+        } else {
+            throw new \RuntimeException(_t('ERROR_NO_ACCESS'));
+        }
+    }
+
     private function restoreTemplate(string $tag, string $revisionId): void
     {
         $revision = $this->getService(PageManager::class)->getById($revisionId, true);

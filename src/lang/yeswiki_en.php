@@ -1501,6 +1501,7 @@ You are on %{CURRENTPHPVERSION}.
     'CROSS_SITE_REQUEST_REFUSED' => 'This request came from another site and was refused to protect your account. Please do it again from a page of this wiki.',
     'YW_ADD_COMMENT' => 'Add your comment',
     'DENY_WRITE' => 'You are not authorized to write on this page',
+    'PAGE_IS_STRUCTURED_USE_ITS_EDITOR' => 'This page is an entry, a form, a list or other structured content: edit it in its editor.',
     'CHECK_EXISTING_TABLE_PREFIX' => 'Table prefix existence check',
     'YOU_MUST_SPECIFY_AN_EMAIL' => 'You must specify an e-mail address',
     'NO_CSRF_TOKEN_ERROR' => 'Site design error: The submission form did not contain the unique identification token required by internal security mechanisms.',

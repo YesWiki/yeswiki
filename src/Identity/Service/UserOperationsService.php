@@ -10,6 +10,8 @@ use YesWiki\Identity\Exception\BadFormatPasswordException;
 use YesWiki\Identity\Exception\DeleteUserException;
 use YesWiki\Identity\Exception\UserEmailAlreadyUsedException;
 use YesWiki\Identity\Service\SignIn\ProviderRegistry;
+use YesWiki\Kernel\Service\ConfigurationFileProvider;
+use YesWiki\Kernel\Service\ConfigurationService;
 use YesWiki\Kernel\Service\DbService;
 use YesWiki\Kernel\Service\EventDispatcher;
 use YesWiki\Kernel\Service\HibernationService;
@@ -225,6 +227,7 @@ class UserOperationsService extends YesWikiController
             throw new \Exception(_t('WIKI_IN_HIBERNATION'));
         }
         $this->removeFromGroups($user);
+        $this->removeFromAcls($user);
         $this->removeOwnership($user);
         $this->userManager->delete($user);
         $this->getService(EventDispatcher::class)->yesWikiDispatch('user.deleted', ['name' => (string)$user['name']]);
@@ -296,6 +299,41 @@ class UserOperationsService extends YesWikiController
             } else {
                 $this->groupManager->updateMembers($group, $remaining);
             }
+        }
+    }
+
+    /** Removes the user from page ACLs, from action and handler ACLs and from the default ACLs. */
+    private function removeFromAcls(User $user): void
+    {
+        $name = (string)$user['name'];
+        $this->getService(AclService::class)->forgetUser($name);
+
+        $moduleAcls = $this->getService(ModuleAclService::class);
+        $permissions = $this->params->has('permissions') ? $this->params->get('permissions') : [];
+        foreach (is_array($permissions) ? $permissions : [] as $type => $modules) {
+            foreach (is_array($modules) ? $modules : [] as $module => $acl) {
+                $remaining = AclService::withoutUser((string)$acl, $name);
+                if ($remaining !== null) {
+                    $moduleAcls->setModuleAcl((string)$module, (string)$type, $remaining);
+                }
+            }
+        }
+
+        $defaults = [];
+        foreach (['default_read_acl', 'default_write_acl', 'default_comment_acl', 'default_suggest_acl'] as $key) {
+            $current = $this->params->has($key) ? $this->params->get($key) : '';
+            $remaining = is_string($current) ? AclService::withoutUser($current, $name) : null;
+            if ($remaining !== null) {
+                $defaults[$key] = $remaining;
+            }
+        }
+        if ($defaults !== []) {
+            $config = $this->getService(ConfigurationService::class)->getConfiguration(ConfigurationFileProvider::getConfigFileFromEnv());
+            $config->load();
+            foreach ($defaults as $key => $value) {
+                $config[$key] = $value;
+            }
+            $config->write();
         }
     }
 
@@ -415,7 +453,7 @@ class UserOperationsService extends YesWikiController
         $value = strval($value);
         if (strlen($value) > $this->limitations['emailMaxLength']) {
             throw new \Exception(_t('USER_EMAIL_S_MAXIMUM_LENGTH_IS') . " {$this->limitations['emailMaxLength']}.");
-        } elseif (!filter_var($value, FILTER_VALIDATE_EMAIL)) {
+        } elseif (!filter_var($value, FILTER_VALIDATE_EMAIL) || preg_match('/["<>\\\\\s]/', $value)) {
             throw new \Exception(_t('USER_THIS_IS_NOT_A_VALID_EMAIL') . '.');
         }
 

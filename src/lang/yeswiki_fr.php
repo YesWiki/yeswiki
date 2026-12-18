@@ -667,6 +667,7 @@ return [
     'FILE_WRITE_PROTECTED' => 'le fichier de configuration est protégé en écriture',
     'DENY_READ' => 'Vous n\'êtes pas autorisé à lire cette page',
     'DENY_WRITE' => 'Vous n\'êtes pas autorisé à écrire sur cette page',
+    'PAGE_IS_STRUCTURED_USE_ITS_EDITOR' => 'Cette page est une fiche, un formulaire, une liste ou un autre contenu structuré : modifiez-la depuis son éditeur.',
     'DENY_COMMENT' => 'Vous n\'êtes pas autorisé à commenter cette page',
     'DENY_DELETE' => 'Vous n\'êtes pas autorisé à supprimer cette page',
     'DISCONNECT' => 'Déconnexion',

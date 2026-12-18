@@ -136,16 +136,7 @@ class CommentService implements EventSubscriberInterface, RequestScopedState
             if (empty($idComment)) {
                 $newComment = true;
 
-                $numericTag = $this->dbService->dialect()->castToInteger('SUBSTRING(tag, 8)');
-                $sql = "SELECT MAX({$numericTag}) AS comment_id"
-                    . ' FROM ' . $this->container->get(\YesWiki\Kernel\Service\RuntimeConfig::class)->getValue('table_prefix') . 'pages'
-                    . " WHERE parent != ''";
-                if ($lastComment = $this->dbService->loadSingle($sql)) {
-                    $num = $lastComment['comment_id'] + 1;
-                } else {
-                    $num = '1';
-                }
-                $idComment = 'Comment' . $num;
+                $idComment = $this->nextFreeCommentTag();
             } else {
                 $newComment = false;
             }
@@ -547,11 +538,46 @@ class CommentService implements EventSubscriberInterface, RequestScopedState
 
                 if (!empty($parentComment['owner'])) {
                     $owner = $this->userManager->getOneByName($parentComment['owner']);
-                    $this->sendEmailToOwnerAtCreation($parentComment, $loggedUser, $parentPage, ['comment' => $data['data']], $owner);
+                    if ($owner !== null && $this->recipientMayRead($owner, $parentPage)) {
+                        $this->sendEmailToOwnerAtCreation($parentComment, $loggedUser, $parentPage, ['comment' => $data['data']], $owner);
+                    }
                 }
                 $this->sendEmailToTaggedUserAtCreation($parentComment, $loggedUser, $parentPage, ['comment' => $data['data']], $owner ?? null);
             }
         }
+    }
+
+    /** The first CommentN tag no page has ever used, counting ordinary pages that carry such a name. */
+    private function nextFreeCommentTag(): string
+    {
+        $numericTag = $this->dbService->dialect()->castToInteger('SUBSTRING(tag, 8)');
+        $last = $this->dbService->loadSingle(
+            "SELECT MAX({$numericTag}) AS comment_id FROM {$this->dbService->prefixTable('pages')} WHERE tag LIKE 'Comment%'"
+        );
+        $num = intval($last['comment_id'] ?? 0) + 1;
+        while (!empty($this->pageManager->getOne('Comment' . $num, null, false, true))) {
+            $num++;
+        }
+
+        return 'Comment' . $num;
+    }
+
+    /**
+     * Whether a mail recipient may read the page a comment thread hangs on.
+     *
+     * @param array<string, mixed>|null $parentPage
+     */
+    private function recipientMayRead(User $user, ?array $parentPage): bool
+    {
+        if (empty($user['name']) || empty($parentPage['tag'])) {
+            return false;
+        }
+        if (($parentPage['owner'] ?? '') === $user['name']) {
+            return true;
+        }
+        $acl = $this->aclService->load($parentPage['tag'], 'read');
+
+        return $acl !== null && $this->aclService->check($acl['list'], $user['name']);
     }
 
     /**
@@ -595,6 +621,9 @@ class CommentService implements EventSubscriberInterface, RequestScopedState
                 'parentComment' => $parentComment,
             ];
             foreach ($taggedUsers as $user) {
+                if (!$this->recipientMayRead($user, $parentPage)) {
+                    continue;
+                }
                 $this->mailer->queueEmailFromAdmin(
                     $user['email'],
                     $this->templateEngine->render('@core/comments/notify-tag-email-subject.twig', $formattedData),

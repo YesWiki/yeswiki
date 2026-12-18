@@ -722,6 +722,9 @@ class PageManager implements CachesTheDatabase
         if (ReservedTags::isReserved((string)$tag) || self::isGroupTag((string)$tag)) {
             throw new ReservedTagException(_t('RESERVED_TAG_CANNOT_BE_USED', ['tag' => $tag]));
         }
+        if (!$parent && !$bypass_acls && preg_match('/^Comment\d+$/i', (string)$tag) && !$this->getOne($tag, null, false, true)) {
+            throw new ReservedTagException(_t('RESERVED_TAG_CANNOT_BE_USED', ['tag' => $tag]));
+        }
         if ($this->isTrashed((string)$tag)) {
             throw new TrashedTagException(_t('TRASH_SAVE_REFUSED', ['tag' => $tag]));
         }

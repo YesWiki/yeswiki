@@ -115,7 +115,7 @@ class ListController extends YesWikiController
      */
     public function update($id): string
     {
-        if (!$this->listOverview->mayEdit((string)$id)) {
+        if (!$this->listManager->isList((string)$id) || !$this->listOverview->mayEdit((string)$id)) {
             return $this->refusal();
         }
         $stored = $this->listManager->getUntranslated($id);

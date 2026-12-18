@@ -5,11 +5,14 @@ namespace YesWiki\Test\Core\Service;
 use PHPUnit\Framework\Attributes\CoversMethod;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Depends;
+use YesWiki\Content\Entity\PageBody;
+use YesWiki\Content\Service\PageManager;
 use YesWiki\Core\YesWikiRuntime;
 use YesWiki\Identity\Entity\User;
 use YesWiki\Identity\Exception\DeleteUserException;
 use YesWiki\Identity\Exception\UserEmailAlreadyUsedException;
 use YesWiki\Identity\Exception\UserNameAlreadyUsedException;
+use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\AuthenticationService;
 use YesWiki\Identity\Service\GroupManager;
 use YesWiki\Identity\Service\GroupOperationsService;
@@ -129,6 +132,8 @@ class UserOperationsServiceTest extends YesWikiTestCase
             'empty name' => ['empty', 'newRandom', [], false, false, true],
             'email existing' => ['newRandom', 'email of first user', [], false, false, true],
             'empty email' => ['newRandom', 'empty', [], false, false, true],
+            'quoted email carrying markup' => ['newRandom', '"<svg/onload=alert(1)>"@example.org', [], false, false, true],
+            'quoted email' => ['newRandom', '"john doe"@example.org', [], false, false, true],
         ];
     }
 
@@ -172,7 +177,7 @@ class UserOperationsServiceTest extends YesWikiTestCase
             } while (!empty($userManager->getOneByEmail($email)));
         } elseif ($email == 'empty') {
             $email = '';
-        } else {
+        } elseif ($email == 'email of first user') {
             $email = $firstUser['email'];
         }
         $newValues['name'] = $name;
@@ -368,6 +373,43 @@ class UserOperationsServiceTest extends YesWikiTestCase
         $this->assertSame([$keptName], $members);
         $this->assertSame([$keptName], $excludingMembers);
         $this->assertSame('', $saveMessage, 'the group should still be saveable after a member is deleted');
+    }
+
+    #[Depends('testUserOperationsServiceExisting')]
+    #[Depends('testGetFirstAdmin')]
+    public function testDeletedUserNameGrantsNothingToTheNextOwnerOfThatName(YesWikiRuntime $wiki, string $firstAdmin): void
+    {
+        $aclService = $wiki->services->get(AclService::class);
+        $authenticationService = $wiki->services->get(AuthenticationService::class);
+        $pageManager = $wiki->services->get(PageManager::class);
+        $userOperationsService = $wiki->services->get(UserOperationsService::class);
+        $userManager = $wiki->services->get(UserManager::class);
+
+        $name = $this->freeRandomUserName($userManager);
+        $userManager->create($name, $this->freeEmail($userManager), StringUtilService::generateRandomString(25, self::CHARS_FOR_PASSWORD));
+        $tag = 'AclOf' . StringUtilService::generateRandomString(10, self::UPPER_CHARS);
+        $pageManager->save($tag, [PageBody::CONTENT => 'restricted'], '', true);
+        $aclService->saveMany($tag, ['read' => $name, 'write' => "@admins\n{$name}", 'comment' => "!{$name}\n+"]);
+
+        $authenticationService->login(self::requireUser($userManager->getOneByName($firstAdmin)));
+        try {
+            $userOperationsService->delete(self::requireUser($userManager->getOneByName($name)));
+            $aclService->forget($tag);
+            $read = $aclService->load($tag, 'read', false)['list'] ?? null;
+            $write = $aclService->load($tag, 'write', false)['list'] ?? null;
+            $comment = $aclService->load($tag, 'comment', false)['list'] ?? null;
+        } finally {
+            $authenticationService->logout();
+            $pageManager->deleteOrphaned($tag);
+            $leftOver = $userManager->getOneByName($name);
+            if (!empty($leftOver)) {
+                $userManager->delete($leftOver);
+            }
+        }
+
+        $this->assertSame('@admins', $read);
+        $this->assertSame('@admins', $write);
+        $this->assertSame("!{$name}\n+", $comment, 'a negation only ever denies, so it stays');
     }
 
     /** When the admins check refuses a deletion, no other group has been touched yet. */

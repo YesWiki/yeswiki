@@ -111,6 +111,10 @@ class PageApiController extends YesWikiController
         }
 
         $pageManager = $this->getService(PageManager::class);
+        $type = $pageManager->getOne($tag, null, true, true) ? $pageManager->typeOf($tag) : PageType::PAGE;
+        if (!in_array($type, [PageType::PAGE, PageType::COMMENT], true) && !$this->getService(AclService::class)->isAdmin()) {
+            return new ApiResponse(['error' => _t('PAGE_IS_STRUCTURED_USE_ITS_EDITOR')], Response::HTTP_FORBIDDEN);
+        }
         $pageManager->save($tag, [PageBody::CONTENT => strval($body)]);
 
         $page = $pageManager->getOne($tag);
