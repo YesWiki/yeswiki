@@ -130,6 +130,36 @@ class AclService
         ];
     }
 
+    /** Takes a user name out of every stored page acl, so the name grants nothing once someone else registers it. */
+    public function forgetUser(string $name): void
+    {
+        if ($name === '') {
+            return;
+        }
+        $rows = $this->dbService->loadAll(
+            'SELECT page_tag, privilege, list FROM' . $this->dbService->prefixTable('acls')
+            . 'WHERE list LIKE "%' . $this->dbService->escape($this->escapeLikeValue($name)) . '%"'
+        );
+        foreach ($rows as $row) {
+            $remaining = self::withoutUser((string)$row['list'], $name);
+            if ($remaining !== null) {
+                $this->save($row['page_tag'], $row['privilege'], $remaining);
+            }
+        }
+    }
+
+    /** Returns the acl list without the entries granting $name, '@admins' when nothing is left, or null when $name was not granted. */
+    public static function withoutUser(string $list, string $name): ?string
+    {
+        $entries = explode("\n", self::normalizeList($list));
+        $remaining = array_values(array_filter($entries, fn ($entry) => $entry !== $name));
+        if (count($remaining) === count($entries)) {
+            return null;
+        }
+
+        return empty($remaining) ? '@' . ADMIN_GROUP : implode("\n", $remaining);
+    }
+
     /**
      * @param string       $tag        The page's WikiName
      * @param string|array $privileges a privilege or several privileges to delete from database
@@ -168,7 +198,6 @@ class AclService
      */
     public function hasAccess($privilege, $tag = '', $user = '')
     {
-
         if ($tag == null || !$tag = trim($tag)) {
             $tag = $this->wiki->GetPageTag();
         }
@@ -277,26 +306,24 @@ class AclService
 
             if ($line) {
                 switch ($line[0]) {
-                    case '#': 
+                    case '#':
                         break;
-                    case '*': 
+                    case '*':
                         $result = $std_response;
                         break;
-                    case '+': 
+                    case '+':
                         $result = (!empty($username) && $this->userManager->getOneByName($username)) ? $std_response : !$std_response;
                         break;
-                    case '%': 
+                    case '%':
                         if ($mode == 'creation') {
-
                             $result = $std_response;
                         } elseif ($tag == '') {
-
                             $result = false;
                         } else {
                             $result = ($this->wiki->UserIsOwner($tag)) ? $std_response : !$std_response;
                         }
                         break;
-                    case '@': 
+                    case '@':
                         $gname = substr($line, 1);
 
                         if ($gname) {
@@ -309,7 +336,7 @@ class AclService
                                     $gname,
                                     $username,
                                     false,
-                                    array_merge($formerGroups, [$gname]) 
+                                    array_merge($formerGroups, [$gname])
                                 )
                                 ) {
                                     $result = $std_response;
@@ -318,10 +345,10 @@ class AclService
                                 }
                             }
                         } else {
-                            $result = false; 
+                            $result = false;
                         }
                         break;
-                    default: 
+                    default:
                         if (!empty($username) && $line == $username) {
                             $result = $std_response;
                         } else {
@@ -330,7 +357,7 @@ class AclService
                 }
                 if ($result) {
                     return true;
-                } 
+                }
             }
         }
 
@@ -385,7 +412,6 @@ class AclService
 
     public function updateRequestWithACL(): string
     {
-
         $neededACL = ['*'];
 
         $user = $this->authController->getLoggedUser();
@@ -401,7 +427,6 @@ class AclService
         $newRequestStart = '';
         $newRequestEnd = '';
         if ($this->check($this->params->has('default_read_acl') ? $this->params->get('default_read_acl') : '*')) {
-
             $newRequestStart .= '(';
             $newRequestEnd = ')' . $newRequestEnd;
 
@@ -480,7 +505,7 @@ class AclService
         $found = [];
         foreach ($members as $group => $lines) {
             $signed = preg_grep('/^[!*+%#]/', $lines);
-            if (in_array($userName, $lines, true) || ($signed && $this->userManager->isInGroup((string) $group, $userName, true))) {
+            if (in_array($userName, $lines, true) || ($signed && $this->userManager->isInGroup((string)$group, $userName, true))) {
                 $found[$group] = true;
             }
         }

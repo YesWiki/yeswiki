@@ -142,14 +142,13 @@ class AuthController extends YesWikiController
                     throw new BadUserConnectException('Session older than an hour, checking the cookies again');
                 }
             } catch (BadUserConnectException $th) {
-                // otherwise use cookies
                 $data = $this->connectUserFromCookies();
                 if ($this->getExpirationTimeStamp($data['lastConnectionDate'], $data['remember']) < time()) {
-                    $this->logout();
+                    $data = null;
+                    throw new BadUserConnectException('Cookie expired');
                 }
             }
 
-            // connect in SESSION
             $this->login($data['user'], $data['remember'] ? 1 : 0);
         } catch (BadUserConnectException $th) {
             if (
@@ -158,22 +157,17 @@ class AuthController extends YesWikiController
                 || $data['user']['name'] != $_SESSION['user']['name']
                 || !$this->wiki->UserIsAdmin($data['user']['name'])
             ) {
-                // do not disconnect admin during update
                 $this->logout();
             }
         }
     }
 
-    // methods imported from UserManager
-
     public function getLoggedUser()
     {
-        // If the user isn't logged
         if (!isset($_SESSION['user']) || empty($_SESSION['user']['name'])) {
             return '';
         }
 
-        // Else, if user is logged, store the user in a cache
         if ($this->loggedUserCache === null || (is_array($this->loggedUserCache) && $this->loggedUserCache['name'] !== $_SESSION['user']['name'])) {
             $user = $this->userManager->getOneByName($_SESSION['user']['name']);
             if (!empty($user)) {
@@ -199,7 +193,6 @@ class AuthController extends YesWikiController
 
     public function getExpirationTimeStamp(\DateTime $startTime, bool $remember): int
     {
-        // 90 days if remember otherwise 1 hour
         return $startTime->getTimestamp() + ($remember ? 90 * 24 * 60 * 60 : 60 * 60);
     }
 
@@ -222,10 +215,6 @@ class AuthController extends YesWikiController
             ];
 
         if (!empty($user['name']) && $user['name'] !== $previousUserName && !$this->wiki->isCli()) {
-            // regenerate the session ID whenever the authenticated identity actually changes
-            // (anonymous -> user, or user A -> user B) to prevent session fixation;
-            // this deliberately excludes connectUser()'s routine per-request re-hydration of
-            // an already logged-in user, which calls login() again with the same name each time
             session_regenerate_id(true);
         }
 
@@ -237,7 +226,6 @@ class AuthController extends YesWikiController
                     throw new \Exception("`\$user['name']` must not be empty when retrieving user from `\$user['name']`");
                 }
             }
-            // prevent setting cookies in CLI (could be errors)
             $rawData = $this->prepareRawData($currentDateTime, $remember, $user->getPassword());
 
             $passwordHasher = $this->passwordHasherFactory->getPasswordHasher('cookie');
@@ -246,9 +234,6 @@ class AuthController extends YesWikiController
             $expires = $this->getExpirationTimeStamp($currentDateTime, $remember);
             $this->setPersistentCookie('name', $user['name'], $expires);
             $this->setPersistentCookie('token', $currentDateTime->format(self::DATE_FORMAT_IN_TOKEN) . ($remember ? '1' : '0') . $encryptedData, $expires);
-
-            // TODO : find a more secure way to autologin
-            // (see https://www.php.net/manual/en/features.session.security.management.php#features.session.security.management.session-and-autologin)
         }
     }
 
@@ -257,9 +242,6 @@ class AuthController extends YesWikiController
         $this->cleanSensitiveDataFromSession();
         $this->cleanOldFormatCookie();
         if (!$this->wiki->isCli()) {
-            // prevent setting cookies in CLI (could be errors)
-
-            // delete cookies
             if (!empty($this->getRequest()->cookies->get('name'))) {
                 $this->setPersistentCookie('name', '', time() - 3600);
                 unset($_COOKIE['name']);
@@ -351,7 +333,6 @@ class AuthController extends YesWikiController
     {
         $data = $this->extractDataFromCookie();
 
-        // check if user ever existing
         $user = $this->userManager->getOneByName($data->getUserName());
 
         if (empty($user)) {
@@ -390,7 +371,6 @@ class AuthController extends YesWikiController
             throw new BadUserConnectException('No user in session');
         }
 
-        // check if user ever existing
         $user = $this->userManager->getOneByName($sessionData['name']);
 
         if (empty($user)) {
@@ -462,7 +442,6 @@ class AuthController extends YesWikiController
     protected function cleanSensitiveDataFromSession()
     {
         if (!empty($_SESSION['user']['name'])) {
-            // clean '_csrf' only if a user was connected before
             if (isset($_SESSION['_csrf'])) {
                 unset($_SESSION['_csrf']);
             }
@@ -485,7 +464,6 @@ class AuthController extends YesWikiController
             if (!empty($this->getRequest()->cookies->get('remember'))) {
                 $this->deleteOldCookie('remember');
             }
-            // update session cookies to be only for session
             $this->updateSessionCookieExpires(0);
         }
     }

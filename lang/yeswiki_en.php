@@ -621,6 +621,7 @@ return [
     'NOT_AUTORIZED_TO_READ_PAGE' => 'You are not allowed to read this page',
     'YW_ADD_COMMENT' => 'Ad your comment',
     'DENY_WRITE' => 'You are not authorized to write on this page',
+    'PAGE_IS_BAZAR_DATA_USE_ITS_EDITOR' => 'This page is a Bazar entry, form or list: edit it in its editor or through the entries API (/api/entries).',
     'CHECK_EXISTING_TABLE_PREFIX' => 'Table prefix existence check',
     'YOU_MUST_SPECIFY_AN_EMAIL' => 'You must specify an e-mail address',
     'NO_CSRF_TOKEN_ERROR' => 'Site design error: The submission form did not contain the unique identification token required by internal security mechanisms.',

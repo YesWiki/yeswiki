@@ -273,12 +273,23 @@ class UserSettingsAction extends YesWikiAction
 
     private function resetPassword(?User $user, array $post)
     {
+        if (!$this->adminIsActing || empty($user)) {
+            return;
+        }
+        try {
+            $this->csrfTokenController->checkToken('main', 'POST', 'csrf-token-delete', false);
+        } catch (TokenNotFoundException $th) {
+            $this->errorUpdate = $th->getMessage();
+
+            return;
+        }
         $link = $this->userManager->sendPasswordRecoveryEmail($user);
         if (!boolval($this->wiki->config['contact_disable_email_for_password'])) {
-            Flash::success(str_replace('{email}', $user['email'], _t('RECOVERY_MESSAGE_SENT')));
+            Flash::success(str_replace('{email}', htmlspecialchars($user['email'], ENT_QUOTES), _t('RECOVERY_MESSAGE_SENT')));
         }
-        $resetText = _t('RECOVERY_LINK');
-        Flash::success("<a href='$link' target='_blank'>$resetText</a>");
+        $resetText = htmlspecialchars(_t('RECOVERY_LINK'), ENT_QUOTES);
+        $link = htmlspecialchars($link, ENT_QUOTES);
+        Flash::success("<a href=\"$link\" target=\"_blank\">$resetText</a>");
     }
 
     private function retrieveUsernameAndEmailFromPost(array $post)

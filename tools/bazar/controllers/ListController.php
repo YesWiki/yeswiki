@@ -50,7 +50,6 @@ class ListController extends YesWikiController
         foreach ($lists as $key => $list) {
             $lists[$key]['canEdit'] = !$this->securityController->isWikiHibernated() && $this->wiki->HasAccess('write', $key);
             $lists[$key]['canDelete'] = !$this->securityController->isWikiHibernated() && ($this->wiki->UserIsAdmin() || $this->wiki->UserIsOwner($key));
-            // Small trick : create a fake SelectListField so we can reuse the code to compute the options
             $field = $this->fieldFactory->create(['liste', $list['id'], '', '', '', '', '', '', '', '', '', '', '', '', '', '']);
             $lists[$key]['options'] = $field->getOptions();
         }
@@ -96,6 +95,9 @@ class ListController extends YesWikiController
         $list = $this->listManager->getOne($id);
         $post = $this->getRequest()->request;
         if ($post->has('submit')) {
+            if (!$this->listManager->isList($id)) {
+                throw new \Exception('Not a list');
+            }
             if ($this->aclService->hasAccess('write', $id)) {
                 $title = $post->get('title');
                 $this->listManager->update($id, $title, json_decode($post->get('nodes'), true));

@@ -8,6 +8,9 @@ use YesWiki\Core\Entity\User;
 use YesWiki\Core\Exception\BadFormatPasswordException;
 use YesWiki\Core\Exception\DeleteUserException;
 use YesWiki\Core\Exception\UserEmailAlreadyUsedException;
+use YesWiki\Core\Service\AclService;
+use YesWiki\Core\Service\ConfigurationFileProvider;
+use YesWiki\Core\Service\ConfigurationService;
 use YesWiki\Core\Service\DbService;
 use YesWiki\Core\Service\GroupManager;
 use YesWiki\Core\Service\PageManager;
@@ -197,6 +200,7 @@ class UserController extends YesWikiController
             throw new DeleteUserException(_t('USER_CANT_DELETE_ONESELF') . '.');
         }
         $this->removeFromGroups($user);
+        $this->removeFromAcls($user);
         $this->removeOwnership($user);
         if ($this->wiki->services->has(MailSubscriptions::class)) {
             $this->wiki->services->get(MailSubscriptions::class)->forgetUser($user['name']);
@@ -281,6 +285,44 @@ class UserController extends YesWikiController
      *
      * @throws \Exception
      */
+    /** Removes the user from page acls, from action and handler acls and from the default acls. */
+    private function removeFromAcls(User $user)
+    {
+        $name = $user['name'];
+        $this->wiki->services->get(AclService::class)->forgetUser($name);
+
+        $changes = [];
+        foreach (['default_read_acl', 'default_write_acl', 'default_comment_acl'] as $key) {
+            $remaining = AclService::withoutUser((string)($this->wiki->config[$key] ?? ''), $name);
+            if ($remaining !== null) {
+                $changes[$key] = $remaining;
+            }
+        }
+        $permissions = $this->wiki->config['permissions'] ?? [];
+        foreach ($permissions as $type => $modules) {
+            foreach ((array)$modules as $module => $acl) {
+                $remaining = AclService::withoutUser((string)$acl, $name);
+                if ($remaining !== null) {
+                    $permissions[$type][$module] = $remaining;
+                    $changes['permissions'] = $permissions;
+                }
+            }
+        }
+        if (empty($changes)) {
+            return;
+        }
+
+        $config = $this->wiki->services->get(ConfigurationService::class)
+            ->getConfiguration(ConfigurationFileProvider::getConfigFileFromEnv());
+        $config->load();
+        foreach ($changes as $key => $value) {
+            $config->$key = $value;
+            $this->wiki->config[$key] = $value;
+        }
+        $this->wiki->_actionsAclsCache = [];
+        $config->write();
+    }
+
     private function removeOwnership(User $user)
     {
         $pagesWhereOwner = $this->dbService->loadAll("
@@ -383,7 +425,7 @@ class UserController extends YesWikiController
         $value = strval($value);
         if (strlen($value) > $this->limitations['emailMaxLength']) {
             throw new \Exception(_t('USER_EMAIL_S_MAXIMUM_LENGTH_IS') . " {$this->limitations['emailMaxLength']}.");
-        } elseif (!filter_var($value, FILTER_VALIDATE_EMAIL)) {
+        } elseif (!filter_var($value, FILTER_VALIDATE_EMAIL) || preg_match('/["<>\\\\\s]/', $value)) {
             throw new \Exception(_t('USER_THIS_IS_NOT_A_VALID_EMAIL') . '.');
         }
 

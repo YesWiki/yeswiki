@@ -38,6 +38,7 @@ return [
     'FILE_WRITE_PROTECTED' => 'le fichier de configuration est protégé en écriture',
     'DENY_READ' => 'Vous n\'êtes pas autorisé à lire cette page',
     'DENY_WRITE' => 'Vous n\'êtes pas autorisé à écrire sur cette page',
+    'PAGE_IS_BAZAR_DATA_USE_ITS_EDITOR' => 'Cette page est une fiche, un formulaire ou une liste Bazar : modifiez-la depuis son éditeur ou l\'API des fiches (/api/entries).',
     'DENY_COMMENT' => 'Vous n\'êtes pas autorisé à commenter cette page',
     'DENY_DELETE' => 'Vous n\'êtes pas autorisé à supprimer cette page',
     'YESWIKI_TOOLS_CONFIG' => 'Configuration extension(s) de YesWiki',

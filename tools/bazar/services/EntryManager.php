@@ -436,6 +436,25 @@ class EntryManager
         return $data;
     }
 
+    /** Brings back an older revision of an entry, keeping the current value of every field the user may not edit. */
+    public function restoreRevision(string $tag, array $revisionData): void
+    {
+        if ($this->securityController->isWikiHibernated()) {
+            throw new \Exception(_t('WIKI_IN_HIBERNATION'));
+        }
+        if (!$this->aclService->hasAccess('write', $tag)) {
+            throw new \Exception(_t('BAZ_ERROR_EDIT_UNAUTHORIZED'));
+        }
+        $previousData = $this->getOne($tag, false, null, false, true, null, 'all');
+        $revisionData['id_fiche'] = $tag;
+        $revisionData['id_typeannonce'] = $previousData['id_typeannonce'];
+        $form = $this->wiki->services->get(FormManager::class)->getOne($previousData['id_typeannonce']);
+        $this->refuseExternalForm($form);
+        $data = $this->assignRestrictedFields($revisionData, $previousData, $form);
+        unset($data['sendmail']);
+        $this->pageManager->save($tag, json_encode($data), '');
+    }
+
     /**
      * Replace the field values which are restricted at reading and writing. These values must be loaded to save them
      * without user modification.
