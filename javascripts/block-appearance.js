@@ -1,4 +1,4 @@
-/** How a block looks, written as classes on the `{...}` line above it: spacing, background, text colour, alignment, corners, shadow and entrance animation. */
+/** How a block looks, written as classes on the `{...}` line above it: spacing, colours, text, size, corners, shadow and movement. */
 
 export const SPACING_SIDES = ['mt', 'mb', 'ml', 'mr', 'pt', 'pb', 'pl', 'pr']
 export const SPACING_STEPS = ['0', '1', '2', '3', '4', '5']
@@ -16,6 +16,22 @@ export const ALIGNMENTS = ['left', 'center', 'right', 'justify']
 export const CORNERS = ['none', 'sm', 'lg']
 export const SHADOWS = ['sm', 'lg']
 export const ANIMATIONS = ['fade', 'up', 'left', 'right', 'zoom']
+
+/** The looks written as one `yw-<prefix>-<value>` class each, in the order they are written. */
+export const SINGLE_LOOKS = {
+  size: { prefix: 'size', values: ['lg', 'xl', 'xxl'] },
+  measure: { prefix: 'measure', values: ['narrow'] },
+  height: { prefix: 'height', values: ['full'] },
+  valign: { prefix: 'valign', values: ['center', 'end'] },
+  veil: { prefix: 'veil', values: ['side', 'full'] },
+  ratio: { prefix: 'ratio', values: ['square', 'landscape', 'portrait'] },
+  corners: { prefix: 'rounded', values: CORNERS },
+  shadow: { prefix: 'shadow', values: SHADOWS },
+  hover: { prefix: 'hover', values: ['lift', 'zoom', 'tilt', 'glow', 'color'] },
+  loop: { prefix: 'loop', values: ['drift', 'morph', 'marquee'] },
+  animation: { prefix: 'anim', values: ANIMATIONS },
+  delay: { prefix: 'delay', values: ['1', '2', '3'] },
+}
 
 const PATTERNS = [
   [
@@ -50,24 +66,12 @@ const PATTERNS = [
       state.align = align
     },
   ],
-  [
-    new RegExp(`^yw-rounded-(${CORNERS.join('|')})$`),
-    (state, [, corners]) => {
-      state.corners = corners
+  ...Object.entries(SINGLE_LOOKS).map(([name, { prefix, values }]) => [
+    new RegExp(`^yw-${prefix}-(${values.join('|')})$`),
+    (state, [, value]) => {
+      state[name] = value
     },
-  ],
-  [
-    new RegExp(`^yw-shadow-(${SHADOWS.join('|')})$`),
-    (state, [, shadow]) => {
-      state.shadow = shadow
-    },
-  ],
-  [
-    new RegExp(`^yw-anim-(${ANIMATIONS.join('|')})$`),
-    (state, [, animation]) => {
-      state.animation = animation
-    },
-  ],
+  ]),
 ]
 
 /** An appearance with nothing set. */
@@ -77,9 +81,7 @@ export const emptyAppearance = () => ({
   amount: '',
   text: '',
   align: '',
-  corners: '',
-  shadow: '',
-  animation: '',
+  ...Object.fromEntries(Object.keys(SINGLE_LOOKS).map((name) => [name, ''])),
 })
 
 /** The parts of a `{...}` line: `.class`, `#id` and `key=value` items, in order. */
@@ -117,9 +119,9 @@ export function appearanceClasses(appearance) {
   }
   if (appearance.text) classes.push(`yw-text-${appearance.text}`)
   if (appearance.align) classes.push(`yw-text-${appearance.align}`)
-  if (appearance.corners) classes.push(`yw-rounded-${appearance.corners}`)
-  if (appearance.shadow) classes.push(`yw-shadow-${appearance.shadow}`)
-  if (appearance.animation) classes.push(`yw-anim-${appearance.animation}`)
+  Object.entries(SINGLE_LOOKS).forEach(([name, { prefix }]) => {
+    if (appearance[name]) classes.push(`yw-${prefix}-${appearance[name]}`)
+  })
 
   return classes
 }

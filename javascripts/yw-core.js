@@ -557,6 +557,62 @@
   revealOnScroll()
   document.addEventListener('htmx:afterSettle', revealOnScroll)
 
+  const MARQUEE_SPEED = 45
+
+  /** Run a `yw-loop-marquee` list without end: its items are copied until they fill it, and all travel by the length of one set. */
+  const startMarquee = (list) => {
+    list.querySelectorAll(':scope > [data-yw-copy]').forEach((copy) => {
+      copy.remove()
+    })
+    list.classList.remove('yw-loop-marquee--on')
+    const items = [...list.children]
+    const length = items.reduce(
+      (sum, item) => sum + item.getBoundingClientRect().width,
+      0,
+    )
+    if (
+      !length ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return
+    }
+    const sets = Math.ceil(list.clientWidth / length)
+    for (let set = 0; set < sets; set += 1) {
+      items.forEach((item) => {
+        const copy = item.cloneNode(true)
+        copy.setAttribute('data-yw-copy', '')
+        copy.setAttribute('aria-hidden', 'true')
+        copy.inert = true
+        list.appendChild(copy)
+      })
+    }
+    list.style.setProperty('--yw-marquee-length', `${length}px`)
+    list.style.setProperty('--yw-marquee-time', `${length / MARQUEE_SPEED}s`)
+    list.classList.add('yw-loop-marquee--on')
+  }
+  window.ywStartMarquee = startMarquee
+
+  const marqueeWidths = new WeakMap()
+  const marqueeSizes = new ResizeObserver((entries) => {
+    entries.forEach(({ target, contentRect }) => {
+      if (marqueeWidths.get(target) === contentRect.width) return
+      marqueeWidths.set(target, contentRect.width)
+      startMarquee(target)
+    })
+  })
+  const watchMarquees = () => {
+    document
+      .querySelectorAll(
+        '.yw-loop-marquee:not([data-yw-marquee]):not(.vditor-reset *)',
+      )
+      .forEach((list) => {
+        list.setAttribute('data-yw-marquee', '')
+        marqueeSizes.observe(list)
+      })
+  }
+  watchMarquees()
+  document.addEventListener('htmx:afterSettle', watchMarquees)
+
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       const open = document.querySelectorAll('.yw-modal--open')

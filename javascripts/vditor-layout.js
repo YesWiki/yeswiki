@@ -146,14 +146,36 @@ export function blockTree(blocks) {
   return root
 }
 
-/** Lay the blocks out: their placement by index, given each block's height (1 for every block lays them out on rows). */
-export function layoutBlocks(blocks, heightOf, { mobile = false } = {}) {
+const total = (lengths) => lengths.reduce((sum, length) => sum + length, 0)
+
+/** Lay the blocks out: their placement by index, given each block's height (1 for every block lays them out on rows). Blocks in `hidden` take no room, and the `margins` of blocks stacked as the page stacks them merge instead of adding up. */
+export function layoutBlocks(
+  blocks,
+  heightOf,
+  { mobile = false, hidden = new Set(), margins = null } = {},
+) {
   const placements = new Array(blocks.length).fill(null)
   const place = (index, x, span, y) => {
-    const h = Math.max(1, Math.ceil(heightOf(index)))
-    placements[index] = { x, span, y, h }
+    const height = heightOf(index)
+    const top = Math.round(y)
+    placements[index] = {
+      x,
+      span,
+      y: top,
+      h: Math.max(1, Math.round(y + height) - top),
+    }
 
-    return h
+    return height
+  }
+  const merged = (before, after) => {
+    const meeting = [
+      ...(before
+        ? (margins?.[before.close ?? before.index]?.bottom ?? [])
+        : []),
+      ...(after ? (margins?.[after.index]?.top ?? []) : []),
+    ]
+
+    return total(meeting) - Math.max(0, ...meeting)
   }
 
   const spanOf = (node, lane) =>
@@ -161,17 +183,22 @@ export function layoutBlocks(blocks, heightOf, { mobile = false } = {}) {
       ? lane
       : Math.min(lane, Math.max(1, Math.round((lane * node.width) / 12)))
 
-  function flow(nodes, x0, lane, y0) {
+  function flow(all, x0, lane, y0) {
+    const nodes = all.filter((node) => !hidden.has(node.index))
+    const stacked = nodes.every(
+      (node) => node.name !== 'col' && (mobile || node.width === 12),
+    )
     let x = 0
     let y = y0
     let rowHeight = 0
-    nodes.forEach((node) => {
+    nodes.forEach((node, position) => {
       const span = spanOf(node, lane)
       if (x > 0 && x + span > lane) {
         y += rowHeight
         x = 0
         rowHeight = 0
       }
+      if (stacked) y -= merged(nodes[position - 1], node)
       const height = node.children
         ? wrapper(node, x0 + x, span, y)
         : place(node.index, x0 + x, span, y)
@@ -179,7 +206,7 @@ export function layoutBlocks(blocks, heightOf, { mobile = false } = {}) {
       x += span
     })
 
-    return y + rowHeight - y0
+    return y + rowHeight - y0 - (stacked ? merged(nodes.at(-1), null) : 0)
   }
 
   function wrapper(node, x, span, y) {

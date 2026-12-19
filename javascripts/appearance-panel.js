@@ -1,6 +1,7 @@
 /** The brush rail: shows how the active block looks and reports each change, the editor writes it on the block's `{...}` line. */
 import { claimRailSlot, registerRail } from './editor-rails.js'
 import {
+  SINGLE_LOOKS,
   SPACING_SIDES,
   appearanceClasses,
   appearanceOfLine,
@@ -98,13 +99,28 @@ export default class AppearancePanel {
     if (!this.panel) return
     claimRailSlot(this)
     this.options = options
-    this.fill(appearanceOfLine(options.line))
+    const appearance = appearanceOfLine(options.line)
+    this.fill(appearance)
+    this.offerFor(options.kind, appearance)
     this.panel.querySelector('[data-yw-reduced-motion-note]').hidden =
       !matchMedia('(prefers-reduced-motion: reduce)').matches
     this.panel.querySelector('[data-yw-appearance-section]').hidden =
       !options.onSection
     this.panel.hidden = false
     this.isOpen = true
+  }
+
+  /** Show only what makes sense for this kind of block, and whatever it already has. */
+  offerFor(kind, appearance) {
+    this.form.querySelectorAll('[data-yw-for]').forEach((part) => {
+      const field =
+        part.tagName === 'OPTION'
+          ? part.value === appearance[part.parentElement.name]
+          : [...part.querySelectorAll('[name]')].some(
+              (input) => appearance[input.name],
+            )
+      part.hidden = !part.dataset.ywFor.split(' ').includes(kind) && !field
+    })
   }
 
   close() {
@@ -131,18 +147,19 @@ export default class AppearancePanel {
       this.link(group, same)
     })
     fields.amount.value = appearance.amount || '100'
-    fields.animation.value = appearance.animation ?? ''
-    ;['background', 'text', 'align', 'corners', 'shadow'].forEach((name) => {
-      const value = appearance[name] ?? ''
-      const group = fields[name]
-      if (group instanceof RadioNodeList) {
-        group.forEach((radio) => {
-          radio.checked = radio.value === value
-        })
-      } else {
-        group.value = value
-      }
-    })
+    ;['background', 'text', 'align', ...Object.keys(SINGLE_LOOKS)].forEach(
+      (name) => {
+        const value = appearance[name] ?? ''
+        const group = fields[name]
+        if (group instanceof RadioNodeList) {
+          group.forEach((radio) => {
+            radio.checked = radio.value === value
+          })
+        } else {
+          group.value = value
+        }
+      },
+    )
     this.showSpacing()
     this.showAmount()
   }
@@ -161,9 +178,9 @@ export default class AppearancePanel {
       amount: fields.amount.value,
       text: fields.text.value,
       align: fields.align.value,
-      corners: fields.corners.value,
-      shadow: fields.shadow.value,
-      animation: fields.animation.value,
+      ...Object.fromEntries(
+        Object.keys(SINGLE_LOOKS).map((name) => [name, fields[name].value]),
+      ),
     }
   }
 

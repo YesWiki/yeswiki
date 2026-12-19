@@ -11,14 +11,12 @@ test('a line is read back into spacing, background, text colour and alignment', 
     '{.yw-col-6 .yw-mt-3 .yw-pl-1 .yw-bg-primary .yw-bg-20 .yw-text-light .yw-text-center}',
   )
   assert.deepStrictEqual(state, {
+    ...emptyAppearance(),
     spacing: { mt: '3', pl: '1' },
     background: 'primary',
     amount: '20',
     text: 'light',
     align: 'center',
-    corners: '',
-    shadow: '',
-    animation: '',
   })
 })
 
@@ -84,4 +82,24 @@ test('clearing everything leaves the width alone, or nothing at all', () => {
 test('only appearance classes count as an appearance', () => {
   assert.strictEqual(hasAppearance('{.yw-col-6 .mine}'), false)
   assert.strictEqual(hasAppearance('{.yw-col-6 .yw-mr-0}'), true)
+})
+
+test('every single look is read back, written, and has its rule in the stylesheet', async () => {
+  const { SINGLE_LOOKS } = await import('../../javascripts/block-appearance.js')
+  const { readFileSync } = await import('node:fs')
+  const css = readFileSync(
+    new URL('../../styles/yw-core.css', import.meta.url),
+    'utf8',
+  )
+  for (const [name, { prefix, values }] of Object.entries(SINGLE_LOOKS)) {
+    for (const value of values) {
+      const line = `{.yw-${prefix}-${value}}`
+      assert.strictEqual(appearanceOfLine(line)[name], value)
+      assert.strictEqual(
+        withAppearance(null, { ...emptyAppearance(), [name]: value }),
+        line,
+      )
+      assert.ok(css.includes(`.yw-${prefix}-${value}`), line)
+    }
+  }
 })

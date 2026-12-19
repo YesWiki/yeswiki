@@ -53,6 +53,60 @@
       </div>
     </fieldset>
 
+    <fieldset class="yw-appearance-panel__group" data-yw-for="text list">
+      <legend>{{ _t('EDITOR_APPEARANCE_SIZE') }}</legend>
+      <div class="yw-appearance-panel__choices">
+        {% for value in ['lg', 'xl', 'xxl'] %}
+          <label><input type="radio" name="size" value="{{ value }}" data-yw-appearance-toggle><span>{{ _t('EDITOR_APPEARANCE_SIZE_' ~ value|upper) }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    <fieldset class="yw-appearance-panel__group" data-yw-for="text list">
+      <legend>{{ _t('EDITOR_APPEARANCE_MEASURE') }}</legend>
+      <div class="yw-appearance-panel__choices">
+        {% for value in ['narrow'] %}
+          <label><input type="radio" name="measure" value="{{ value }}" data-yw-appearance-toggle><span>{{ _t('EDITOR_APPEARANCE_MEASURE_' ~ value|upper) }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    <fieldset class="yw-appearance-panel__group" data-yw-for="section grid component">
+      <legend>{{ _t('EDITOR_APPEARANCE_HEIGHT') }}</legend>
+      <div class="yw-appearance-panel__choices">
+        {% for value in ['full'] %}
+          <label><input type="radio" name="height" value="{{ value }}" data-yw-appearance-toggle><span>{{ _t('EDITOR_APPEARANCE_HEIGHT_' ~ value|upper) }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    <fieldset class="yw-appearance-panel__group" data-yw-for="section grid">
+      <legend>{{ _t('EDITOR_APPEARANCE_VALIGN') }}</legend>
+      <div class="yw-appearance-panel__choices">
+        {% for value in ['center', 'end'] %}
+          <label><input type="radio" name="valign" value="{{ value }}" data-yw-appearance-toggle><span>{{ _t('EDITOR_APPEARANCE_VALIGN_' ~ value|upper) }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    <fieldset class="yw-appearance-panel__group" data-yw-for="section">
+      <legend>{{ _t('EDITOR_APPEARANCE_VEIL') }}</legend>
+      <div class="yw-appearance-panel__choices">
+        {% for value in ['side', 'full'] %}
+          <label><input type="radio" name="veil" value="{{ value }}" data-yw-appearance-toggle><span>{{ _t('EDITOR_APPEARANCE_VEIL_' ~ value|upper) }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+
+    <fieldset class="yw-appearance-panel__group" data-yw-for="component">
+      <legend>{{ _t('EDITOR_APPEARANCE_RATIO') }}</legend>
+      <div class="yw-appearance-panel__choices">
+        {% for value in ['square', 'landscape', 'portrait'] %}
+          <label><input type="radio" name="ratio" value="{{ value }}" data-yw-appearance-toggle><span>{{ _t('EDITOR_APPEARANCE_RATIO_' ~ value|upper) }}</span></label>
+        {% endfor %}
+      </div>
+    </fieldset>
+
     <fieldset class="yw-appearance-panel__group">
       <legend>{{ _t('EDITOR_APPEARANCE_CORNERS') }}</legend>
       <div class="yw-appearance-panel__choices">
@@ -107,6 +161,33 @@
         <button type="button" class="yw-btn yw-btn--quiet yw-btn--sm" data-yw-appearance-replay title="{{ _t('EDITOR_ANIMATION_REPLAY') }}" aria-label="{{ _t('EDITOR_ANIMATION_REPLAY') }}">{{ icon('player-play') }}</button>
       </div>
       <p class="yw-appearance-panel__note" data-yw-reduced-motion-note hidden>{{ _t('EDITOR_ANIMATION_REDUCED_MOTION') }}</p>
+      <label class="yw-appearance-panel__delay">
+        <span>{{ _t('EDITOR_APPEARANCE_DELAY') }}</span>
+        <select class="yw-input" name="delay">
+          <option value="">{{ _t('EDITOR_APPEARANCE_NONE') }}</option>
+          {% for value in ['1', '2', '3'] %}<option value="{{ value }}">{{ _t('EDITOR_APPEARANCE_DELAY_' ~ value) }}</option>{% endfor %}
+        </select>
+      </label>
+    </fieldset>
+
+    <fieldset class="yw-appearance-panel__group" data-yw-for="section component list">
+      <legend>{{ _t('EDITOR_APPEARANCE_LOOP') }}</legend>
+      <select class="yw-input" name="loop" aria-label="{{ _t('EDITOR_APPEARANCE_LOOP') }}">
+        <option value="">{{ _t('EDITOR_APPEARANCE_NONE') }}</option>
+        {% for value, kinds in { drift: 'section component', morph: 'component', marquee: 'list' } %}
+          <option value="{{ value }}" data-yw-for="{{ kinds }}">{{ _t('EDITOR_APPEARANCE_LOOP_' ~ value|upper) }}</option>
+        {% endfor %}
+      </select>
+    </fieldset>
+
+    <fieldset class="yw-appearance-panel__group">
+      <legend>{{ _t('EDITOR_APPEARANCE_HOVER') }}</legend>
+      <select class="yw-input" name="hover" aria-label="{{ _t('EDITOR_APPEARANCE_HOVER') }}">
+        <option value="">{{ _t('EDITOR_APPEARANCE_NONE') }}</option>
+        {% for value in ['lift', 'zoom', 'tilt', 'glow', 'color'] %}
+          <option value="{{ value }}">{{ _t('EDITOR_APPEARANCE_HOVER_' ~ value|upper) }}</option>
+        {% endfor %}
+      </select>
     </fieldset>
 
     <div class="yw-appearance-panel__actions">

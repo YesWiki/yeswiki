@@ -339,3 +339,31 @@ test('a class is added once and taken out without touching the others', () => {
     '{{grid}}',
   )
 })
+
+test('margins of stacked blocks merge, and a block put away takes no room', () => {
+  const margins = [
+    { top: [10, 0], bottom: [30, 0] },
+    { top: [20, 0], bottom: [5, 0] },
+    { top: [8, 0], bottom: [8, 0] },
+  ]
+  const heights = [140, 125, 116]
+  const tops = (options) =>
+    layoutBlocks([text, text, text], (index) => heights[index], options).map(
+      (p) => p && p.y,
+    )
+  assert.deepStrictEqual(tops({}), [0, 140, 265])
+  assert.deepStrictEqual(tops({ margins }), [0, 120, 240])
+  assert.deepStrictEqual(tops({ margins, hidden: new Set([1]) }), [
+    0,
+    null,
+    132,
+  ])
+})
+
+test('margins of blocks side by side keep adding up, as in the grid of the page', () => {
+  const margins = [0, 1, 2, 3].map(() => ({ top: [10], bottom: [10] }))
+  const placed = layoutBlocks([attr(6), text, attr(6), text], () => 50, {
+    margins,
+  })
+  assert.deepStrictEqual([placed[1].y, placed[3].y], [0, 0])
+})

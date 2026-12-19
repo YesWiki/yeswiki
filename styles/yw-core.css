@@ -1590,6 +1590,10 @@ html[lang='ta']
   justify-content: start;
 }
 
+.yw-text-center .reactions-flex {
+  justify-content: center;
+}
+
 .reaction-emoji,
 .reaction-fa-icons {
   font-size: 3em;
@@ -4573,6 +4577,357 @@ progress.yw-progressbar::-moz-progress-bar {
     .yw-anim-zoom
   ):not(.yw-anim-play) {
     animation: none !important;
+  }
+}
+
+.yw-size-lg {
+  font-size: clamp(1.1rem, 1.5vw, 1.3rem) !important;
+  line-height: 1.6;
+}
+
+.yw-size-xl {
+  font-size: clamp(2rem, 4vw, 3.25rem) !important;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.yw-size-xxl {
+  font-size: clamp(2.5rem, 6vw, 5rem) !important;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.yw-measure-narrow {
+  box-sizing: border-box;
+  max-width: 40rem;
+  text-wrap: pretty;
+}
+
+.yw-measure-narrow.yw-text-center {
+  justify-self: center;
+  margin-inline: auto !important;
+}
+
+.yw-height-full {
+  box-sizing: border-box;
+  min-height: calc(100svh - var(--yw-navbar-height, 0px)) !important;
+}
+
+.field-textelong:first-child
+  > .BAZ_texte:first-child
+  > section.full-width.yw-height-full:first-child {
+  margin-top: calc(-1 * var(--yw-space-lg-y));
+}
+
+:is(.yw-valign-center, .yw-valign-end):not(.yw-row) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+:is(.yw-valign-center, .yw-valign-end):not(.yw-row) > * {
+  width: 100%;
+}
+
+.yw-row.yw-valign-center {
+  align-items: center;
+}
+
+.yw-valign-end.yw-valign-end {
+  align-items: flex-end;
+}
+
+section:is(.yw-veil-side, .yw-veil-full) {
+  position: relative;
+}
+
+section:is(.yw-veil-side, .yw-veil-full)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+section:is(.yw-veil-side, .yw-veil-full) > * {
+  position: relative;
+  z-index: 1;
+}
+
+.yw-veil-side::after {
+  background: linear-gradient(90deg, rgb(0 0 0 / 70%), transparent 70%);
+}
+
+.yw-veil-full::after {
+  background: rgb(0 0 0 / 50%);
+}
+
+@media (width < 768px) {
+  .yw-veil-side::after {
+    background: rgb(0 0 0 / 50%);
+  }
+}
+
+:is(.yw-ratio-square, .yw-ratio-landscape, .yw-ratio-portrait) :is(img, video) {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: var(--yw-ratio);
+  object-fit: cover;
+}
+
+:is(.yw-ratio-square, .yw-ratio-landscape, .yw-ratio-portrait)
+  :is(figure, .yw-attach-card) {
+  width: 100%;
+}
+
+.yw-ratio-square {
+  --yw-ratio: 1;
+}
+
+.yw-ratio-landscape {
+  --yw-ratio: 4 / 3;
+}
+
+.yw-ratio-portrait {
+  --yw-ratio: 3 / 4;
+}
+
+.yw-hover-lift {
+  transition:
+    translate 0.35s ease,
+    filter 0.35s ease;
+}
+
+.yw-hover-lift:hover {
+  translate: 0 -6px;
+  filter: drop-shadow(0 14px 18px var(--yw-shadow-color-strong));
+}
+
+.yw-hover-zoom {
+  overflow: clip;
+}
+
+.yw-hover-zoom img {
+  transition: scale 0.6s ease;
+}
+
+.yw-hover-zoom:hover img {
+  scale: 1.07;
+}
+
+.yw-hover-tilt {
+  transition: rotate 0.35s ease;
+}
+
+.yw-hover-tilt:hover {
+  rotate: -1.5deg;
+}
+
+.yw-hover-glow {
+  transition: filter 0.35s ease;
+}
+
+.yw-hover-glow:hover {
+  filter: drop-shadow(
+    0 0 18px color-mix(in oklab, var(--yw-secondary) 60%, transparent)
+  );
+}
+
+.yw-hover-color {
+  filter: grayscale(1);
+  transition: filter 0.5s ease;
+}
+
+.yw-hover-color:is(:hover, :focus-within) {
+  filter: none;
+}
+
+@media (hover: none) {
+  .yw-hover-color {
+    filter: none;
+  }
+}
+
+.yw-delay-1 {
+  animation-delay: 0.12s;
+}
+
+.yw-delay-2 {
+  animation-delay: 0.24s;
+}
+
+.yw-delay-3 {
+  animation-delay: 0.36s;
+}
+
+.yw-loop-drift {
+  overflow: clip;
+}
+
+.yw-loop-drift.with-bg-image::before,
+.yw-loop-drift img {
+  animation: yw-loop-drift 24s ease-in-out infinite alternate;
+}
+
+.yw-loop-morph img {
+  border-radius: 58% 42% 38% 62% / 52% 44% 56% 48%;
+  animation: yw-loop-morph 12s ease-in-out infinite alternate;
+}
+
+:is(ul, ol).yw-loop-marquee {
+  box-sizing: border-box;
+  display: flex;
+  width: 100%;
+  gap: 0;
+  margin-inline: 0;
+  padding-inline: 0;
+  overflow: clip;
+  list-style: none;
+  white-space: nowrap;
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 6%,
+    #000 94%,
+    transparent
+  );
+}
+
+.yw-loop-marquee > li {
+  flex: none;
+  margin: 0;
+  padding: 0 1.6rem;
+}
+
+.yw-loop-marquee--on > li {
+  animation: yw-loop-marquee var(--yw-marquee-time, 30s) linear infinite;
+}
+
+.yw-loop-marquee--on:hover > li {
+  animation-play-state: paused;
+}
+
+.yw-fx-gradient,
+.yw-fx-shine,
+.yw-fx-wave {
+  font-style: normal;
+}
+
+.yw-fx-gradient,
+.yw-fx-shine {
+  --yw-fx-warm: oklch(
+    from color-mix(in oklab, var(--yw-secondary) 45%, currentcolor) l
+      calc(c * 1.8) h
+  );
+  --yw-fx-cool: oklch(
+    from color-mix(in oklab, var(--yw-primary) 35%, currentcolor) l calc(c * 4)
+      h
+  );
+
+  padding-right: 0.08em;
+  -webkit-text-fill-color: transparent;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+.yw-fx-gradient {
+  background: linear-gradient(
+      100deg,
+      var(--yw-fx-warm),
+      currentcolor 25%,
+      var(--yw-fx-cool) 50%,
+      currentcolor 75%,
+      var(--yw-fx-warm)
+    )
+    0 0 / 200% 100%;
+  background-clip: text;
+  animation: yw-fx-slide 7s linear infinite;
+}
+
+.yw-fx-shine {
+  background: linear-gradient(
+      100deg,
+      currentcolor 42%,
+      color-mix(in oklab, var(--yw-secondary) 45%, #fff) 50%,
+      currentcolor 58%
+    )
+    100% 0 / 300% 100%;
+  background-clip: text;
+  animation: yw-fx-shine 5s ease-in-out infinite;
+}
+
+.yw-fx-wave {
+  text-decoration: underline wavy var(--yw-secondary) 0.06em;
+  text-underline-offset: 0.22em;
+  text-decoration-skip-ink: none;
+}
+
+@media (width < 768px) {
+  .yw-anim-left,
+  .yw-anim-right {
+    animation-name: yw-anim-up;
+  }
+}
+
+.BAZ_texte pre {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+@keyframes yw-loop-drift {
+  to {
+    transform: scale(1.1) translate(-1.5%, 1.5%);
+  }
+}
+
+@keyframes yw-loop-morph {
+  to {
+    border-radius: 40% 60% 60% 40% / 44% 58% 42% 56%;
+  }
+}
+
+@keyframes yw-loop-marquee {
+  to {
+    transform: translateX(calc(-1 * var(--yw-marquee-length, 0px)));
+  }
+}
+
+@keyframes yw-fx-slide {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes yw-fx-shine {
+  60%,
+  100% {
+    background-position: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yw-loop-drift::before,
+  :is(.yw-loop-drift, .yw-loop-morph) img,
+  .yw-loop-marquee > li,
+  .yw-fx-gradient,
+  .yw-fx-shine {
+    animation: none !important;
+  }
+
+  :is(ul, ol).yw-loop-marquee {
+    flex-wrap: wrap;
+  }
+
+  .yw-hover-lift:hover,
+  .yw-hover-tilt:hover,
+  .yw-hover-zoom:hover img {
+    translate: none;
+    rotate: none;
+    scale: none;
   }
 }
 

@@ -2230,6 +2230,60 @@ input[type='range'] {
   display: none;
 }
 
+.vditor-reset > .yw-folded,
+.yw-wrapper-layer > [hidden] {
+  display: none !important;
+}
+
+.yw-wrapper-layer > [data-yw-more] > .yw-accordion__item {
+  border-bottom: var(--yw-border-width) solid var(--yw-border);
+}
+
+.vditor-wysiwyg
+  .vditor-wysiwyg__block[data-type='code-block']:not(:has(.yw-component))
+  > .vditor-wysiwyg__preview {
+  margin: 0;
+  overflow-x: auto;
+}
+
+.vditor-wysiwyg
+  .vditor-wysiwyg__block[data-type='code-block']:not(:has(.yw-component)) {
+  margin-block: 1em;
+}
+
+.vditor-wysiwyg
+  .vditor-wysiwyg__block[data-type='code-block']
+  > .vditor-wysiwyg__preview
+  > code.hljs {
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: 1rem / normal monospace;
+}
+
+.yw-vditor-code-hidden
+  .vditor-wysiwyg__block
+  > .vditor-wysiwyg__preview:has(> .yw-component--leaf) {
+  min-height: 0;
+  margin: 0;
+  overflow: visible;
+}
+
+.yw-vditor-code-hidden .yw-component--leaf {
+  margin: 0;
+  border: 0;
+  outline: var(--yw-border-width) solid transparent;
+}
+
+.yw-vditor-code-hidden
+  .yw-component--leaf:is(:hover, :focus-within, .yw-component--selected) {
+  outline-color: var(--yw-border);
+}
+
+.yw-vditor-code-hidden .yw-component--leaf.yw-component--editing {
+  outline-color: var(--yw-primary);
+}
+
 .yw-layout-bar {
   position: absolute;
   top: -2px;
@@ -2531,6 +2585,31 @@ body.yw-dragging {
 
 :is(.vditor-reset, .yw-wrapper-layer) .yw-anim-play {
   animation-play-state: running !important;
+}
+
+.yw-appearance-panel__delay {
+  display: flex;
+  gap: var(--yw-space-sm-x);
+  align-items: center;
+  margin-top: var(--yw-space-sm-y);
+}
+
+.yw-marquee-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.yw-marquee-layer > .yw-loop-marquee {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+}
+
+.vditor-reset .yw-marquee-covered > li {
+  opacity: 0;
 }
 
 .yw-appearance-panel__swatches {

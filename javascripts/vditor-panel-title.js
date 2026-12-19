@@ -10,8 +10,11 @@ export function panelTitleAt(content, x, y) {
   )
   if (!layer) return null
   const regions = wrapperRegions(content)
-  for (const heading of layer.querySelectorAll('.yw-panel__title')) {
+  for (const heading of layer.querySelectorAll(
+    '.yw-panel__title, [data-yw-panel-title]',
+  )) {
     const box = heading.getBoundingClientRect()
+    if (!box.width) continue
     if (x < box.left || x > box.right || y < box.top || y > box.bottom) {
       continue
     }

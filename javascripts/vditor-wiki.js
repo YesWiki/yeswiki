@@ -8,6 +8,7 @@ import { legacyIconToSprite } from './yw-icon-map.js'
 import { restoreStashedValue, switchEditorTo } from './editor-switch.js'
 import { closeRails } from './editor-rails.js'
 import { editPanelTitle, panelTitleAt } from './vditor-panel-title.js'
+import { foldAt, reveal, setFold } from './vditor-folds.js'
 import { registerEditor } from './editor-handles.js'
 import ActionsBuilder from './actions-builder.js'
 import {
@@ -18,6 +19,11 @@ import LinkPanel from './link-panel.js'
 import AppearancePanel from './appearance-panel.js'
 import { emojiMenuItem } from './emoji-popover.js'
 import {
+  alignColumns,
+  foldAway,
+  settleHeights,
+  showMarquees,
+  teachInlineClasses,
   FENCE_LANGUAGES,
   fenceComponents,
   describeBlock,
@@ -94,6 +100,7 @@ class ComponentEditor {
   /** Make a block, or the wrapper opened by a block, the one the next insertion is placed against. */
   setActive(target) {
     const block = target?.block ? this.topBlockOf(target.block) : null
+    if (block) this.reveal(block)
     const next = target?.region
       ? { region: target.region }
       : block
@@ -106,6 +113,7 @@ class ComponentEditor {
       return
     this.active = next
     this.paintActive()
+    showMarquees(this.content, this.active?.block ?? null)
   }
 
   /** Keep the active element chosen without the caret until the caret actually moves. */
@@ -128,6 +136,12 @@ class ComponentEditor {
     this.pinned = null
 
     return true
+  }
+
+  /** Open the closed panels and the tabs a block is put away in. */
+  reveal(block) {
+    const index = [...this.content.children].indexOf(block)
+    if (reveal(wrapperRegions(this.content), index)) this.repaint()
   }
 
   topBlockOf(node) {
@@ -678,6 +692,7 @@ function keyframesWithin(keyframes, shape, element) {
   })
 }
 const HEIGHT_STEP = 20
+const SEAM = 5
 const MAX_SECTION_HEIGHT = 1200
 
 /** Bands showing the margin and padding a spacing slider gives, drawn round the active block while the slider is held. */
@@ -837,6 +852,7 @@ function initVditorWiki(textareaParam) {
         wrap: wrapBlockWith,
         surround: surroundSelection,
         callout: applyCallout,
+        effect: applyEffect,
       }),
       {
         name: 'link',
@@ -930,6 +946,7 @@ function initVditorWiki(textareaParam) {
     })),
     after() {
       teachUnderline(editor.vditor.lute)
+      teachInlineClasses(editor.vditor.lute)
       componentEditor = new ComponentEditor(editor)
       container.classList.add('yw-vditor-wiki')
       container.classList.toggle('yw-vditor-code-hidden', hidesCode)
@@ -992,6 +1009,7 @@ function initVditorWiki(textareaParam) {
         }
       })
       container.addEventListener('mousedown', onPanelTitlePress, true)
+      container.addEventListener('mousedown', onFoldPress, true)
       if (hidesCode) {
         document.addEventListener('keydown', onKeyOnPickedWidget, true)
         container.addEventListener('keydown', onDeleteBeside, true)
@@ -1086,12 +1104,19 @@ function initVditorWiki(textareaParam) {
       markComments(content)
       markLinkExtras(content)
       showAppearance(content)
+      foldAway(content)
       layFlat(content)
       paintWrappers(content)
       if (layOut(content, { mobile: narrow.matches })) {
         for (const block of content.children) blockSizes?.observe(block)
         paintWrappers(content, { keepReservations: true })
+        if (settleHeights(content)) {
+          layOut(content, { mobile: narrow.matches })
+          paintWrappers(content, { keepReservations: true })
+        }
       }
+      alignColumns(content)
+      showMarquees(content, componentEditor.active?.block ?? null)
       componentEditor.paintActive()
     })
     blocksSwapped?.observe(content, { childList: true })
@@ -1200,6 +1225,63 @@ function initVditorWiki(textareaParam) {
     componentEditor.recordUndo()
   }
 
+  /** Give the selected words this effect, or take it off when they already have it; with no selection, the word at the caret. */
+  function applyEffect(name) {
+    componentEditor.settleUndo()
+    const range = componentEditor.range()
+    if (!range) return
+    const at =
+      range.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
+        ? range.commonAncestorContainer
+        : range.commonAncestorContainer.parentElement
+    const wanted = `yw-fx-${name}`
+    const existing = at.closest("[class*='yw-fx-']")
+    if (existing && componentEditor.content.contains(existing)) {
+      if (existing.classList.contains(wanted)) {
+        existing.replaceWith(...existing.childNodes)
+      } else {
+        existing.className = wanted
+      }
+    } else {
+      if (range.collapsed) {
+        const selection = getSelection()
+        selection.removeAllRanges()
+        selection.addRange(range)
+        selection.modify('move', 'backward', 'word')
+        selection.modify('extend', 'forward', 'word')
+        range.setStart(
+          selection.getRangeAt(0).startContainer,
+          selection.getRangeAt(0).startOffset,
+        )
+        range.setEnd(
+          selection.getRangeAt(0).endContainer,
+          selection.getRangeAt(0).endOffset,
+        )
+      }
+      const text = range.toString()
+      const block = componentEditor.topBlockOf(range.startContainer)
+      if (
+        !text.trim() ||
+        block !== componentEditor.topBlockOf(range.endContainer)
+      ) {
+        return
+      }
+      const words = document.createElement('em')
+      words.setAttribute('data-marker', '*')
+      words.className = wanted
+      words.append(range.extractContents())
+      const trailing = /\s+$/.exec(text)?.[0] ?? ''
+      const last = words.lastChild
+      if (trailing && last?.nodeType === Node.TEXT_NODE) {
+        last.data = last.data.trimEnd()
+      }
+      range.insertNode(words)
+      if (trailing) words.after(trailing)
+    }
+    sync()
+    componentEditor.recordUndo()
+  }
+
   /** Make the block at the caret a heading of this level, or an ordinary paragraph of it again. */
   function applyHeading(level) {
     componentEditor.settleUndo()
@@ -1270,6 +1352,14 @@ function initVditorWiki(textareaParam) {
     openBuilderForBlock(block)
   }
 
+  /** What sort of block the brush rail is opened on, which decides what it offers. */
+  function kindOf(block) {
+    const { role, name } = describeBlock(block)
+    if (name) return role === 'leaf' ? 'component' : name
+
+    return block.matches('ul, ol') ? 'list' : 'text'
+  }
+
   /** Open the brush rail on a block, or close it when it is already open on that one. */
   function toggleAppearance(block, tools) {
     if (componentEditor.appearanceOpenOn === block) {
@@ -1279,6 +1369,7 @@ function initVditorWiki(textareaParam) {
     componentEditor.clearHighlight()
     appearancePanel.open({
       line: tools.line(),
+      kind: kindOf(block),
       onChange: tools.apply,
       onSection: tools.toSection,
       onSpacingPreview: (appearance) => {
@@ -1392,17 +1483,42 @@ function initVditorWiki(textareaParam) {
   /** A click in the room over a widget with no text above it puts the caret on a new line there. */
   function clickedAboveAWidget(event) {
     const content = componentEditor.content
-    if (event.target !== content) return false
-    const next = [...content.children].find(
-      (block) => block.getBoundingClientRect().top > event.clientY,
-    )
+    const next =
+      event.target === content
+        ? [...content.children].find(
+            (block) => block.getBoundingClientRect().top > event.clientY,
+          )
+        : widgetUnderTheSeam(event)
     if (!isComponentBlock(next)) return false
     const previous = next.previousElementSibling
     if (previous && !isComponentBlock(previous)) return false
+    pickedWidget = null
     placeCaret(paragraphBefore(next), false)
     componentEditor.setActive({ block: lastCaretBlock })
 
     return true
+  }
+
+  /** The lower of two widgets stacked against each other, when the click falls where they touch. */
+  function widgetUnderTheSeam({ clientX: x, clientY: y }) {
+    const isWidget = (block) =>
+      Boolean(
+        block?.querySelector(
+          ':scope > .vditor-wysiwyg__preview > .yw-component--leaf',
+        ),
+      )
+
+    return [...componentEditor.content.children].find((block) => {
+      const above = block.previousElementSibling
+      if (!isWidget(block) || !isWidget(above)) return false
+      const box = block.getBoundingClientRect()
+      const seam = box.top
+      if (x < box.left || x > box.right || Math.abs(y - seam) > SEAM) {
+        return false
+      }
+
+      return Math.abs(above.getBoundingClientRect().bottom - seam) <= SEAM
+    })
   }
 
   /** The up arrow on the first line of text under a widget with no text above it opens a line over the widget, which the browser would never reach. */
@@ -1470,6 +1586,37 @@ function initVditorWiki(textareaParam) {
     lastCaretBlock = block
   }
 
+  /** Pressing on a tab's name shows that tab, and on the heading of a panel, away from its title, opens or closes it. */
+  function onFoldPress(event) {
+    const { content } = componentEditor
+    if (event.button !== 0 || !content.contains(event.target)) return
+    const found = foldAt(
+      content,
+      wrapperRegions(content),
+      event.clientX,
+      event.clientY,
+    )
+    if (!found) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    swallowNextClick()
+    setFold(found)
+    getSelection().removeAllRanges()
+    componentEditor.setActive({ region: found.region.block })
+    repaint()
+  }
+
+  function swallowNextClick() {
+    window.addEventListener(
+      'click',
+      (click) => {
+        click.preventDefault()
+        click.stopPropagation()
+      },
+      { capture: true, once: true },
+    )
+  }
+
   /** Pressing on a panel's painted title edits it there, and the click that follows does nothing else. */
   function onPanelTitlePress(event) {
     if (event.button !== 0) return
@@ -1481,14 +1628,7 @@ function initVditorWiki(textareaParam) {
     if (!found) return
     event.preventDefault()
     event.stopImmediatePropagation()
-    window.addEventListener(
-      'click',
-      (click) => {
-        click.preventDefault()
-        click.stopPropagation()
-      },
-      { capture: true, once: true },
-    )
+    swallowNextClick()
     if (found.block.querySelector('.yw-component--editing')) {
       closeRails()
       componentEditor.clearHighlight()
@@ -1624,7 +1764,6 @@ function initVditorWiki(textareaParam) {
   /** On the grid, the block above or below is the one on screen, not the one before or after in the document. */
   function onGridArrow(event) {
     const content = componentEditor.content
-    if (!content.classList.contains('yw-editor-grid')) return
     if (event.shiftKey || !['ArrowUp', 'ArrowDown'].includes(event.key)) return
     const selection = getSelection()
     if (!selection.rangeCount) return
@@ -1641,6 +1780,17 @@ function initVditorWiki(textareaParam) {
       ? caret.top - box.top <= line * 0.8
       : box.bottom - caret.bottom <= line * 0.8
     if (!atEdge) return
+
+    const blocks = [...content.children]
+    const beside = editableNear(blocks, blocks.indexOf(block), !up)
+    if (beside?.classList.contains('yw-folded')) {
+      event.preventDefault()
+      componentEditor.reveal(beside)
+      paintNow()
+      placeCaret(beside, up)
+      return
+    }
+    if (!content.classList.contains('yw-editor-grid')) return
 
     const target = blockOnScreen(content, block, box, caret.left, up)
     if (!target) return

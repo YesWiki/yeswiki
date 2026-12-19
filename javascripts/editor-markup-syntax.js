@@ -18,6 +18,15 @@ const heading = (level) => ({
   wysiwyg: { heading: level },
 })
 
+const effect = (name, label) => ({
+  name: `effect-${name}`,
+  label,
+  icon: 'wand',
+  preview: [`<em class="yw-fx-${name}">`, '</em>'],
+  wiki: ['*', `*{.yw-fx-${name}}`],
+  wysiwyg: { effect: name },
+})
+
 /** The Format menu, in the columns it is drawn in: `wiki` is what the source editor writes, `wysiwyg` how the other one writes the same thing. */
 export const FORMAT_MENU = [
   {
@@ -105,6 +114,14 @@ export const FORMAT_MENU = [
         wiki: ['{# ', ' #}'],
         wysiwyg: { surround: ['{# ', ' #}'] },
       },
+    ],
+  },
+  {
+    label: () => _t('ACEDITOR_FORMAT_EFFECTS'),
+    entries: [
+      effect('gradient', () => _t('ACEDITOR_EFFECT_GRADIENT')),
+      effect('shine', () => _t('ACEDITOR_EFFECT_SHINE')),
+      effect('wave', () => _t('ACEDITOR_EFFECT_WAVE')),
     ],
   },
   {
@@ -380,6 +397,7 @@ function wysiwygItem(entry, actions) {
       else if (recipe.wrap) actions.wrap(...recipe.wrap)
       else if (recipe.surround) actions.surround(...recipe.surround)
       else if (recipe.callout) actions.callout(recipe.callout)
+      else if (recipe.effect) actions.effect(recipe.effect)
     },
   }
 }

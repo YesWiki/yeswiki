@@ -13,6 +13,13 @@ import {
   needsGrid,
   widthOfAttributeLine,
 } from './vditor-layout.js'
+import {
+  accordionOf,
+  foldedIndexes,
+  isLastPanel,
+  isOpen,
+  tabOnShow,
+} from './vditor-folds.js'
 
 /** The fence a component travels in. */
 export const FENCE_LANGUAGE = 'yeswiki-component'
@@ -410,20 +417,49 @@ function keepOnlyTheWayIn(rendered) {
 
 const WAY_IN = 'data-yw-way-in'
 
-function wrapperPaint(openTag, attributeLine = '') {
-  const key = `${attributeLine}\n${openTag}`
+/** The element a rendered wrapper is, with a tab strip and the box under it held together. */
+function wrapperElement(widget) {
+  const first = widget?.firstElementChild
+  if (first?.matches('.yw-accordion')) return first.firstElementChild
+  if (!first?.matches('.yw-nav')) return first
+  const tabs = document.createElement('div')
+  tabs.append(...widget.children)
+
+  return tabs
+}
+
+/** Name the title of an accordion's panel as a panel's own, so that it is found and edited alike. */
+function markPanelTitle(rendered) {
+  const summary = rendered.querySelector(
+    ':scope > .yw-accordion__summary:not(.yw-panel__heading)',
+  )
+  if (!summary) return
+  const title = document.createElement('span')
+  title.setAttribute('data-yw-panel-title', '')
+  title.append(...summary.childNodes)
+  summary.append(title)
+}
+
+function wrapperPaint(openTag, attributeLine = '', inAccordion = false) {
+  const key = `${inAccordion}\n${attributeLine}\n${openTag}`
   if (!wrapperPaints.has(key)) {
-    const content = `${key}\n\n${PAINT_MARK}\n\n${closingFor(openTag)}`
+    const own = `${attributeLine}\n${openTag}\n\n${PAINT_MARK}\n\n${closingFor(openTag)}`
+    const content = inAccordion
+      ? `{{accordion}}\n${own}\n{{end elem="accordion"}}`
+      : own
     wrapperPaints.set(
       key,
       fetch(wiki.url('wiki/render', { content }))
         .then((response) => (response.ok ? response.text() : ''))
         .then((html) => {
-          const rendered = new DOMParser()
-            .parseFromString(html, 'text/html')
-            .querySelector('.page-widget')?.firstElementChild
+          const rendered = wrapperElement(
+            new DOMParser()
+              .parseFromString(html, 'text/html')
+              .querySelector('.page-widget'),
+          )
           if (!rendered) return null
           keepOnlyTheWayIn(rendered)
+          markPanelTitle(rendered)
 
           return rendered
         })
@@ -473,6 +509,7 @@ export function wrapperRegions(content) {
     const before = blocks[region.from - 1]
     const line = before ? (pendingTag(before) ?? blockTag(before)) : null
     region.attributeLine = line && tagRole(line).role === 'attr' ? line : ''
+    region.inAccordion = accordionOf(regions, region) !== null
   })
 
   return regions
@@ -528,22 +565,64 @@ export function layOut(content, options = {}) {
     return false
   }
 
-  const columns = layoutBlocks(described, () => 1, options)
+  const hidden = new Set(
+    blocks.flatMap((block, index) =>
+      block.classList.contains(FOLDED) ? [index] : [],
+    ),
+  )
+  const columns = layoutBlocks(described, () => 1, { ...options, hidden })
   blocks.forEach((block, index) => place(block, columns[index]))
-  const boxes = blocks.map((block) => block.getBoundingClientRect().height)
-  const margins = blocks.map((block) => {
-    const style = getComputedStyle(block)
-
-    return parseFloat(style.marginTop) + parseFloat(style.marginBottom)
-  })
+  const boxes = blocks.map((block) => roomOf(block))
+  const margins = blocks.map(marginsMeeting)
   const placed = layoutBlocks(
     described,
-    (index) => boxes[index] + margins[index],
-    options,
+    (index) => boxes[index] + margins[index].ownTop + margins[index].ownBottom,
+    { ...options, hidden, margins },
   )
   blocks.forEach((block, index) => place(block, placed[index]))
 
   return true
+}
+
+const FOLDED = 'yw-folded'
+
+/** Put away the blocks of the panels that are closed and of the tabs not on show. */
+export function foldAway(content) {
+  const folded = foldedIndexes(wrapperRegions(content))
+  ;[...content.children].forEach((block, index) =>
+    block.classList.toggle(FOLDED, folded.has(index)),
+  )
+}
+
+/** The height a block counts for: none for a wrapper's chip that holds no room of its own. */
+function roomOf(block) {
+  const { height } = block.getBoundingClientRect()
+
+  return height <= CHIP_EDGES && describeBlock(block).name ? 0 : height
+}
+
+const CHIP_EDGES = 2.5
+
+/** The margins of a block, and of the widget showing through it, that meet those of its neighbours. */
+function marginsMeeting(block) {
+  const style = getComputedStyle(block)
+  const ownTop = parseFloat(style.marginTop) || 0
+  const ownBottom = parseFloat(style.marginBottom) || 0
+  const widget = block.querySelector(
+    ':scope > .vditor-wysiwyg__preview > .yw-component--leaf',
+  )
+  const inner = widget ? getComputedStyle(widget) : null
+  const through = (side) =>
+    inner && !parseFloat(style[`padding${side}`])
+      ? parseFloat(inner[`margin${side}`]) || 0
+      : 0
+
+  return {
+    ownTop,
+    ownBottom,
+    top: [ownTop, through('Top')],
+    bottom: [ownBottom, through('Bottom')],
+  }
 }
 
 function place(block, placement) {
@@ -655,6 +734,63 @@ export function underlineChips(html) {
   return holder.innerHTML
 }
 
+const CLASSED = /([*_]|<\/em>|<\/strong>)\{(\.[\w-]+(?:\s+\.[\w-]+)*)\}/g
+const CLASS_MARK = /\u2045([^\u2046]*)\u2046/g
+
+/** Lute drops the `{.class}` written after emphasis, in headings above all: carry it through as a mark it leaves alone, and as a class in the editor. */
+export function teachInlineClasses(lute) {
+  const wrap = (name, before, after) => {
+    const original = lute[name]?.bind(lute)
+    if (!original) return
+    lute[name] = (input, ...rest) => after(original(before(input), ...rest))
+  }
+  const written = (text) =>
+    text.replace(CLASSED, (_, end, names) => `${end}\u2045${names}\u2046`)
+  const restored = (text) => text.replace(CLASS_MARK, '{$1}')
+  const fromDom = (html) => written(classesToMarks(html))
+  const toDom = (html) => restored(marksToClasses(html))
+  wrap('Md2VditorDOM', written, toDom)
+  wrap('HTML2VditorDOM', fromDom, toDom)
+  wrap('SpinVditorDOM', fromDom, toDom)
+  wrap('VditorDOM2Md', fromDom, restored)
+}
+
+/** Each classed `<em>` or `<strong>` with its classes moved into a mark after it. */
+function classesToMarks(html) {
+  if (!/<(em|strong)[^>]*\sclass=/.test(html)) return html
+  const holder = document.createElement('template')
+  holder.innerHTML = html
+  holder.content
+    .querySelectorAll('em[class], strong[class]')
+    .forEach((element) => {
+      const names = [...element.classList].map((name) => `.${name}`).join(' ')
+      element.removeAttribute('class')
+      if (names) element.after(`\u2045${names}\u2046`)
+    })
+
+  return holder.innerHTML
+}
+
+/** Each mark sitting right after an `<em>` or a `<strong>` turned back into its classes. */
+export function marksToClasses(html) {
+  if (!html.includes('\u2045')) return html
+  const holder = document.createElement('template')
+  holder.innerHTML = html
+  holder.content.querySelectorAll('em, strong').forEach((element) => {
+    let next = element.nextSibling
+    if (next?.nodeName === 'WBR') next = next.nextSibling
+    if (next?.nodeType !== Node.TEXT_NODE) return
+    const mark = /^\u2045([^\u2046]*)\u2046/.exec(next.data)
+    if (!mark) return
+    element.classList.add(
+      ...mark[1].split(/\s+/).map((name) => name.replace(/^\./, '')),
+    )
+    next.data = next.data.slice(mark[0].length)
+  })
+
+  return holder.innerHTML
+}
+
 export function markLinkExtras(content) {
   const caret = getSelection()?.anchorNode
 
@@ -718,22 +854,27 @@ function styleRegionContent(content, regions) {
     const ink = paint?.style.color || painted
     if (!classes.length && !ink) return
 
-    for (let i = region.from + 1; i < region.to; i += 1) {
-      const block = blocks[i]
-      if (!block) continue
+    const inside = blocks.slice(region.from + 1, region.to)
+    inside.forEach((block) => {
       const given = classes.filter((name) => !block.classList.contains(name))
+      if (!given.length) return
       block.classList.add(...given)
-      if (given.length) {
-        block.dataset.ywRegionClasses = [
-          block.dataset.ywRegionClasses ?? '',
-          ...given,
-        ]
-          .join(' ')
-          .trim()
-      }
-      if (!ink || block.style.color) continue
-      if (getComputedStyle(block).color === inherited) block.style.color = ink
-    }
+      block.dataset.ywRegionClasses = [
+        block.dataset.ywRegionClasses ?? '',
+        ...given,
+      ]
+        .join(' ')
+        .trim()
+    })
+    if (!ink) return
+    inside
+      .filter(
+        (block) =>
+          !block.style.color && getComputedStyle(block).color === inherited,
+      )
+      .forEach((block) => {
+        block.style.color = ink
+      })
   })
 }
 
@@ -806,6 +947,7 @@ export function paintWrappers(content, { keepReservations = false } = {}) {
   regions.forEach((region) => {
     if (!keepReservations) clearReservation(region)
     paintInto(region.slot, region, content)
+    showFold(region, regions)
   })
 
   styleRegionContent(content, regions)
@@ -814,16 +956,18 @@ export function paintWrappers(content, { keepReservations = false } = {}) {
   if (!keepReservations) [...regions].reverse().forEach(reserveDeclaredHeight)
 
   const layerBox = layer.getBoundingClientRect()
-  regions.forEach((region) => {
-    if (!region.slot) return
-    const box = region.block.getBoundingClientRect()
-    region.slot.style.top = `${box.top - layerBox.top}px`
-    region.slot.style.height = `${spannedHeight(region)}px`
-    const placed =
-      content.classList.contains('yw-editor-grid') &&
-      !region.slot.querySelector('.full-width')
+  const gridded = content.classList.contains('yw-editor-grid')
+  const places = regions.map((region) => ({
+    box: region.block.getBoundingClientRect(),
+    height: spannedHeight(region),
+    bleed: paintBleed(region.slot),
+    placed: gridded && !region.slot.querySelector('.full-width'),
+  }))
+  regions.forEach((region, index) => {
+    const { box, height, bleed, placed } = places[index]
     const { left, right } = region.margins
-    const bleed = paintBleed(region.slot)
+    region.slot.style.top = `${box.top - layerBox.top}px`
+    region.slot.style.height = `${height}px`
     region.slot.style.left = placed
       ? `${box.left - layerBox.left + left - bleed.left}px`
       : ''
@@ -835,6 +979,24 @@ export function paintWrappers(content, { keepReservations = false } = {}) {
     region.slot.style.setProperty('--yw-paint-mr', `${right}px`)
   })
   equalizeColumns(regions)
+}
+
+/** Draw a panel open or closed, the tab on show as the chosen one, and nothing of a wrapper that is put away. */
+function showFold(region, regions) {
+  const { slot } = region
+  slot.hidden = region.block.classList.contains(FOLDED)
+  slot.toggleAttribute(
+    'data-yw-more',
+    region.inAccordion && !isLastPanel(regions, region),
+  )
+  slot
+    .querySelector('details')
+    ?.toggleAttribute('open', isOpen(regions, region))
+  if (region.name !== 'tabs') return
+  const open = tabOnShow(region)
+  slot
+    .querySelectorAll('.yw-nav li')
+    .forEach((tab, index) => tab.classList.toggle('active', index + 1 === open))
 }
 
 /** In a group of columns asked to keep one height, every column's paint reaches as low as the tallest. */
@@ -862,12 +1024,121 @@ function equalizeColumns(regions) {
     })
 }
 
+/** Move the columns of a vertically aligned group down to where the page puts them, once everything has its place. */
+export function alignColumns(content) {
+  const blocks = [...content.children]
+  const regions = wrapperRegions(content)
+  const layer = wrapperLayer(content)
+  regions.forEach((region, index) => {
+    region.slot = layer.children[index]
+  })
+  ;[...layer.children, ...blocks]
+    .filter((element) => element.style.translate)
+    .forEach((element) => {
+      element.style.translate = ''
+    })
+  regions
+    .filter((grid) => grid.name === 'grid')
+    .forEach((grid) => {
+      const { valign } = appearanceOfLine(grid.attributeLine)
+      if (!valign) return
+      const columns = regions.filter(
+        (column) =>
+          column.name === 'col' &&
+          column.from > grid.from &&
+          column.to < grid.to,
+      )
+      const rows = Map.groupBy(columns, (column) =>
+        Math.round(column.block.getBoundingClientRect().top),
+      )
+      rows.forEach((row) => {
+        const heights = row.map(spannedHeight)
+        const tallest = Math.max(...heights)
+        row.forEach((column, index) => {
+          const missing = tallest - heights[index]
+          const shift = valign === 'center' ? missing / 2 : missing
+          if (shift < 1) return
+          blocks.slice(column.from, column.to + 1).forEach((block) => {
+            block.style.translate = `0 ${shift}px`
+          })
+          regions
+            .filter((r) => r.from >= column.from && r.to <= column.to)
+            .forEach((r) => {
+              if (r.slot) r.slot.style.translate = `0 ${shift}px`
+            })
+        })
+      })
+    })
+}
+
+/** Run each endless list over its own place while it is not the block being edited. */
+export function showMarquees(content, activeBlock) {
+  const host = content.parentElement
+  const lists = [...content.children].filter((block) =>
+    block.matches(`.yw-loop-marquee:not(.${FOLDED})`),
+  )
+  let layer = host.querySelector(':scope > .yw-marquee-layer')
+  if (!layer) {
+    if (!lists.length) return
+    layer = document.createElement('div')
+    layer.className = 'yw-marquee-layer'
+    layer.setAttribute('aria-hidden', 'true')
+    host.appendChild(layer)
+  }
+  const shown = lists.filter((list) => list !== activeBlock)
+  const blocks = [...content.children]
+  const regions = shown.length ? wrapperRegions(content) : []
+  /** The list's own line across the band holding it, when that band gives its content its whole width. */
+  const lineOf = (list) => {
+    const own = list.getBoundingClientRect()
+    const at = blocks.indexOf(list)
+    const band = regions.findLast(
+      (region) => region.from < at && region.to > at,
+    )
+    const paint =
+      band && /nocontainer\s*=\s*["']1/.test(band.tag)
+        ? regionPaint(content, regions, band)?.getBoundingClientRect()
+        : null
+
+    return {
+      top: own.top,
+      left: paint?.left ?? own.left,
+      width: paint?.width ?? own.width,
+    }
+  }
+  content
+    .querySelectorAll('.yw-marquee-covered')
+    .forEach((list) => list.classList.remove('yw-marquee-covered'))
+  while (layer.children.length > shown.length) layer.lastChild.remove()
+  const layerBox = layer.getBoundingClientRect()
+  shown.forEach((list, index) => {
+    const box = lineOf(list)
+    const key = `${Math.round(box.width)} ${list.className} ${list.innerHTML}`
+    let copy = layer.children[index]
+    if (copy?.ywKey !== key) {
+      const fresh = list.cloneNode(true)
+      fresh.removeAttribute('data-block')
+      fresh.ywKey = key
+      if (copy) copy.replaceWith(fresh)
+      else layer.appendChild(fresh)
+      copy = fresh
+      copy.style.cssText = `width: ${box.width}px`
+      window.ywStartMarquee?.(copy)
+    }
+    copy.style.color = getComputedStyle(list).color
+    copy.style.top = `${box.top - layerBox.top}px`
+    copy.style.left = `${box.left - layerBox.left}px`
+    list.classList.add('yw-marquee-covered')
+  })
+}
+
 /** How much room a wrapper's own blocks take, from the top of its opening chip to the bottom of its closing one. */
 function spannedHeight(region) {
   const from = region.block.getBoundingClientRect()
   const to = region.closeBlock.getBoundingClientRect()
+  const end = to.height <= CHIP_EDGES ? to.top : to.bottom
 
-  return Math.max(0, to.bottom - from.top)
+  return Math.max(0, end - from.top)
 }
 
 /** Where a band's reserved height is put: a chip's own box, which no block margin collapses through. */
@@ -876,8 +1147,32 @@ function spacerOf(block) {
 }
 
 function clearReservation(region) {
+  reserved.delete(region.block)
   spacerOf(region.block).style.paddingBottom = ''
   spacerOf(region.closeBlock).style.paddingTop = ''
+}
+
+const reserved = new WeakMap()
+
+/** Give back the room reserved in excess once the blocks are in the grid, where they can take more height than in plain flow; says whether anything moved. */
+export function settleHeights(content) {
+  const layer = wrapperLayer(content)
+  let moved = false
+  ;[...wrapperRegions(content).entries()]
+    .reverse()
+    .forEach(([index, region]) => {
+      const { missing = 0, padding } = reserved.get(region.block) ?? {}
+      const paint = layer.children[index]?.firstElementChild
+      if (!missing || !paint) return
+      const wanted = parseFloat(getComputedStyle(paint).minHeight) || 0
+      const excess = Math.min(missing, spannedHeight(region) - wanted)
+      if (excess <= 1) return
+      region.padding = padding
+      reserve(region, paint, missing - excess)
+      moved = true
+    })
+
+  return moved
 }
 
 /** A band asking for more height than its blocks fill gets the rest reserved around them -- innermost first, so a nested band's reservation is part of what its parent has to hold. */
@@ -914,9 +1209,11 @@ function reservePadding(region, paint) {
 
 /** Split as the band splits it: half above the blocks when the band centres what it holds, all under them when it does not. */
 function reserve(region, paint, missing) {
+  const aligned = getComputedStyle(paint).alignItems
   const above =
-    getComputedStyle(paint).alignItems === 'center' ? missing / 2 : 0
+    aligned === 'center' ? missing / 2 : aligned === 'flex-end' ? missing : 0
   const { above: padAbove = 0, under: padUnder = 0 } = region.padding ?? {}
+  reserved.set(region.block, { missing, padding: region.padding })
   spacerOf(region.block).style.paddingBottom = `${padAbove + above}px`
   spacerOf(region.closeBlock).style.paddingTop =
     `${padUnder + missing - above}px`
@@ -927,18 +1224,29 @@ const hasAppearance = (region) =>
   appearanceClasses(appearanceOfLine(stillLine(region.attributeLine))).length >
   0
 
+/** Whether a wrapper's blocks stand in from its paint: not across a band, whose text stays in line with the page's. */
+const padsItsBlocks = (region) =>
+  !region.slot?.querySelector('.full-width') &&
+  (region.inAccordion || region.name === 'section' || hasAppearance(region))
+
 /** A `{...}` line without its entrance animation, which changes nothing of what is painted. */
 const stillLine = (line) =>
   withAppearance(line, { ...appearanceOfLine(line), animation: '' }) ?? ''
 
 /** What a wrapper's paint depends on: two wrappers with the same key are painted alike. */
-const paintKey = ({ tag, attributeLine = '' }) =>
-  `${stillLine(attributeLine)}\n${tag}`
+const paintKey = ({ tag, attributeLine = '', inAccordion = false }) =>
+  `${inAccordion ? 'accordion' : ''}${stillLine(attributeLine)}\n${tag}`
 
-/** The margins a `{...}` line gives its wrapper, read off a throwaway element wearing its classes. */
+const knownMargins = new Map()
+
+/** The margins a `{...}` line gives its wrapper, read once off a throwaway element wearing its margin classes. */
 function marginsOf(attributeLine, host) {
-  const classes = appearanceClasses(appearanceOfLine(attributeLine))
+  const classes = appearanceClasses(appearanceOfLine(attributeLine)).filter(
+    (name) => /^yw-m[tblr]-/.test(name),
+  )
   if (!classes.length) return { top: 0, right: 0, bottom: 0, left: 0 }
+  const key = classes.join(' ')
+  if (knownMargins.has(key)) return knownMargins.get(key)
   const probe = document.createElement('div')
   probe.className = classes.join(' ')
   probe.style.position = 'absolute'
@@ -951,6 +1259,7 @@ function marginsOf(attributeLine, host) {
     left: parseFloat(style.marginLeft) || 0,
   }
   probe.remove()
+  knownMargins.set(key, margins)
 
   return margins
 }
@@ -970,11 +1279,13 @@ function spaceRegions(content, regions) {
 
   regions.forEach((region) => {
     region.margins = marginsOf(region.attributeLine, content.parentElement)
+    const paint = padsItsBlocks(region) ? region.slot?.firstElementChild : null
+    region.edge = paint ? innerEdge(paint) : { left: 0, right: 0 }
+  })
+  regions.forEach((region) => {
     const { top, right, bottom, left } = region.margins
-    const paint = hasAppearance(region) ? region.slot?.firstElementChild : null
-    const edge = paint ? innerEdge(paint) : { left: 0, right: 0 }
-    const innerLeft = left + edge.left
-    const innerRight = right + edge.right
+    const innerLeft = left + region.edge.left
+    const innerRight = right + region.edge.right
     if (!top && !bottom && !innerLeft && !innerRight) return
     region.block.dataset.ywWrapperMargin = ''
     region.block.style.marginTop = `${top}px`
@@ -986,13 +1297,21 @@ function spaceRegions(content, regions) {
     }
   })
 
-  blocks.forEach((block, index) => {
+  const own = blocks.map((block, index) => {
     const { left, right } = inset[index]
-    if (!left && !right) return
-    block.dataset.ywWrapperMargin = ''
+    if (!left && !right) return null
     const style = getComputedStyle(block)
-    block.style.marginLeft = `${parseFloat(style.marginLeft) + left}px`
-    block.style.marginRight = `${parseFloat(style.marginRight) + right}px`
+
+    return {
+      left: parseFloat(style.marginLeft) + left,
+      right: parseFloat(style.marginRight) + right,
+    }
+  })
+  blocks.forEach((block, index) => {
+    if (!own[index]) return
+    block.dataset.ywWrapperMargin = ''
+    block.style.marginLeft = `${own[index].left}px`
+    block.style.marginRight = `${own[index].right}px`
   })
 }
 
@@ -1011,6 +1330,7 @@ function innerEdge(paint) {
       edge.top += outerHeight(sibling)
       sibling = sibling.previousElementSibling
     }
+    if (element.matches('details:not([open])')) break
   }
   if (paint.classList.contains('yw-row')) {
     const column = document.createElement('div')
@@ -1052,25 +1372,25 @@ function paintBleed(slot) {
 
 /** Put a wrapper's paint in its slot, unless it is already there or on its way; the paint it had stays until the new one is here. */
 function paintInto(slot, region, content = null) {
-  const { tag, nested = false, attributeLine = '' } = region
+  const { tag, nested = false, attributeLine = '', inAccordion } = region
   const key = paintKey(region)
   if (slot.dataset.painting === key) return
   slot.dataset.painting = key
 
-  wrapperPaint(tag, stillLine(attributeLine)).then((paint) => {
+  wrapperPaint(tag, stillLine(attributeLine), inAccordion).then((paint) => {
     if (!slot.isConnected || slot.dataset.painting !== key) return
     const clone = paint?.cloneNode(true)
     const hadPaint = slot.firstElementChild !== null
     slot.replaceChildren(...(clone ? [clone] : []))
     slot.style.removeProperty('--yw-paint-inset-l')
     slot.style.removeProperty('--yw-paint-inset-r')
-    if (!clone || !paintsSomething(clone)) {
+    if (!clone || !(paintsSomething(clone) || hasHeading(clone))) {
       clone?.remove()
       if (hadPaint) content?.dispatchEvent(new CustomEvent('yw:repaint'))
 
       return
     }
-    if (!nested && !hasAppearance(region)) {
+    if (!nested && !padsItsBlocks({ ...region, slot })) {
       const edge = innerEdge(clone)
       slot.style.setProperty('--yw-paint-inset-l', `${edge.left}px`)
       slot.style.setProperty('--yw-paint-inset-r', `${edge.right}px`)
@@ -1080,6 +1400,11 @@ function paintInto(slot, region, content = null) {
     }
   })
 }
+
+/** Whether a wrapper shows something over what it holds: a tab strip, or an accordion panel's title. */
+const hasHeading = (paint) =>
+  paint.querySelector(':scope > .yw-nav, :scope > .yw-accordion__summary') !==
+  null
 
 /** Whether this element, or one of its pseudo-elements, paints a colour, an image, a border or a shadow. */
 function paintsSomething(element) {
@@ -1125,9 +1450,10 @@ function wrapperLayer(content) {
 const FRAME_SKIN = `
 html, body, .page-widget { background: transparent !important; }
 body > .container { width: auto; max-width: none; margin: 0; padding: 0; }
-body > .container > .page-widget > :first-child { margin-top: 0; }
-body > .container > .page-widget > :last-child { margin-bottom: 0; }
 `
+
+/** The classes that act on what a component shows, and so have to be in its frame. */
+const LOOKS_INSIDE = /^yw-(ratio|loop|rounded|text)-/
 
 /** Let the frame's page show the editor through it and line up as its block does. */
 function skinFrame(frame) {
@@ -1141,21 +1467,60 @@ function skinFrame(frame) {
       frame.parentElement,
     ).textAlign
   }
-  align()
+  const lookInside = () => {
+    const widget = document.querySelector('.page-widget')
+    if (!widget || !block) return
+    const wanted = (block.dataset.ywAppearance || '')
+      .split(' ')
+      .filter((name) => LOOKS_INSIDE.test(name))
+    const given = (widget.dataset.ywAppearance || '').split(' ').filter(Boolean)
+    if (wanted.join(' ') === given.join(' ')) return
+    widget.classList.remove(...given)
+    widget.classList.add(...wanted)
+    widget.dataset.ywAppearance = wanted.join(' ')
+  }
+  const scale = () => {
+    const { fontSize } = getComputedStyle(frame.ownerDocument.documentElement)
+    document.documentElement.style.setProperty(
+      'font-size',
+      fontSize,
+      'important',
+    )
+  }
+  const follow = () => {
+    scale()
+    align()
+    lookInside()
+  }
+  follow()
+  frame.ownerDocument.defaultView.addEventListener('resize', scale)
   if (block) {
-    new MutationObserver(align).observe(block, {
+    new MutationObserver(follow).observe(block, {
       attributes: true,
-      attributeFilter: ['class', 'style'],
+      attributeFilter: ['class', 'style', 'data-yw-appearance'],
     })
   }
 }
 
-/** Grow the iframe to whatever it turned out to hold. */
+/** Grow the iframe to whatever it turned out to hold, its outer margins put round the widget and what hangs out of it left hanging, as on the page. */
 function fitFrameToItsContent(frame) {
+  let lifted = 0
   const fit = () => {
     try {
-      const { body } = frame.contentDocument
-      if (body) frame.style.height = `${body.scrollHeight}px`
+      const { body, documentElement: root } = frame.contentDocument
+      if (!body || !frame.offsetWidth) return
+      const box = body.getBoundingClientRect()
+      const end = root.getBoundingClientRect().bottom
+      const above = Math.max(0, box.top + lifted)
+      const under = Math.max(0, end - box.bottom)
+      const height = Math.max(body.scrollHeight, Math.ceil(box.height))
+      lifted = above
+      root.style.marginTop = `${-above}px`
+      frame.style.height = `${height}px`
+      frame.style.marginBottom = `${box.height - height}px`
+      const widget = frame.closest('.yw-component')
+      widget.style.marginTop = `${above}px`
+      widget.style.marginBottom = `${under}px`
     } catch {}
   }
   frame.addEventListener('load', () => {
