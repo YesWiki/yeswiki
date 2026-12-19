@@ -4861,9 +4861,17 @@ section:is(.yw-veil-side, .yw-veil-full) > * {
 }
 
 .yw-fx-wave {
-  text-decoration: underline wavy var(--yw-secondary) 0.06em;
-  text-underline-offset: 0.22em;
-  text-decoration-skip-ink: none;
+  --yw-fx-arc:
+    transparent 0.318em, var(--yw-secondary) 0.328em 0.379em,
+    transparent 0.389em;
+
+  padding-bottom: 0.2em;
+  background:
+    radial-gradient(circle at 50% calc(100% + 0.25em), var(--yw-fx-arc)) 0
+      calc(100% - 0.145em) / 1em 0.145em repeat-x,
+    radial-gradient(circle at 50% -0.25em, var(--yw-fx-arc)) 0.5em 100% / 1em
+      0.145em repeat-x;
+  animation: yw-fx-wave 2.4s linear infinite;
 }
 
 @media (width < 768px) {
@@ -4902,6 +4910,14 @@ section:is(.yw-veil-side, .yw-veil-full) > * {
   }
 }
 
+@keyframes yw-fx-wave {
+  to {
+    background-position:
+      1em calc(100% - 0.145em),
+      1.5em 100%;
+  }
+}
+
 @keyframes yw-fx-shine {
   60%,
   100% {
@@ -4914,7 +4930,8 @@ section:is(.yw-veil-side, .yw-veil-full) > * {
   :is(.yw-loop-drift, .yw-loop-morph) img,
   .yw-loop-marquee > li,
   .yw-fx-gradient,
-  .yw-fx-shine {
+  .yw-fx-shine,
+  .yw-fx-wave {
     animation: none !important;
   }
 
