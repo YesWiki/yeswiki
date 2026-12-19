@@ -1071,6 +1071,33 @@ export function alignColumns(content) {
     })
 }
 
+/** Hide each endless list under its moving copy, except the one being edited, which stays a plain list. */
+export function coverMarquees(content, activeBlock) {
+  for (const block of content.children) {
+    block.classList.toggle(
+      'yw-marquee-covered',
+      block !== activeBlock && block.matches('.yw-loop-marquee'),
+    )
+  }
+}
+
+/** The item of a covered list whose moving copy is under this point. */
+export function marqueeItemAt(content, x, y) {
+  const layer = content.parentElement.querySelector(
+    ':scope > .yw-marquee-layer',
+  )
+  const within = (element) => {
+    const box = element.getBoundingClientRect()
+    return x >= box.left && x < box.right && y >= box.top && y < box.bottom
+  }
+  const copy = [...(layer?.children ?? [])].find(within)
+  const list = copy?.ywList
+  if (!list?.isConnected) return null
+  const at = [...copy.children].findIndex(within)
+
+  return list.children[Math.max(at, 0) % list.children.length] ?? null
+}
+
 /** Run each endless list over its own place while it is not the block being edited. */
 export function showMarquees(content, activeBlock) {
   const host = content.parentElement
@@ -1106,9 +1133,7 @@ export function showMarquees(content, activeBlock) {
       width: paint?.width ?? own.width,
     }
   }
-  content
-    .querySelectorAll('.yw-marquee-covered')
-    .forEach((list) => list.classList.remove('yw-marquee-covered'))
+  coverMarquees(content, activeBlock)
   while (layer.children.length > shown.length) layer.lastChild.remove()
   const layerBox = layer.getBoundingClientRect()
   shown.forEach((list, index) => {
@@ -1118,6 +1143,7 @@ export function showMarquees(content, activeBlock) {
     if (copy?.ywKey !== key) {
       const fresh = list.cloneNode(true)
       fresh.removeAttribute('data-block')
+      fresh.classList.remove('yw-marquee-covered')
       fresh.ywKey = key
       if (copy) copy.replaceWith(fresh)
       else layer.appendChild(fresh)
@@ -1128,7 +1154,7 @@ export function showMarquees(content, activeBlock) {
     copy.style.color = getComputedStyle(list).color
     copy.style.top = `${box.top - layerBox.top}px`
     copy.style.left = `${box.left - layerBox.left}px`
-    list.classList.add('yw-marquee-covered')
+    copy.ywList = list
   })
 }
 

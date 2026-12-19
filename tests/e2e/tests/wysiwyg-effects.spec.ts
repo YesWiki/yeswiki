@@ -70,3 +70,45 @@ test('a list set to scroll runs in the editor and keeps its three items in the t
   expect(text).toMatch(/\{\.yw-hover-glow \.yw-loop-marquee\}\n/)
   expect(text.match(/rouge/g)).toHaveLength(1)
 })
+
+test('a click on a scrolling list turns it into a plain list, ready to write in', async ({
+  page,
+}) => {
+  test.slow()
+  await openEditorWith(
+    page,
+    'debut\n\n{.yw-loop-marquee}\n- rouge\n- vert\n- bleu\n\nfin',
+  )
+  const list = surface(page).locator('ul')
+  const layer = page.locator('.yw-marquee-layer .yw-loop-marquee--on')
+  await clickText(page, 'debut')
+  await expect(layer).toHaveCount(1)
+
+  await page.waitForTimeout(3000)
+  const spot = await layer
+    .locator('li', { hasText: 'bleu' })
+    .evaluateAll((items) => {
+      const boxes = items.map((item) => item.getBoundingClientRect())
+      const box = boxes.find((b) => b.left > 400)
+      return { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+    })
+  await page.mouse.click(spot.x, spot.y)
+  await expect(layer).toHaveCount(0)
+  const tops = await list
+    .locator('li')
+    .evaluateAll((items) => items.map((i) => i.getBoundingClientRect().top))
+  expect(tops[0]).toBeLessThan(tops[1])
+  expect(tops[1]).toBeLessThan(tops[2])
+
+  await page.keyboard.type(' ciel')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('jaune')
+  await expect(layer).toHaveCount(0)
+  await expect(list.locator('li')).toHaveCount(4)
+
+  await clickText(page, 'fin')
+  await expect(layer).toHaveCount(1)
+  expect(await editorText(page)).toMatch(
+    /\{\.yw-loop-marquee\}\n[-*] rouge\n[-*] vert\n[-*] bleu ciel\n[-*] jaune\n/,
+  )
+})

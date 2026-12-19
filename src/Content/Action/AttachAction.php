@@ -179,7 +179,7 @@ class AttachAction extends YesWikiAction implements RegisteredAction, ProvidesCo
                     ]),
                     Setting::choice('displaylink', [
                         '' => _t('AB_attach_class_displaylink_default'),
-                        'new-window' => '_t(AB_attach_class_displaylink_new-window)',
+                        'new-window' => _t('AB_attach_class_displaylink_new-window'),
                         'modalbox' => _t('AB_attach_class_displaylink_modalbox'),
                     ])
                     ->label(_t('AB_attach_class_displaylink_label'))
@@ -385,7 +385,8 @@ class AttachAction extends YesWikiAction implements RegisteredAction, ProvidesCo
             }
             $link = '<a href="' . htmlspecialchars($this->getService(UrlFormatter::class)->generateLink($request->link) ?? '', ENT_QUOTES, YW_CHARSET, false) . '"' . $classDataForLinks . '>';
         } elseif (empty($request->nofullimagelink)) {
-            $link = '<a href="' . $this->fileUrl($request, $fullFilename, true) . '"' . $classDataForLinks . '>';
+            $opening = strstr($request->classes, 'new-window') ? $classDataForLinks : ' class="modalbox" data-yw-modal-picture';
+            $link = '<a href="' . $this->fileUrl($request, $fullFilename) . '"' . $opening . '>';
         }
 
         $caption = !empty($request->caption) ? '<figcaption>' . $this->getService(HtmlPurifierService::class)->cleanHTML($request->caption) . '</figcaption>' : '';

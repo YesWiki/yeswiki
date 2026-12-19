@@ -22,6 +22,8 @@ import {
   alignColumns,
   foldAway,
   settleHeights,
+  coverMarquees,
+  marqueeItemAt,
   showMarquees,
   teachInlineClasses,
   FENCE_LANGUAGES,
@@ -1010,6 +1012,7 @@ function initVditorWiki(textareaParam) {
       })
       container.addEventListener('mousedown', onPanelTitlePress, true)
       container.addEventListener('mousedown', onFoldPress, true)
+      container.addEventListener('mousedown', onMarqueePress, true)
       if (hidesCode) {
         document.addEventListener('keydown', onKeyOnPickedWidget, true)
         container.addEventListener('keydown', onDeleteBeside, true)
@@ -1099,11 +1102,13 @@ function initVditorWiki(textareaParam) {
     repaintQueued = false
     blocksSwapped?.disconnect()
     const content = componentEditor.content
+    componentEditor.followSwappedBlock()
     componentEditor.whileStill(() => {
       keepALineAtTheEnd(content)
       markComments(content)
       markLinkExtras(content)
       showAppearance(content)
+      coverMarquees(content, componentEditor.active?.block ?? null)
       foldAway(content)
       layFlat(content)
       paintWrappers(content)
@@ -1604,6 +1609,23 @@ function initVditorWiki(textareaParam) {
     getSelection().removeAllRanges()
     componentEditor.setActive({ region: found.region.block })
     repaint()
+  }
+
+  /** Pressing on a moving list stops it as a plain list, the caret at the end of the item that was under the pointer. */
+  function onMarqueePress(event) {
+    const { content } = componentEditor
+    if (event.button !== 0 || !content.contains(event.target)) return
+    const item = marqueeItemAt(content, event.clientX, event.clientY)
+    if (!item) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    swallowNextClick()
+    select(null)
+    closeRails()
+    content.focus({ preventScroll: true })
+    placeCaret(item, true)
+    lastCaretBlock = componentEditor.topBlockOf(item)
+    componentEditor.setActive({ block: lastCaretBlock })
   }
 
   function swallowNextClick() {

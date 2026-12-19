@@ -2718,6 +2718,48 @@ blockquote > cite {
   max-width: 340px;
 }
 
+.yw-modal__dialog--picture {
+  width: fit-content;
+  max-width: min(100%, 1200px);
+  margin-block: auto;
+}
+
+.yw-modal__dialog--picture .yw-modal__body img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100svh - 12rem);
+  margin: 0 auto;
+}
+
+.yw-modal__turn {
+  position: fixed;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 70%);
+  color: var(--yw-ink-on-dark);
+  font-size: 1.25rem;
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.yw-modal__turn:is(:hover, :focus-visible) {
+  background: var(--yw-ink-on-light);
+}
+
+.yw-modal__turn--left {
+  left: var(--yw-space-md-x);
+}
+
+.yw-modal__turn--right {
+  right: var(--yw-space-md-x);
+}
+
 .yw-modal__content {
   background: var(--yw-surface-raised);
   border-radius: var(--yw-radius-md);
@@ -5619,7 +5661,7 @@ figcaption * {
   width: 100%;
   padding: var(--yw-space-sm-y) var(--yw-space-md-x);
   text-shadow: none;
-  color: var(--yw-text-inverse);
+  color: var(--yw-ink-on-dark);
   background-color: var(--yw-overlay);
   opacity: 0;
   transition: opacity 0.2s ease-in-out;
@@ -5682,7 +5724,7 @@ figcaption * {
   bottom: 0;
   padding: var(--yw-space-md-y) var(--yw-space-lg-x);
   font-size: 1.25em;
-  color: var(--yw-text-inverse);
+  color: var(--yw-ink-on-dark);
   background: linear-gradient(transparent, var(--yw-overlay));
 }
 

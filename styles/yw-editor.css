@@ -2612,6 +2612,19 @@ body.yw-dragging {
   opacity: 0;
 }
 
+.vditor-reset :is(ul, ol).yw-loop-marquee:not(.yw-marquee-covered) {
+  display: block;
+  overflow: visible;
+  padding-inline-start: 2em;
+  list-style: revert;
+  white-space: normal;
+  mask-image: none;
+}
+
+.vditor-reset .yw-loop-marquee:not(.yw-marquee-covered) > li {
+  padding: 0;
+}
+
 .yw-appearance-panel__swatches {
   display: flex;
   flex-wrap: wrap;

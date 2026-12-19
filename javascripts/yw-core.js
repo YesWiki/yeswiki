@@ -90,6 +90,65 @@
     return url
   }
 
+  function opensPicture(opener) {
+    return (
+      opener.hasAttribute('data-yw-modal-picture') ||
+      /\.(gif|jpe?g|png|svg|webp|tiff)$/i.test(
+        opener.getAttribute('href') || '',
+      )
+    )
+  }
+
+  /** The visible pictures shown alongside this one: those of the closest element holding several. */
+  function galleryOf(opener) {
+    let holder = opener.parentElement
+    while (holder) {
+      const pictures = [...holder.querySelectorAll('a.modalbox')].filter(
+        (link) => opensPicture(link) && link.getClientRects().length,
+      )
+      if (pictures.length > 1) return pictures
+      holder = holder.parentElement
+    }
+    return [opener]
+  }
+
+  function showPicture(modal, opener) {
+    const caption = (
+      opener.closest('figure, .yw-attach-card') || opener
+    ).querySelector('figcaption')
+    modal.querySelector('.yw-modal__title').textContent =
+      opener.getAttribute('title') || caption?.textContent.trim() || ''
+    const img = document.createElement('img')
+    img.src = opener.getAttribute('href')
+    img.alt = opener.querySelector('img')?.alt || ''
+    modal.querySelector('.yw-modal__body').replaceChildren(img)
+    modal.ywPicture = opener
+  }
+
+  /** Show the picture before or after the one on screen, going round at the ends. */
+  function turnPicture(modal, step) {
+    const pictures = modal.ywGallery
+    const at = pictures.indexOf(modal.ywPicture) + step
+    showPicture(modal, pictures.at(at % pictures.length))
+  }
+
+  function addPictureArrows(modal) {
+    const arrows = [
+      [-1, _t('PREVIOUS'), 'left'],
+      [1, _t('NEXT'), 'right'],
+    ]
+    arrows.forEach(([step, label, side]) => {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.className = `yw-modal__turn yw-modal__turn--${side}`
+      button.title = label
+      button.setAttribute('aria-label', label)
+      button.innerHTML = `<svg class="yw-icon" aria-hidden="true"><use href="src/assets/icons.svg#chevron-${side}"/></svg>`
+      button.addEventListener('click', () => turnPicture(modal, step))
+      modal.querySelector('.yw-modal__dialog').appendChild(button)
+    })
+  }
+
   function openRemoteModal(opener) {
     const url = opener.getAttribute('href')
     if (!url) return
@@ -105,14 +164,13 @@
     if (size) dialog.classList.add(`yw-modal__dialog--${size}`)
     header.hidden = opener.getAttribute('data-header') === 'false'
     title.textContent = opener.getAttribute('title') || ''
+    modal.querySelectorAll('.yw-modal__turn').forEach((arrow) => arrow.remove())
+    modal.ywGallery = opensPicture(opener) ? galleryOf(opener) : []
 
-    if (/\.(gif|jpe?g|png|svg|webp|tiff)$/i.test(url)) {
-      body.replaceChildren()
-      const img = document.createElement('img')
-      img.loading = 'lazy'
-      img.src = url
-      img.alt = ''
-      body.appendChild(img)
+    if (opensPicture(opener)) {
+      dialog.classList.add('yw-modal__dialog--picture')
+      showPicture(modal, opener)
+      if (modal.ywGallery.length > 1) addPictureArrows(modal)
     } else if (opener.getAttribute('data-iframe') === '1') {
       const iframeUrl = addIframeHandlerTo(url)
       if (!title.textContent) title.textContent = url.substring(0, 128)
@@ -635,6 +693,13 @@
   document.addEventListener('htmx:afterSettle', watchMarquees)
 
   document.addEventListener('keydown', (e) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key]
+    const gallery = document.querySelector('#yw-modal-remote.yw-modal--open')
+    if (step && gallery?.ywGallery?.length > 1) {
+      e.preventDefault()
+      turnPicture(gallery, step)
+      return
+    }
     if (e.key === 'Escape') {
       const open = document.querySelectorAll('.yw-modal--open')
       if (open.length) {
