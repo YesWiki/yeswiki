@@ -17,6 +17,7 @@
   {{- arguments.value|raw -}}
 </textarea>
 
+<link rel="preload" href="javascripts/vendor/vditor/dist/js/lute/lute.min.js" as="script">
 <script>
   // read by the actions builder, the same component rail the ACeditor opens
   var actionsBuilderData = {{ actionsBuilderData|json_encode|raw }};

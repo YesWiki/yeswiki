@@ -827,55 +827,82 @@ const CONTENT_CLASSES = [
   'yw-text-justify',
 ]
 
+/** What a wrapper gives the blocks it holds: classes, and the ink its background calls for. */
+function contentLook(region, inherited) {
+  const written = /class\s*=\s*["']([^"']*)["']/.exec(region.tag)?.[1] ?? ''
+  const look = appearanceClasses(appearanceOfLine(region.attributeLine))
+  const paint = region.slot?.firstElementChild
+  const painted = paint && look.length ? getComputedStyle(paint).color : ''
+
+  return {
+    classes: [...written.split(/\s+/), ...look].filter((name) =>
+      CONTENT_CLASSES.includes(name),
+    ),
+    ink: paint?.style.color || (painted === inherited ? '' : painted),
+  }
+}
+
+const styledContents = new WeakMap()
+
+/** Give the blocks of each wrapper its classes and ink, all reads before all writes, and nothing at all when neither blocks nor paints changed. */
 function styleRegionContent(content, regions) {
   const blocks = [...content.children]
+  const inherited = getComputedStyle(content).color
+  const signature = () => [
+    inherited,
+    ...regions.flatMap((region) => [
+      region.from,
+      region.to,
+      region.tag,
+      region.attributeLine,
+      region.slot?.firstElementChild,
+    ]),
+    ...blocks.flatMap((block) => [block, block.className]),
+  ]
+  const before = styledContents.get(content)
+  const now = signature()
+  if (
+    before?.length === now.length &&
+    now.every((value, index) => value === before[index])
+  ) {
+    return
+  }
+
   blocks.forEach((block) => {
     const given = (block.dataset.ywRegionClasses ?? '')
       .split(' ')
       .filter(Boolean)
-    block.classList.remove(...given)
+    if (given.length) block.classList.remove(...given)
     delete block.dataset.ywRegionClasses
-    block.style.color = ''
+    if (block.style.color) block.style.color = ''
   })
-  const inherited = getComputedStyle(content).color
-
-  ;[...regions].reverse().forEach((region) => {
-    const written = /class\s*=\s*["']([^"']*)["']/.exec(region.tag)?.[1] ?? ''
-    const classes = written
-      .split(/\s+/)
-      .filter((token) => CONTENT_CLASSES.includes(token))
-    const paint = region.slot?.firstElementChild
-    const look = appearanceClasses(appearanceOfLine(region.attributeLine))
-    classes.push(...look.filter((name) => CONTENT_CLASSES.includes(name)))
-    const painted =
-      paint && look.length && getComputedStyle(paint).color !== inherited
-        ? getComputedStyle(paint).color
-        : ''
-    const ink = paint?.style.color || painted
-    if (!classes.length && !ink) return
-
-    const inside = blocks.slice(region.from + 1, region.to)
-    inside.forEach((block) => {
-      const given = classes.filter((name) => !block.classList.contains(name))
-      if (!given.length) return
-      block.classList.add(...given)
-      block.dataset.ywRegionClasses = [
-        block.dataset.ywRegionClasses ?? '',
-        ...given,
-      ]
-        .join(' ')
-        .trim()
-    })
-    if (!ink) return
-    inside
-      .filter(
-        (block) =>
-          !block.style.color && getComputedStyle(block).color === inherited,
-      )
-      .forEach((block) => {
-        block.style.color = ink
+  const takesInk = blocks.map(
+    (block) => getComputedStyle(block).color === inherited,
+  )
+  const looks = regions.map((region) => contentLook(region, inherited))
+  const given = blocks.map(() => new Set())
+  const inks = blocks.map(() => '')
+  for (let at = regions.length - 1; at >= 0; at -= 1) {
+    const { classes, ink } = looks[at]
+    for (let i = regions[at].from + 1; i < regions[at].to; i += 1) {
+      classes.forEach((name) => {
+        if (!blocks[i].classList.contains(name)) given[i].add(name)
+        if (name === 'white' || name === 'black') takesInk[i] = false
       })
+      if (ink && takesInk[i]) {
+        inks[i] = ink
+        takesInk[i] = false
+      }
+    }
+  }
+  blocks.forEach((block, index) => {
+    if (given[index].size) {
+      block.classList.add(...given[index])
+      block.dataset.ywRegionClasses = [...given[index]].join(' ')
+    }
+    if (inks[index]) block.style.color = inks[index]
   })
+  styledContents.set(content, signature())
 }
 
 /** The callout region the caret's block sits in, or null. */
@@ -1398,32 +1425,51 @@ function paintBleed(slot) {
 
 /** Put a wrapper's paint in its slot, unless it is already there or on its way; the paint it had stays until the new one is here. */
 function paintInto(slot, region, content = null) {
-  const { tag, nested = false, attributeLine = '', inAccordion } = region
+  const { tag, attributeLine = '', inAccordion } = region
   const key = paintKey(region)
   if (slot.dataset.painting === key) return
   slot.dataset.painting = key
 
   wrapperPaint(tag, stillLine(attributeLine), inAccordion).then((paint) => {
-    if (!slot.isConnected || slot.dataset.painting !== key) return
-    const clone = paint?.cloneNode(true)
-    const hadPaint = slot.firstElementChild !== null
-    slot.replaceChildren(...(clone ? [clone] : []))
+    if (!arrivedPaints.length) requestAnimationFrame(hangPaints)
+    arrivedPaints.push({ slot, region, content, key, paint })
+  })
+}
+
+let arrivedPaints = []
+
+/** Hang the paints that came in since the last frame, all put in place before any is measured. */
+function hangPaints() {
+  const hung = arrivedPaints.filter(
+    ({ slot, key }) => slot.isConnected && slot.dataset.painting === key,
+  )
+  arrivedPaints = []
+  hung.forEach((arrival) => {
+    const { slot, paint } = arrival
+    arrival.clone = paint?.cloneNode(true)
+    arrival.hadPaint = slot.firstElementChild !== null
+    slot.replaceChildren(...(arrival.clone ? [arrival.clone] : []))
     slot.style.removeProperty('--yw-paint-inset-l')
     slot.style.removeProperty('--yw-paint-inset-r')
-    if (!clone || !(paintsSomething(clone) || hasHeading(clone))) {
-      clone?.remove()
-      if (hadPaint) content?.dispatchEvent(new CustomEvent('yw:repaint'))
-
+  })
+  hung.forEach((arrival) => {
+    const { slot, region, clone } = arrival
+    arrival.shows = clone && (paintsSomething(clone) || hasHeading(clone))
+    if (!arrival.shows || region.nested || padsItsBlocks({ ...region, slot })) {
       return
     }
-    if (!nested && !padsItsBlocks({ ...region, slot })) {
-      const edge = innerEdge(clone)
-      slot.style.setProperty('--yw-paint-inset-l', `${edge.left}px`)
-      slot.style.setProperty('--yw-paint-inset-r', `${edge.right}px`)
-    }
-    if (content?.isConnected) {
-      content.dispatchEvent(new CustomEvent('yw:repaint'))
-    }
+    arrival.edge = innerEdge(clone)
+  })
+  hung.forEach(({ slot, clone, shows, edge }) => {
+    if (!shows) clone?.remove()
+    if (!edge) return
+    slot.style.setProperty('--yw-paint-inset-l', `${edge.left}px`)
+    slot.style.setProperty('--yw-paint-inset-r', `${edge.right}px`)
+  })
+  const changed = hung.filter(({ shows, hadPaint }) => shows || hadPaint)
+  new Set(changed.map(({ content }) => content)).forEach((content) => {
+    if (content?.isConnected)
+      content.dispatchEvent(new CustomEvent('yw:painted'))
   })
 }
 
@@ -1471,6 +1517,16 @@ function wrapperLayer(content) {
   }
 
   return layer
+}
+
+/** Whether some component previews of the page are still on their way. */
+export function previewsLoading(content) {
+  return [...content.querySelectorAll('.yw-component__frame')].some((frame) => {
+    const page = frame.contentDocument
+    return (
+      page && (page.URL === 'about:blank' || page.readyState !== 'complete')
+    )
+  })
 }
 
 const FRAME_SKIN = `

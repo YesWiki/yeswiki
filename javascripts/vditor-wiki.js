@@ -23,6 +23,7 @@ import {
   foldAway,
   settleHeights,
   coverMarquees,
+  previewsLoading,
   marqueeItemAt,
   showMarquees,
   teachInlineClasses,
@@ -87,6 +88,9 @@ const tagRoleOf = (block) =>
     ?.classList.contains('yw-component--close')
     ? 'close'
     : 'other'
+
+/** Whether a wiki text holds a block of code, fenced or indented. */
+const hasCode = (text) => /^(?: {4}|\t|\s*(?:`{3}|~{3}))/m.test(text)
 
 /** What the actions builder talks to. */
 class ComponentEditor {
@@ -821,9 +825,12 @@ function initVditorWiki(textareaParam) {
   const appearancePanel = new AppearancePanel()
   let componentEditor = null
 
+  const themeOptions = vditorThemeOptions(VDITOR_CDN)
+  themeOptions.preview.hljs.enable = hasCode(textarea.value)
+
   const editor = new Vditor(container, {
     cdn: VDITOR_CDN,
-    ...vditorThemeOptions(VDITOR_CDN),
+    ...themeOptions,
     mode: 'wysiwyg',
     lang,
     minHeight: Math.min(600, Math.max(300, rows * 30)),
@@ -1037,11 +1044,12 @@ function initVditorWiki(textareaParam) {
         if (event.key === 'Enter' && convertSetextHeadings()) sync()
       })
       repaint()
-      new ResizeObserver(repaint).observe(componentEditor.content)
+      new ResizeObserver(repaintOnArrival).observe(componentEditor.content)
       blocksSwapped = new MutationObserver(paintNow)
       blocksSwapped.observe(componentEditor.content, { childList: true })
-      blockSizes = new ResizeObserver(repaint)
+      blockSizes = new ResizeObserver(repaintOnArrival)
       componentEditor.content.addEventListener('yw:repaint', repaint)
+      componentEditor.content.addEventListener('yw:painted', repaintOnArrival)
       registerEditor(textarea.name, {
         getValue: fromEditor,
         setValue(text) {
@@ -1064,8 +1072,15 @@ function initVditorWiki(textareaParam) {
 
   textarea.form?.addEventListener('submit', flush, true)
 
+  /** Have code blocks coloured from the first one on: the highlighter is too heavy to load for a page without any. */
+  function highlightCodeOf(text) {
+    const { hljs } = editor.vditor.options.preview
+    hljs.enable ||= hasCode(text)
+  }
+
   /** Put this text in the editor, as one step of the undo history. */
   function writeDocument(text) {
+    highlightCodeOf(text)
     componentEditor.settleUndo()
     editor.setValue(toEditor(text))
     componentEditor.settleUndo()
@@ -1080,6 +1095,7 @@ function initVditorWiki(textareaParam) {
   /** The textarea stays the thing that gets posted: the editor writes into it and says so, so validation, unsaved-changes and live conditions keep working off the field they always watched. */
   function sync() {
     textarea.value = fromEditor()
+    highlightCodeOf(textarea.value)
     textarea.dispatchEvent(new Event('input', { bubbles: true }))
     textarea.dispatchEvent(new Event('change', { bubbles: true }))
     repaint()
@@ -1095,6 +1111,20 @@ function initVditorWiki(textareaParam) {
     requestAnimationFrame(() => {
       if (repaintQueued) paintNow()
     })
+  }
+
+  let arrivals = null
+  /** Repaint for a preview that came in or changed size; while others are still loading, once for all those of the same moment. */
+  function repaintOnArrival() {
+    if (arrivals) return
+    if (!previewsLoading(componentEditor.content)) {
+      repaint()
+      return
+    }
+    arrivals = setTimeout(() => {
+      arrivals = null
+      repaint()
+    }, 200)
   }
 
   /** Lay the page out at once: Vditor swaps a block for a new one on each keystroke, and a block with no place in the grid shows for a frame otherwise. */
