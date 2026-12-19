@@ -17,7 +17,7 @@
 		~(field.maxHeight ? " hauteurmax=\"#{field.maxHeight}\"" : '')
 		~(field.class ? " class=\"#{field.class}\"" : '')
 		~'}}')|raw }}
-	<p>{{ _t('VIDEO_LINK_FIELD',{link:'<a href="' ~ value|e('html_attr') ~ '" class="newtab">' ~ value|e ~ '</a>'})|raw }}</p>
+	<p>{{ _t('VIDEO_LINK_FIELD',{link:'<a href="' ~ value|e ~ '" class="newtab">' ~ value|e ~ '</a>'})|raw }}</p>
   {% elseif isWebUrl %}
     <a href="{{ value }}" class="BAZ_lien" target="_blank">{{ value }}</a>
   {% else %}

@@ -1084,7 +1084,8 @@ class EntryManager
         return $htmldata;
     }
 
-    protected function getHtmlDataAttributes($fiche, $formtab = '')
+    /** The data-* attributes an entry carries in lists, for facets and scripts. */
+    public function getHtmlDataAttributes($fiche, $formtab = '')
     {
         $htmldata = '';
         $filterFieldIds = [

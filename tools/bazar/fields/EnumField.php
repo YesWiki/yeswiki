@@ -116,7 +116,7 @@ abstract class EnumField extends BazarField
                     $options[$id] = $entry['bf_titre'];
                 }
                 if (!empty($entry['url'])) {
-                    $this->optionsUrls[$id] = $entry['url'];
+                    $this->optionsUrls[$id] = is_string($entry['url']) ? (LinkField::cleanUrl($entry['url']) ?? '') : '';
                 }
             }
         }

@@ -178,7 +178,8 @@ padding: 20px;
     <?php foreach ($fiches as $fiche) : $nb++; ?>
     <div class="item slides <?php if ($nb == 1) echo 'active'; ?>">
       <div class="slide-img slide-<?php echo $nb; ?>" style="background-image: url(<?php
-        echo (isset($fiche['external-data']) ? $fiche['external-data']['baseUrl'].'files/'.$fiche['imagebf_image']:'files/'.$fiche['imagebf_image']);
+        $imageUrl = (isset($fiche['external-data']) ? $fiche['external-data']['baseUrl'] : '').'files/'.($fiche['imagebf_image'] ?? '');
+        echo htmlspecialchars(json_encode($imageUrl, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
       ?>);"></div>
       <div class="hero">
         <?php if ($avecpage != 'oui') : ?>
@@ -192,7 +193,9 @@ padding: 20px;
                 <?php endif; ?>
             </hgroup>
               <?php if (!($showLinkInsteadOfUrl == 'oui' && empty($fiche['bf_lien']))) : ?>
-               <a class="btn btn-hero btn-sm" href="<?php echo $fiche[($showLinkInsteadOfUrl == 'oui') ? 'bf_lien' : 'url']; ?>">En savoir plus</a>
+               <a class="btn btn-hero btn-sm" href="<?php
+                 $slideLink = (string)$fiche[($showLinkInsteadOfUrl == 'oui') ? 'bf_lien' : 'url'];
+                 echo \YesWiki\Wiki::isScriptUrl($slideLink) ? '' : htmlspecialchars($slideLink, ENT_QUOTES, 'UTF-8', false); ?>">En savoir plus</a>
               <?php endif; ?>
           <?php endif; ?>
       </div>

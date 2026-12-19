@@ -11,7 +11,7 @@
         title="{{ shortImageName|e('html_attr') }}">
         <img loading="lazy" src="{{ showThumbnail ? thumbnailLink : resizedImageLink }}" 
           alt="{{ shortImageName|e('html_attr') }}"
-          onerror=this.src="{{ baseUrl ~  imageFullPath}}" />
+          onerror="{{ ('this.onerror=null;this.src=' ~ (baseUrl ~ imageFullPath)|json_encode)|e('html_attr') }}" />
       </a>
     {% else %}
       <a data-id="{{ fieldName }}" 
@@ -22,7 +22,7 @@
           src="{{ thumbnailLink }}"
           alt="{{ shortImageName|e('html_attr') }}"
           rel="{{ baseUrl ~ imageFullPath }}"
-          onerror=this.src="{{ baseUrl ~  imageFullPath}}" />
+          onerror="{{ ('this.onerror=null;this.src=' ~ (baseUrl ~ imageFullPath)|json_encode)|e('html_attr') }}" />
       </a>
     {% endif %}
   {% elseif imageHeight is not empty and imageWidth is not empty %}
@@ -30,7 +30,7 @@
     <img loading="lazy" src="{{ resizedImageLink }}"
       class="img-responsive {{class}}"
       alt="{{ shortImageName|e('html_attr') }}"
-      onerror=this.src="{{ baseUrl ~  imageFullPath}}" />
+      onerror="{{ ('this.onerror=null;this.src=' ~ (baseUrl ~ imageFullPath)|json_encode)|e('html_attr') }}" />
   {% else %}
     <img loading="lazy" src="{{ baseUrl ~ imageFullPath }}"
       class="img-responsive {{class}}"
