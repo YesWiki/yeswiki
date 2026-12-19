@@ -101,6 +101,24 @@ test('a caption laid over the picture stays light in both schemes', async ({
   }
 })
 
+/** Slide one finger over the open modal by this much. */
+const swipe = (page: Page, across: number, down: number) =>
+  modal(page).evaluate(
+    (element, [x, y]) => {
+      const touch = (clientX: number, clientY: number) =>
+        new Touch({ identifier: 1, target: element, clientX, clientY })
+      element.dispatchEvent(
+        new TouchEvent('touchstart', { touches: [touch(200, 300)] }),
+      )
+      element.dispatchEvent(
+        new TouchEvent('touchend', {
+          changedTouches: [touch(200 + x, 300 + y)],
+        }),
+      )
+    },
+    [across, down],
+  )
+
 test('arrows go round the pictures of the gallery', async ({ page }) => {
   test.slow()
   await login(page, ADMIN_USERNAME, ADMIN_PASSWORD)
@@ -123,6 +141,13 @@ test('arrows go round the pictures of the gallery', async ({ page }) => {
   await modal(page).getByRole('button', { name: 'Suivant' }).click()
   await expect(title).toHaveText('Un')
   await page.keyboard.press('ArrowLeft')
+  await expect(title).toHaveText('Trois')
+  await swipe(page, -120, 10)
+  await expect(title).toHaveText('Un')
+  await swipe(page, 120, 10)
+  await expect(title).toHaveText('Trois')
+  await swipe(page, 60, 200)
+  await swipe(page, 20, 0)
   await expect(title).toHaveText('Trois')
   await page.keyboard.press('Escape')
   await expect(modal(page)).toBeHidden()

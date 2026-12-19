@@ -499,7 +499,7 @@ déclaration suffit pour changer quelque chose partout :
   /* messages : succès, erreur, avertissement, information. Une seule couleur chacun :
      le fond du message, son encre et celle d'un bouton plein en sont calculés — ce qui
      les rend justes en clair comme en sombre sans les écrire deux fois. */
-  --yw-success: #1f8a7d;
+  --yw-success: #1c7d71;
   --yw-danger: #c0392b;
   --yw-warning: #d99100;
   --yw-info: #1989a0;

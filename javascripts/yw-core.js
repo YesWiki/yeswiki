@@ -56,6 +56,7 @@
           </div>
         </div>`
       document.body.appendChild(modal)
+      turnOnSwipe(modal)
     }
     return modal
   }
@@ -130,6 +131,32 @@
     const pictures = modal.ywGallery
     const at = pictures.indexOf(modal.ywPicture) + step
     showPicture(modal, pictures.at(at % pictures.length))
+  }
+
+  /** A finger sliding sideways turns the picture, unless the page is zoomed in or a second finger is down. */
+  function turnOnSwipe(modal) {
+    let start = null
+    modal.addEventListener(
+      'touchstart',
+      (e) => {
+        const zoomed = (window.visualViewport?.scale ?? 1) > 1.01
+        start = e.touches.length === 1 && !zoomed ? e.touches[0] : null
+      },
+      { passive: true },
+    )
+    modal.addEventListener('touchcancel', () => {
+      start = null
+    })
+    modal.addEventListener('touchend', (e) => {
+      if (!start || !(modal.ywGallery?.length > 1)) return
+      const across = e.changedTouches[0].clientX - start.clientX
+      const down = e.changedTouches[0].clientY - start.clientY
+      start = null
+      if (Math.abs(across) < 50 || Math.abs(across) < 1.5 * Math.abs(down)) {
+        return
+      }
+      turnPicture(modal, across < 0 ? 1 : -1)
+    })
   }
 
   function addPictureArrows(modal) {
