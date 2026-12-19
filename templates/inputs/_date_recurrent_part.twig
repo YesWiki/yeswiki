@@ -134,7 +134,7 @@
         {% if legacyParent %}
           <div class="input-prepend input-group specific-for-recurrence">
             <div class="alert alert-info">
-              {{ _t('EVENT_IS_LINKED_TO_RECURRENT_EDIT', { link: '<a class="newtab" href="' ~ url({ tag: legacyParent }) ~ '">' ~ legacyParent|e ~ '</a>' })|raw }}
+              {{ _t('EVENT_IS_LINKED_TO_RECURRENT_EDIT', { link: '<a class="newtab" href="' ~ url({ tag: legacyParent })|e ~ '">' ~ legacyParent|e ~ '</a>' })|raw }}
             </div>
           </div>
         {% endif %}

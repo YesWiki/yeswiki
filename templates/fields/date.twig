@@ -4,7 +4,7 @@
   {{ parent() }}
   {% if recurrenceBaseId is not empty %}
   <div class="BAZ_texte">
-    <small><i>{{ _t('EVENT_IS_LINKED_TO_RECURRENT',{link:"<a class=\"newtab\" href=\"#{url({tag:recurrenceBaseId})}\">#{recurrenceBaseId}</a>"})|raw }}</i></small>
+    <small><i>{{ _t('EVENT_IS_LINKED_TO_RECURRENT',{link:"<a class=\"newtab\" href=\"#{url({tag:recurrenceBaseId})|e}\">#{recurrenceBaseId|e}</a>"})|raw }}</i></small>
   </div>
   {% elseif data is not empty and data.isRecurrent %}
     {% set monthT = {

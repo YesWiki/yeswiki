@@ -5,6 +5,7 @@ namespace YesWiki\Content\Action;
 use League\HTMLToMarkdown\HtmlConverter;
 use YesWiki\Content\Entity\Item;
 use YesWiki\Content\Entity\SuppliesItems;
+use YesWiki\Content\Field\LinkField;
 use YesWiki\Content\Service\EntryManager;
 use YesWiki\Content\Service\FeedLoader;
 use YesWiki\Content\Service\FileManager;
@@ -20,6 +21,7 @@ use YesWiki\Kernel\Component\Setting;
 use YesWiki\Kernel\Performable\RegisteredAction;
 use YesWiki\Kernel\Service\DateService;
 use YesWiki\Kernel\Service\Flash;
+use YesWiki\Kernel\Service\HtmlPurifierService;
 use YesWiki\Kernel\Service\PinnedFetcher;
 use YesWiki\Kernel\Service\Redirector;
 use YesWiki\Kernel\Service\StringUtilService;
@@ -205,7 +207,7 @@ class SyndicationAction extends YesWikiAction implements RegisteredAction, Provi
             $feedItem['source'] = '';
         }
 
-        $feedItem['url'] = $item->get_permalink();
+        $feedItem['url'] = LinkField::cleanUrl((string)$item->get_permalink());
 
         $feedItem['title'] = (string)$item->get_title();
         $feedItem['description'] = $item->get_content();
@@ -257,6 +259,8 @@ class SyndicationAction extends YesWikiAction implements RegisteredAction, Provi
                 );
             }
         }
+
+        $feedItem['description'] = $this->getService(HtmlPurifierService::class)->cleanHTML((string)$feedItem['description']);
 
         $rawDate = $item->get_date('j M Y, g:i a');
         $timestamp = is_string($rawDate) ? strtotime($rawDate) : false;
@@ -537,7 +541,7 @@ class SyndicationAction extends YesWikiAction implements RegisteredAction, Provi
             if (!empty($data)) {
                 $entryManager = $this->getService(EntryManager::class);
                 $entryManager->create($data['form_id'], $data, false, $data['bf_url']);
-                Flash::success(_t('SYNDICATION_ENTRY_SAVED', ['title' => $data['bf_titre']]));
+                Flash::success(_t('SYNDICATION_ENTRY_SAVED', ['title' => htmlspecialchars((string)($data['bf_titre'] ?? ''), ENT_QUOTES, 'UTF-8', false)]));
                 $this->getService(Redirector::class)->redirect($this->getService(UrlFormatter::class)->href());
             }
         }

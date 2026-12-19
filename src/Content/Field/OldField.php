@@ -33,12 +33,12 @@ class OldField extends BazarField
                         "Do not use 'retrocomp' field in form builder.",
                 ]
             );
-        } elseif (!function_exists($this->functionName)) {
+        } elseif (!self::canDelegateTo($this->functionName)) {
             $this->error = $twig->render(
                 '@core/alert-message.twig',
                 [
                     'type' => 'danger',
-                    'message' => "Error function '" . $this->functionName . "' is not defined while creating " . get_class($this),
+                    'message' => "Error function '" . htmlspecialchars($this->functionName) . "' is not defined while creating " . get_class($this),
                 ]
             );
         } else {
@@ -51,6 +51,12 @@ class OldField extends BazarField
         if (!empty($this->functionName)) {
             $this->type = $this->functionName;
         }
+    }
+
+    /** Whether a function of that name was written for a wiki, which PHP's own functions were not. */
+    public static function canDelegateTo(string $functionName): bool
+    {
+        return function_exists($functionName) && (new \ReflectionFunction($functionName))->isUserDefined();
     }
 
     /** The legacy function this field delegates to, or null when the constructor found none to call. */

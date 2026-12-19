@@ -10,6 +10,7 @@ use YesWiki\Kernel\Service\EnvironmentConfiguration;
 use YesWiki\Kernel\Service\LanguageService;
 use YesWiki\Kernel\Service\ProgramVersion;
 use YesWiki\Kernel\Service\WikiUrls;
+use YesWiki\Render\Service\TemplateEngine;
 
 /** Web installer, run by YesWikiInit::doInstall() when the configuration file does not exist yet. */
 #[Exclude]
@@ -202,7 +203,7 @@ class InstallationController
             $twig->addExtension(new \Twig\Extension\DebugExtension());
         }
         $twig->addFunction(new \Twig\TwigFunction('_t', function ($key, $params = []) {
-            return html_entity_decode(_t($key, $params));
+            return TemplateEngine::translateDecoded((string)$key, (array)$params);
         }));
 
         return $twig;

@@ -10,6 +10,7 @@ use YesWiki\Content\Entity\FieldRole;
 use YesWiki\Content\Entity\PageType;
 use YesWiki\Content\Entity\Translations;
 use YesWiki\Content\Field\BazarField;
+use YesWiki\Content\Field\OldField;
 use YesWiki\Files\Service\AttachedFilePaths;
 use YesWiki\Files\Service\ImageResizer;
 use YesWiki\Files\Service\LocalFiles;
@@ -1288,7 +1289,7 @@ class FormManager implements CachesTheDatabase
 
             if ($classField) {
                 $prepared[$i] = isset($form['id']) && is_scalar($form['id']) ? $classField->belongsTo((string)$form['id']) : $classField;
-            } elseif (function_exists($field[0])) {
+            } elseif (OldField::canDelegateTo((string)$field[0])) {
                 $functionName = $field[0];
                 $field[0] = 'old';
                 $field['functionName'] = $functionName;

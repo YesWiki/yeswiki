@@ -160,7 +160,7 @@ class TemplateEngine
             return (int)$content;
         });
         $this->addTwigHelper('_t', function ($key, $params = []) {
-            return html_entity_decode(_t($key, $params));
+            return self::translateDecoded((string)$key, (array)$params);
         });
 
         $this->addTwigHelper('b64', function ($pValue) {
@@ -886,5 +886,22 @@ class TemplateEngine
         ]);
 
         return $this->twig->render($templatePath, $data);
+    }
+
+    /**
+     * The translation with its own entities decoded, but not those of the parameters put into it.
+     *
+     * @param array<string, mixed> $params
+     */
+    public static function translateDecoded(string $key, array $params = []): string
+    {
+        $placeholders = [];
+        foreach ($params as $name => $value) {
+            $text = is_scalar($value) || $value instanceof \Stringable ? (string)$value : '';
+            $placeholders['%{' . $name . '}'] = $text;
+            $placeholders['{' . $name . '}'] = $text;
+        }
+
+        return strtr(html_entity_decode(_t($key)), $placeholders);
     }
 }
