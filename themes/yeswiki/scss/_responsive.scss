@@ -1,10 +1,69 @@
 @media (max-width: 767px) {
   #yw-topnav > .container {
     flex-wrap: wrap;
+    row-gap: 0;
+    column-gap: var(--yw-space-sm-x);
+  }
+
+  #yw-topnav .btn-menu {
+    display: block;
+    background: transparent;
+    border-color: transparent;
+    color: var(--yw-navbar-text);
+  }
+
+  #yw-topnav .btn-menu,
+  #yw-topnav .yw-topnav-fast-access > .yw-btn {
+    min-width: 2.25rem;
+    padding-right: var(--yw-space-sm-x);
+    padding-left: var(--yw-space-sm-x);
+  }
+
+  #yw-topnav > .container > .navbar-header {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    min-width: 0;
+    min-height: calc(var(--yw-navbar-height) - 2 * var(--yw-space-sm-y) - 1px);
+    margin: 0;
+  }
+
+  #yw-topnav .navbar-brand {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #yw-topnav .yw-brand__logo {
+    flex: none;
+  }
+
+  #yw-topnav .yw-brand__title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #yw-topnav > .container > .topnavpage {
+    display: none;
+    order: 1;
+    flex: 1 0 100%;
+    max-height: 70vh;
+    margin: 0;
+    overflow-y: auto;
+  }
+
+  #yw-topnav.yw-topnav--open > .container > .topnavpage {
+    display: block;
   }
 
   #yw-topnav .topnavpage ul:not(.yw-dropdown__menu):not(.dropdown-menu) {
     flex-direction: column;
     width: 100%;
+  }
+
+  #yw-topnav .topnavpage .yw-dropdown__menu {
+    position: static;
+    border: 0;
+    box-shadow: none;
   }
 }

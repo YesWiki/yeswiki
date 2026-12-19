@@ -5828,8 +5828,14 @@ figcaption * {
 .white h4,
 .white h5,
 .white h6,
-.white a,
-.white a:hover {
+.white
+  a:where(:not(.btn, .yw-btn, .yw-item--card *), .btn-link, .yw-btn--quiet),
+.white
+  a:where(
+    :not(.btn, .yw-btn, .yw-item--card *),
+    .btn-link,
+    .yw-btn--quiet
+  ):hover {
   color: var(--yw-ink-on-dark) !important;
 }
 
@@ -5840,8 +5846,14 @@ figcaption * {
 .black h4,
 .black h5,
 .black h6,
-.black a,
-.black a:hover {
+.black
+  a:where(:not(.btn, .yw-btn, .yw-item--card *), .btn-link, .yw-btn--quiet),
+.black
+  a:where(
+    :not(.btn, .yw-btn, .yw-item--card *),
+    .btn-link,
+    .yw-btn--quiet
+  ):hover {
   color: var(--yw-text) !important;
 }
 

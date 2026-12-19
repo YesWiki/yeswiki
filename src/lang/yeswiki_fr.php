@@ -1879,6 +1879,7 @@ Texte de la colonne à changer par la suite
     'AB_templates_nav_showlabels_label' => 'Afficher les libellés',
     'AB_templates_nav_showdropdown_label' => 'Ouvrir les sous-menus en déroulant',
 
+    'NAVBAR_TOGGLE' => 'Menu principal',
     'MENU_ADD_ENTRY' => 'Ajouter une entrée',
     'MENU_ENTRY_LABEL' => 'Libellé',
     'MENU_ENTRY_LINK' => 'Page, url ou ancre',

@@ -1,5 +1,7 @@
 
-<button class="yw-btn btn-menu">{{ icon('menu-2') }}</button>
+{% if navbar|trim %}
+<button type="button" class="yw-btn btn-menu" aria-expanded="false" aria-label="{{ _t('NAVBAR_TOGGLE') }}">{{ icon('menu-2') }}</button>
+{% endif %}
 <div class="navbar-header">
   {{ brand|raw }}
 </div>

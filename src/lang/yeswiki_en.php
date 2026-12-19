@@ -2104,6 +2104,7 @@ Text of the column to be changed later
     'AB_templates_nav_showlabels_label' => 'Show the labels',
     'AB_templates_nav_showdropdown_label' => 'Open submenus as dropdowns',
 
+    'NAVBAR_TOGGLE' => 'Main menu',
     'MENU_ADD_ENTRY' => 'Add an entry',
     'MENU_ENTRY_LABEL' => 'Label',
     'MENU_ENTRY_LINK' => 'Page, url or anchor',

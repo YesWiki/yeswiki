@@ -339,6 +339,7 @@ a.yw-item__title:focus-visible {
   padding: var(--yw-space-sm-y) var(--yw-space-md-x);
   border-radius: var(--yw-radius-lg);
   background: var(--yw-surface-sunken);
+  color: var(--yw-text);
   font-size: 0.75em;
   vertical-align: 0.1em;
 }
@@ -357,6 +358,7 @@ a.yw-item__title:focus-visible {
   border: var(--yw-border-width) solid var(--yw-border);
   border-radius: var(--yw-radius-md);
   background: var(--yw-surface);
+  color: var(--yw-text);
 }
 
 .yw-item--card .yw-item__image {

@@ -30,6 +30,14 @@
     })
   }
 
+  /** Opens or folds the menu of the bar on a narrow screen. */
+  function unfoldTopMenu(open) {
+    const button = document.querySelector('#yw-topnav .btn-menu')
+    if (!button) return
+    button.closest('#yw-topnav').classList.toggle('yw-topnav--open', open)
+    button.setAttribute('aria-expanded', String(open))
+  }
+
   function remoteModalShell() {
     let modal = document.getElementById('yw-modal-remote')
     if (!modal) {
@@ -289,6 +297,19 @@
   })
 
   document.addEventListener('click', (e) => {
+    const menuButton = e.target.closest('#yw-topnav .btn-menu')
+    if (menuButton) {
+      unfoldTopMenu(menuButton.getAttribute('aria-expanded') !== 'true')
+      return
+    }
+    const menuLink = e.target.closest('#yw-topnav .topnavpage a')
+    if (
+      !e.target.closest('#yw-topnav .topnavpage') ||
+      (menuLink && !menuLink.matches('[data-yw-dropdown-toggle]'))
+    ) {
+      unfoldTopMenu(false)
+    }
+
     const opener = e.target.closest(
       '[data-yw-modal-target], [data-toggle="modal"]',
     )
@@ -620,6 +641,7 @@
         closeModal(open[open.length - 1])
       }
       closeDropdowns()
+      unfoldTopMenu(false)
     }
   })
 })()
