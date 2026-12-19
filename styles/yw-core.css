@@ -345,7 +345,7 @@ a[data-missing-tag]::after {
   margin-bottom: var(--yw-space-lg-y);
 }
 
-.page > section:first-child {
+.page:where(#yw-main) > section:first-child {
   margin-top: calc(-1 * var(--yw-space-lg-y));
 }
 
@@ -4615,9 +4615,14 @@ progress.yw-progressbar::-moz-progress-bar {
   min-height: calc(100svh - var(--yw-navbar-height, 0px)) !important;
 }
 
-.field-textelong:first-child
+:where(#yw-main)
+  > :is(
+    .BAZ_cadre_fiche:first-child,
+    .yw-edit-zone__button:first-child + .BAZ_cadre_fiche
+  )
+  > .field-textelong:first-child
   > .BAZ_texte:first-child
-  > section.full-width.yw-height-full:first-child {
+  > section.full-width:first-child {
   margin-top: calc(-1 * var(--yw-space-lg-y));
 }
 
