@@ -64,7 +64,9 @@ function eventsOf(event, setup) {
     title: event.title,
     start: from,
     end: to,
-    url: event.url + (modal || setup.inIframe ? '/iframe' : ''),
+    url:
+      event.url +
+      ((modal || setup.inIframe) && !wiki.staticSite ? '/iframe' : ''),
     allDay: isAllDay(from),
     className: `bazar-entry${modal ? ' modalbox' : ''}`,
     ...(event.color

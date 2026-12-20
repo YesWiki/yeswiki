@@ -82,7 +82,8 @@ function addLayers(map, setup) {
 
 /** The address an entry opens at, through the iframe handler when the list is itself in one. */
 function entryUrl(point, setup, forModal) {
-  return point.url + (forModal || setup.inIframe ? '/iframe' : '')
+  const framed = (forModal || setup.inIframe) && !wiki.staticSite
+  return point.url + (framed ? '/iframe' : '')
 }
 
 function markerIcon(point, setup) {

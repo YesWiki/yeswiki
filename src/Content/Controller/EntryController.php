@@ -173,61 +173,62 @@ class EntryController extends YesWikiController
         }
 
         array_unshift($this->parentsEntries, $entryId);
-        if (
-            count(array_filter($this->parentsEntries, function ($value) use ($entryId) {
-                return $value === $entryId;
-            })) < 3
-        ) {
-            $customTemplatePath = $this->getCustomTemplatePath($entry);
-            $customTemplateValues = null;
+        try {
+            if (
+                count(array_filter($this->parentsEntries, function ($value) use ($entryId) {
+                    return $value === $entryId;
+                })) < 3
+            ) {
+                $customTemplatePath = $this->getCustomTemplatePath($entry);
+                $customTemplateValues = null;
 
-            if ($customTemplatePath === null && !empty($pLocalForm['sem_type']) && !empty($pLocalForm['sem_template'])) {
-                $customTemplateValues = $this->getValuesForCustomTemplate($entry, $pLocalForm, $userNameForRendering);
-                $semanticTemplatePath = $this->getCustomSemanticTemplatePath($customTemplateValues['html']['semantic'] ?? null);
-                if ($semanticTemplatePath !== null) {
-                    $customTemplatePath = "@core/$semanticTemplatePath";
+                if ($customTemplatePath === null && !empty($pLocalForm['sem_type']) && !empty($pLocalForm['sem_template'])) {
+                    $customTemplateValues = $this->getValuesForCustomTemplate($entry, $pLocalForm, $userNameForRendering);
+                    $semanticTemplatePath = $this->getCustomSemanticTemplatePath($customTemplateValues['html']['semantic'] ?? null);
+                    if ($semanticTemplatePath !== null) {
+                        $customTemplatePath = "@core/$semanticTemplatePath";
+                    }
                 }
-            }
 
-            if ($customTemplatePath !== null) {
-                $customTemplateValues ??= $this->getValuesForCustomTemplate($entry, $pLocalForm, $userNameForRendering);
-                $renderedEntry = $this->render($customTemplatePath, $customTemplateValues);
-            }
+                if ($customTemplatePath !== null) {
+                    $customTemplateValues ??= $this->getValuesForCustomTemplate($entry, $pLocalForm, $userNameForRendering);
+                    $renderedEntry = $this->render($customTemplatePath, $customTemplateValues);
+                }
 
-            if (is_null($renderedEntry)) {
-                if (!empty($pLocalForm)) {
-                    $states = $this->getService(ConditionsChecker::class)->states($pLocalForm, $entry);
-                    $columns = new ColumnsBalancer();
-                    foreach (array_values($pLocalForm['prepared']) as $index => $field) {
-                        if ($field instanceof BazarField) {
-                            if ($field instanceof ConditionsCheckingField || !($states[$index]['visible'] ?? true)) {
-                                continue;
-                            }
+                if (is_null($renderedEntry)) {
+                    if (!empty($pLocalForm)) {
+                        $states = $this->getService(ConditionsChecker::class)->states($pLocalForm, $entry);
+                        $columns = new ColumnsBalancer();
+                        foreach (array_values($pLocalForm['prepared']) as $index => $field) {
+                            if ($field instanceof BazarField) {
+                                if ($field instanceof ConditionsCheckingField || !($states[$index]['visible'] ?? true)) {
+                                    continue;
+                                }
 
-                            if (!in_array($field->getPropertyName(), $this->fieldsToExclude())) {
-                                $renderedEntry .= $columns->render(
-                                    $field,
-                                    static fn (BazarField $f): string => (string)$f->renderStaticIfPermitted($entry, $userNameForRendering)
-                                );
+                                if (!in_array($field->getPropertyName(), $this->fieldsToExclude())) {
+                                    $renderedEntry .= $columns->render(
+                                        $field,
+                                        static fn (BazarField $f): string => (string)$f->renderStaticIfPermitted($entry, $userNameForRendering)
+                                    );
+                                }
                             }
                         }
+                        $renderedEntry .= $columns->finish();
+                    } else {
+                        $renderedEntry = $this->render(
+                            '@core/alert-message.twig',
+                            [
+                                'type' => 'info',
+                                'message' => str_replace('{{nb}}', htmlspecialchars((string)$entry['form_id']), _t('BAZ_PAS_DE_FORM_AVEC_ID_DE_CETTE_FICHE')),
+                            ],
+                        );
                     }
-                    $renderedEntry .= $columns->finish();
-                } else {
-                    $renderedEntry = $this->render(
-                        '@core/alert-message.twig',
-                        [
-                            'type' => 'info',
-                            'message' => str_replace('{{nb}}', htmlspecialchars((string)$entry['form_id']), _t('BAZ_PAS_DE_FORM_AVEC_ID_DE_CETTE_FICHE')),
-                        ],
-                    );
                 }
             }
+        } finally {
+            $this->getService(PageContext::class)->setTag($oldPageTag);
+            array_shift($this->parentsEntries);
         }
-
-        $this->getService(PageContext::class)->setTag($oldPageTag);
-
-        array_shift($this->parentsEntries);
 
         $owner = $this->getService(PageManager::class)->getOwner($entryId) ?? $this->getService(AuthenticationService::class)->getLoggedUserName();
         $isOwnerIpAddress = preg_replace('/([0-9]|\.)/', '', $owner) == '';

@@ -161,6 +161,41 @@ class AssetPublisher
         return $target === null ? null : self::PUBLISHED_PREFIX . $version . '/' . $relPath;
     }
 
+    /**
+     * The source file of $relPath and of everything it refers to, for a copy of the site served without YesWiki.
+     *
+     * @return array<string, string> instance-relative path => absolute source path, empty when the file exists nowhere
+     */
+    public static function withReferences(string $relPath): array
+    {
+        $found = [];
+        $waiting = [$relPath];
+        while (($next = array_shift($waiting)) !== null) {
+            $source = isset($found[$next]) || !self::isServablePath($next) ? null : self::resolveSourceFile($next);
+            if ($source === null) {
+                continue;
+            }
+            $found[$next] = $source;
+            $extension = strtolower(pathinfo($next, PATHINFO_EXTENSION));
+            if (!in_array($extension, ['css', 'js', 'mjs'], true)) {
+                continue;
+            }
+            $content = (string)@file_get_contents($source);
+            $references = self::referencesIn($content, $extension);
+            if ($extension !== 'css' && preg_match_all('~\bimport\(\s*[\'"](\.[^\'"]+)[\'"]\s*\)~', $content, $dynamic)) {
+                $references = [...$references, ...$dynamic[1]];
+            }
+            foreach ($references as $reference) {
+                $resolved = self::resolveRelative(\dirname($next), $reference);
+                if ($resolved !== null) {
+                    $waiting[] = $resolved;
+                }
+            }
+        }
+
+        return $found;
+    }
+
     /** The stamp appended to the published version: `0` for a set no source has changed under or on a replica, whose program never changes, else the mtime of the last source that did. */
     public static function publishedStamp(): string
     {

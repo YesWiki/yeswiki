@@ -85,6 +85,10 @@
     })
   }
 
+  function isOfThisSite(url) {
+    return new URL(url, window.location.href).origin === window.location.origin
+  }
+
   function addIframeHandlerTo(url) {
     if (/\??.*\/(edit)?iframe(&.*)?/.test(url)) return url
     if (new RegExp(`^${wiki.baseUrl}`).test(url)) return `${url}/iframe`
@@ -198,7 +202,10 @@
       dialog.classList.add('yw-modal__dialog--picture')
       showPicture(modal, opener)
       if (modal.ywGallery.length > 1) addPictureArrows(modal)
-    } else if (opener.getAttribute('data-iframe') === '1') {
+    } else if (
+      opener.getAttribute('data-iframe') === '1' &&
+      !(wiki.staticSite && isOfThisSite(url))
+    ) {
       const iframeUrl = addIframeHandlerTo(url)
       if (!title.textContent) title.textContent = url.substring(0, 128)
       body.innerHTML = `<span class="yw-modal__loading"></span>

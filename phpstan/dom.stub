@@ -1,0 +1,163 @@
+<?php
+
+/** The part of PHP 8.4's \Dom that PageRewriter uses, for an analyser running on PHP 8.3. */
+
+namespace Dom;
+
+abstract class Node
+{
+    public ?Node $parentNode;
+    public ?Element $parentElement;
+    public ?Document $ownerDocument;
+    public int $nodeType;
+    public ?string $textContent;
+
+    /** @var NodeList<Node> */
+    public NodeList $childNodes;
+
+    public function cloneNode(bool $deep = false): Node
+    {
+    }
+
+    public function contains(?Node $other): bool
+    {
+    }
+}
+
+class TokenList
+{
+    public function contains(string $token): bool
+    {
+    }
+
+    public function remove(string ...$tokens): void
+    {
+    }
+}
+
+class Attr extends Node
+{
+    public string $name;
+    public string $value;
+}
+
+/** @implements \IteratorAggregate<string, Attr> */
+class NamedNodeMap implements \IteratorAggregate
+{
+    /** @return \Iterator<string, Attr> */
+    public function getIterator(): \Iterator
+    {
+    }
+}
+
+/**
+ * @template T of Node
+ *
+ * @implements \IteratorAggregate<int, T>
+ */
+class NodeList implements \IteratorAggregate
+{
+    /** @return \Iterator<int, T> */
+    public function getIterator(): \Iterator
+    {
+    }
+}
+
+class Element extends Node
+{
+    public string $localName;
+    public NamedNodeMap $attributes;
+    public TokenList $classList;
+    public string $innerHTML;
+    public ?Element $firstElementChild;
+    public ?Element $nextElementSibling;
+
+    public function matches(string $selectors): bool
+    {
+    }
+
+    public function querySelector(string $selectors): ?Element
+    {
+    }
+
+    /** @return NodeList<Element> */
+    public function querySelectorAll(string $selectors): NodeList
+    {
+    }
+
+    public function append(Node|string ...$nodes): void
+    {
+    }
+
+    public function before(Node|string ...$nodes): void
+    {
+    }
+
+    public function getAttribute(string $qualifiedName): ?string
+    {
+    }
+
+    public function setAttribute(string $qualifiedName, string $value): void
+    {
+    }
+
+    public function hasAttribute(string $qualifiedName): bool
+    {
+    }
+
+    public function removeAttribute(string $qualifiedName): void
+    {
+    }
+
+    public function closest(string $selectors): ?Element
+    {
+    }
+
+    public function remove(): void
+    {
+    }
+
+    public function replaceWith(Node|string ...$nodes): void
+    {
+    }
+
+    public function prepend(Node|string ...$nodes): void
+    {
+    }
+}
+
+class HTMLElement extends Element
+{
+}
+
+abstract class Document extends Node
+{
+    public ?HTMLElement $head;
+    public ?HTMLElement $body;
+    public ?Element $documentElement;
+
+    public function createElement(string $localName): Element
+    {
+    }
+
+    public function querySelector(string $selectors): ?Element
+    {
+    }
+}
+
+final class HTMLDocument extends Document
+{
+
+    public static function createFromString(string $source, int $options = 0, ?string $overrideEncoding = null): HTMLDocument
+    {
+    }
+
+    /** @return NodeList<Element> */
+    public function querySelectorAll(string $selectors): NodeList
+    {
+    }
+
+    public function saveHtml(?Node $node = null): string
+    {
+    }
+}

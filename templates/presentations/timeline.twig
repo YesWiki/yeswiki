@@ -14,7 +14,7 @@
     {% if year != '' and (loop.first or (sorted[loop.index0 - 1].date ? sorted[loop.index0 - 1].date|date('Y') : '') != year) %}
       <h2 class="yw-items__year">{{ year }}</h2>
     {% endif %}
-    <article class="yw-item yw-item--timeline{{ item.image ? ' has-image' : '' }}"{% if item.color %} style="--yw-item-color: {{ item.color }}"{% endif %}>
+    <article data-tag="{{ item.id }}" class="yw-item yw-item--timeline{{ item.image ? ' has-image' : '' }}"{% if item.color %} style="--yw-item-color: {{ item.color }}"{% endif %}>
       <div class="yw-item__marker" aria-hidden="true"></div>
       <div class="yw-item__body">
         {% if item.date %}<time class="yw-item__date" datetime="{{ item.date }}">{{ item.date|moment }}</time>{% endif %}

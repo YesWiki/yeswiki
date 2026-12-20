@@ -9,7 +9,7 @@
 <div class="yw-items yw-items--list{{ accordion ? ' yw-items--accordion' : '' }}">
   {% for item in items %}
     {% if accordion %}
-      <details class="yw-item yw-item--list yw-accordion__item{{ item.image ? ' has-image' : '' }}">
+      <details data-tag="{{ item.id }}" class="yw-item yw-item--list yw-accordion__item{{ item.image ? ' has-image' : '' }}">
         <summary class="yw-accordion__summary yw-item__summary">
           {{ slot.image(item, item.title, 192) }}
           <div class="yw-item__body">
@@ -26,7 +26,7 @@
         </div>
       </details>
     {% else %}
-      <article class="yw-item yw-item--list{{ item.image ? ' has-image' : '' }}">
+      <article data-tag="{{ item.id }}" class="yw-item yw-item--list{{ item.image ? ' has-image' : '' }}">
         {{ slot.image(item, item.title, 192) }}
         <div class="yw-item__body">
           {{ slot.badge(item) }}

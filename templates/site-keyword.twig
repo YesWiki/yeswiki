@@ -1,0 +1,13 @@
+{# The page an exported site gives a keyword: the contents that carry it. #}
+{{ include_css('styles/yw-entries.css') }}
+<h1>{{ pages|length > 1 ? pages|length ~ ' ' ~ _t('TAGS_PAGES') : _t('TAGS_ONE_PAGE') }} {{ _t('TAGS_CONTAINING_TAG') }} : {{ keyword }}</h1>
+<div class="yw-items yw-items--list">
+  {% for page in pages %}
+    <article class="yw-item yw-item--list">
+      <div class="yw-item__body">
+        <a class="yw-item__title" href="{{ page.url }}">{{ page.title }}</a>
+        {% if page.summary %}<div class="yw-item__description">{{ page.summary }}</div>{% endif %}
+      </div>
+    </article>
+  {% endfor %}
+</div>

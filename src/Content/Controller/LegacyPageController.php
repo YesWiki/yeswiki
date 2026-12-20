@@ -9,6 +9,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use YesWiki\Content\Entity\RetiredPages;
 use YesWiki\Content\Service\PageManager;
 use YesWiki\Core\YesWikiController;
+use YesWiki\Core\YesWikiKernel;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\ShareLinks;
 use YesWiki\Kernel\Exception\ExitException;
@@ -67,7 +68,11 @@ class LegacyPageController extends YesWikiController
         } catch (ExitException $th) {
             ob_end_clean();
 
-            return $this->toResponse(\YesWiki\Core\YesWikiKernel::isCli() ? '' : $th->getMessage(), $boosted);
+            if (YesWikiKernel::isCli() && $th->location !== null) {
+                return new Response('', Response::HTTP_FOUND, ['Location' => $th->location]);
+            }
+
+            return $this->toResponse(YesWikiKernel::isCli() ? '' : $th->getMessage(), $boosted);
         }
 
         return $this->toResponse((string)ob_get_clean(), $boosted);

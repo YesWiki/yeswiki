@@ -16,7 +16,7 @@
     </thead>
     <tbody>
       {% for item in items %}
-        <tr>
+        <tr data-tag="{{ item.id }}">
           <td>{{ slot.badge(item) }}{{ slot.title(item, params) }}</td>
           {% if items|filter(i => i.subtitle)|length %}<td>{{ item.subtitle }}</td>{% endif %}
           {% if items|filter(i => i.date)|length %}

@@ -29,6 +29,7 @@ use YesWiki\Content\Service\FormPropertiesService;
 use YesWiki\Content\Service\ListIndex;
 use YesWiki\Content\Service\TemplateDataFactory;
 use YesWiki\Core\YesWikiAction;
+use YesWiki\Core\YesWikiRuntime;
 use YesWiki\Federation\Service\EntryOrigin;
 use YesWiki\Files\Service\AttachedFilePaths;
 use YesWiki\Files\Service\ImageResizer;
@@ -625,7 +626,7 @@ class EntryListAction extends YesWikiAction implements AliasesPerformable, Regis
                 return [$storage->url($thumbnail), null];
             }
             $relative = substr($path, strlen($uploads) + 1);
-            if (str_contains($relative, '/')) {
+            if (str_contains($relative, '/') || $this->isExported()) {
                 $resized = $resizer->cached($path, (string)$width, (string)$height, $mode);
 
                 return [$storage->url($resized !== '' ? $resized : $path), null];
@@ -1682,6 +1683,9 @@ class EntryListAction extends YesWikiAction implements AliasesPerformable, Regis
             ? $entries
             : $bazarListService->getEntries(['keywords' => $this->arguments['fixedKeywords']] + $this->arguments, $vForms);
         $filters = $bazarListService->getFilters($this->arguments, $facetScope, $vForms, true, $entries);
+        if ($this->isExported()) {
+            unset($filters['owner'], $filters['user']);
+        }
         $entries = $bazarListService->filterEntriesOnFacets($entries, null, $filters);
 
         $listIndex = $this->getService(ListIndex::class)->next();
@@ -1691,6 +1695,7 @@ class EntryListAction extends YesWikiAction implements AliasesPerformable, Regis
 
         $sortOptions = $this->sortOptions();
         $showToolbar = !empty($this->arguments['search']) || $sortOptions !== [];
+        $browserIndex = $this->isExported() ? $this->browserIndex($entries, $filters, $sortOptions, $showToolbar) : null;
         $query = $this->getRequest()->query;
 
         return $this->render('@core/entries/index.twig', [
@@ -1711,7 +1716,82 @@ class EntryListAction extends YesWikiAction implements AliasesPerformable, Regis
             'selectedID' => $this->arguments['selectedID'] ?? null,
             'facet' => $this->getRequest()->query->all()['facet'] ?? null,
             'facetForm' => $this->facetForm($showToolbar),
+            'browserIndex' => $browserIndex,
         ]);
+    }
+
+    /** Whether the list is drawn for an export, where no server answers its filters. */
+    private function isExported(): bool
+    {
+        return $this->getRequest()->attributes->getBoolean(YesWikiRuntime::STATIC_SITE);
+    }
+
+    /**
+     * What entry-list-browser.js filters, sorts and pages the list with; null when the list offers nothing to change.
+     *
+     * @param list<array<string, mixed>>                $entries
+     * @param array<array-key, array<string, mixed>>    $filters
+     * @param list<array{value: string, label: string}> $sortOptions
+     *
+     * @return array<string, mixed>|null
+     */
+    private function browserIndex(array $entries, array $filters, array $sortOptions, bool $showToolbar): ?array
+    {
+        $perPage = max(0, (int)($this->arguments['pagination'] ?? 0));
+        $this->arguments['pagination'] = null;
+        if ($filters === [] && !$showToolbar && ($perPage === 0 || count($entries) <= $perPage)) {
+            return null;
+        }
+        $searched = array_values(array_diff(
+            array_unique([...$this->arguments['searchfields'], PageBody::TITLE, 'bf_titre']),
+            ['owner', 'user']
+        ));
+        $this->getService(AssetRegistry::class)->addJsFile('javascripts/entry-list-browser.js');
+        $index = $this->getService(BazarListService::class)->browserIndex(
+            $entries,
+            $filters,
+            array_column($sortOptions, 'value'),
+            fn (array $entry): string => empty($this->arguments['search']) ? '' : $this->searchedText($entry, $searched)
+        );
+
+        return $index + [
+            'perPage' => $perPage,
+            'pagesShown' => $this->configuredDelta(),
+            'labels' => [
+                'previous' => _t('BAZ_PRECEDENT'),
+                'next' => _t('BAZ_SUIVANT'),
+                'one' => _t('BAZ_FICHE_CORRESPONDANT_FILTRES'),
+                'many' => _t('BAZ_FICHES_CORRESPONDANTES_FILTRES'),
+                'none' => _t('BAZ_NO_RESULT'),
+                'count' => _t('BAZ_IL_Y_A') . ' %d ' . _t('BAZ_FICHES'),
+                'countOne' => _t('BAZ_IL_Y_A') . ' %d ' . _t('BAZ_FICHE'),
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $entry
+     * @param list<string>         $fields
+     */
+    private function searchedText(array $entry, array $fields): string
+    {
+        $words = [];
+        foreach ($fields as $field) {
+            $value = $entry[$field] ?? null;
+            $choices = $this->fieldOf($entry, $field);
+            if ($choices instanceof EmailField) {
+                continue;
+            }
+            if (is_scalar($value)) {
+                $words[] = strip_tags((string)$value);
+            }
+            if ($choices instanceof EnumField && !empty($value)) {
+                $held = is_array($value) ? array_map('strval', $value) : explode(',', (string)$value);
+                array_push($words, ...array_values(array_map('strval', array_intersect_key($choices->getOptions(), array_flip($held)))));
+            }
+        }
+
+        return implode(' ', array_unique(array_filter($words, static fn (string $word): bool => $word !== '')));
     }
 
     /** @return array{0?: string, 1?: string} the field and order a `sort=field:order` query asks for */
@@ -1786,7 +1866,7 @@ class EntryListAction extends YesWikiAction implements AliasesPerformable, Regis
         $this->arguments['template'] = $templateName;
         $data = [];
         $data['entries'] = $entries;
-        $data['resultsInfo'] = $showNumEntries ? '<div class="alert alert-info">' . _t('BAZ_IL_Y_A') . ' ' . count($data['entries']) . ' ' . (count($data['entries']) <= 1 ? _t('BAZ_FICHE') : _t('BAZ_FICHES')) . '</div>' : '';
+        $data['resultsInfo'] = $showNumEntries ? '<div class="alert alert-info"' . ($this->isExported() ? ' data-yw-list-count' : '') . '>' . _t('BAZ_IL_Y_A') . ' ' . count($data['entries']) . ' ' . (count($data['entries']) <= 1 ? _t('BAZ_FICHE') : _t('BAZ_FICHES')) . '</div>' : '';
         $data['params'] = $this->arguments;
         $data['pager_links'] = '';
         $data['filters'] = $filters;

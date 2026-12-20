@@ -121,6 +121,7 @@
       scroller.append(table)
     }
     const allRows = Array.from(tbody.rows)
+    Object.assign(table, { ywRows: allRows })
     const headerCells = table.tHead ? Array.from(table.tHead.rows[0].cells) : []
 
     let pageSize =
@@ -260,10 +261,16 @@
     })
 
     function render() {
-      let rows = allRows.filter((row) => rowMatches(row, searchTerm))
+      let rows = allRows.filter(
+        (row) =>
+          !row.hasAttribute('data-yw-list-hidden') &&
+          rowMatches(row, searchTerm),
+      )
 
       if (sortCol !== null) {
         rows = rows.slice().sort((a, b) => compareRows(a, b, sortCol, sortDir))
+      } else if (rows.some((row) => row.dataset.ywListRank)) {
+        rows.sort((a, b) => a.dataset.ywListRank - b.dataset.ywListRank)
       }
 
       const totalPages = noPaginate

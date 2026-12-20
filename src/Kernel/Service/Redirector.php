@@ -12,7 +12,8 @@ class Redirector
     public function redirect(string $url): never
     {
         header("Location: $url");
-        $this->terminate();
+
+        throw new ExitException('', $url);
     }
 
     /** End the request, optionally emitting $message (historic Wiki::exit()). */

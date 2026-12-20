@@ -1470,6 +1470,61 @@ wiki avec les valeurs de son `.env` ; à chaque démarrage, il le migre vers la
 version de l'image avant de le servir. Le `README.md` de ce dossier dit comment
 le mettre à jour et vérifier la signature d'une image.
 
+## Exporter un site statique
+
+`site:export` écrit dans un dossier ce qu'un visiteur non connecté lit du wiki :
+les pages et les fiches publiques, avec leur thème et leurs fichiers. N'importe
+quel serveur web peut servir ce dossier.
+
+```bash
+./yeswicli site:export /srv/mon-site --url https://www.exemple.org
+```
+
+Le site exporté vit seul. Il ne contient aucun lien vers le wiki, et vous pouvez
+couper le wiki sans rien casser. La commande demande PHP 8.4.
+
+Relancez-la sur le même dossier pour le mettre à jour. Elle n'écrit que ce qui a
+changé et retire les pages supprimées ou devenues privées. Elle refuse un dossier
+qui contient autre chose qu'un export. Si une page ne s'affiche pas, la commande
+la nomme, garde sa dernière version et rend un code de sortie non nul.
+
+### L'adresse publique
+
+`--url` est l'adresse où le site sera servi. Les flux RSS, `sitemap.xml`, les liens
+canoniques et les QR codes ont besoin d'elle. Sans `--url`, ils manquent et la
+commande le dit.
+
+### Ce que le site garde
+
+- Les langues. La langue par défaut du wiki est à la racine, les autres dans `/en/`,
+  `/es/`, etc. Seules celles de `other_languages` sont exportées.
+- Les mots-clés. Chacun a sa page dans `/keywords/`, avec les contenus publics qui le
+  portent.
+- Les flux RSS. `feed.xml` donne les derniers changements, `feeds/form-3.xml` les
+  fiches du formulaire 3. Ils ne nomment pas les auteurs.
+- Les listes de fiches. Les filtres, la recherche dans la liste, le tri et la
+  pagination marchent dans le navigateur. Les cartes et les calendriers suivent les
+  filtres et ouvrent leurs fiches.
+
+Un site statique ne calcule rien. Une liste limitée aux événements à venir montre
+ceux qui l'étaient le jour de l'export. Relancez la commande chaque nuit si vous en
+avez.
+
+### Ce que le site perd
+
+La connexion, les formulaires, les commentaires, les réactions, l'export PDF, la
+recherche dans tout le wiki et les exports CSV, JSON et iCal disparaissent, avec
+leurs boutons. Une page qui ne contient qu'un formulaire n'est pas exportée, et la
+commande en donne la liste. Un lien vers une page privée devient du texte.
+
+Si un auteur a écrit l'adresse du wiki dans son texte, l'export la remplace par
+celle du site quand la page y est. Sinon il la laisse et vous la signale.
+
+### Servir le dossier
+
+Le serveur doit répondre `index.html` pour un dossier et `404.html` pour une page
+absente. Les anciennes adresses, comme `/?MaPage`, mènent à la page exportée.
+
 ## Derrière un proxy, et sur plusieurs serveurs
 
 ### Le proxy qui termine le HTTPS

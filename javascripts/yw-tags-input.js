@@ -163,6 +163,11 @@
     )
   }
 
+  document.addEventListener('yw:tags-add', (e) => {
+    const widget = widgetOf(e.target)
+    if (widget) addTag(widget, e.detail, staticOptions(widget)?.[e.detail])
+  })
+
   document.addEventListener('htmx:afterRequest', (e) => {
     const input = e.target.closest('[data-yw-tag-input-search]')
     if (!input || !e.detail.successful) return

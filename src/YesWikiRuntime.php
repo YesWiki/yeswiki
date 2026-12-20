@@ -80,6 +80,9 @@ LanguageService::getInstance()->initialize();
 /** The per-request runtime: bootstraps configuration, extensions, the DI container and languages, then dispatches the request (historic YesWiki\Wiki, ticket 08 -- every service responsibility it used to carry now lives in a real service; what remains here is kernel lifecycle and dispatch). */
 class YesWikiRuntime
 {
+    /** The request attribute that says a page is rendered to be exported, and cannot count on a server. */
+    public const STATIC_SITE = '_static_site';
+
     /** @var array<string, mixed> */
     public $config;
 
@@ -120,6 +123,8 @@ class YesWikiRuntime
     private ?string $settingsVersion = null;
 
     private ?string $followedVersion = null;
+
+    private ?string $servedAt = null;
 
     /** @var array<string, mixed> */
     private array $compiledParameters = [];
@@ -448,6 +453,11 @@ class YesWikiRuntime
     /** @return void */
     private function runSpecialPages()
     {
+        $this->specialPageResponse()->send();
+    }
+
+    private function specialPageResponse(): Response
+    {
         if ($_SERVER['REQUEST_METHOD'] == 'POST' || $_SERVER['REQUEST_METHOD'] == 'PUT' || $_SERVER['REQUEST_METHOD'] == 'PATCH') {
             if (empty($_POST)) {
                 $rawBody = file_get_contents('php://input');
@@ -507,7 +517,145 @@ class YesWikiRuntime
         if (!empty($rawOutput)) {
             $this->foldRawOutputInto($response, $rawOutput);
         }
-        $response->send();
+
+        return $response;
+    }
+
+    /**
+     * What a visitor with no account, cookie or share link gets for `Tag`, `Tag/method` or `api/...`, whoever this process acts for.
+     *
+     * @param array<string, string>                    $query
+     * @param (callable(callable(): Response): T)|null $around runs while the visit lasts, and is given what answers it
+     *
+     * @template T
+     *
+     * @return ($around is null ? Response : T)
+     */
+    public function visit(string $route, array $query = [], ?callable $around = null): mixed
+    {
+        return $this->asVisitor($route, $query, $around ?? static fn (callable $answer): Response => $answer());
+    }
+
+    /**
+     * Runs $what with the wiki answering at another address, as it will once exported.
+     *
+     * @template T
+     *
+     * @param callable(): T $what
+     *
+     * @return T
+     */
+    public function servedAt(string $baseUrl, callable $what): mixed
+    {
+        $before = [$this->servedAt, (string)$this->config['base_url'], $this->config['rewrite_mode'] ?? false];
+        $this->servedAt = $baseUrl;
+        $this->answerAt($baseUrl, false);
+        try {
+            return $what();
+        } finally {
+            [$this->servedAt, $baseUrl, $rewriteMode] = $before;
+            $this->answerAt($baseUrl, $rewriteMode);
+        }
+    }
+
+    private function answerAt(string $baseUrl, mixed $rewriteMode): void
+    {
+        $address = ['base_url' => $baseUrl, 'rewrite_mode' => $rewriteMode];
+        $bag = $this->services->get(ParameterBagInterface::class);
+        if ($bag instanceof ParameterBag) {
+            $bag->add($address);
+        }
+        $this->config = $address + $this->config;
+    }
+
+    /**
+     * @param array<string, string>                 $query
+     * @param callable(callable(): Response): mixed $around
+     */
+    private function asVisitor(string $route, array $query, callable $around): mixed
+    {
+        $globals = [$_GET, $_POST, $_COOKIE, $_REQUEST, $_FILES, $_SERVER];
+        $tagBefore = (string)$this->service(PageContext::class)->getTag();
+        $methodBefore = (string)$this->service(PageContext::class)->getRawMethod();
+        [$_GET, $_POST, $_COOKIE, $_REQUEST, $_FILES] = [['wiki' => $route] + $query, [], [], $query, []];
+        $this->followStoredSettings();
+        $_SERVER = $this->serverOfAVisit($route, $query);
+
+        try {
+            return $this->service(AuthenticationService::class)->runAs('', function () use ($route, $around): mixed {
+                $this->service(RequestScope::class)->startNewRequest();
+                $this->readThisRequest();
+
+                $pageContext = $this->service(PageContext::class);
+                $tag = (string)$pageContext->getTag();
+                $method = trim((string)$pageContext->getRawMethod()) ?: 'show';
+                $pageContext->setMethod($method);
+                $pageContext->setRequestedTag($tag);
+                $this->applyPreferredLanguage();
+
+                $request = $this->service(CurrentRequest::class)->get();
+                $request->attributes->set(self::STATIC_SITE, $this->servedAt !== null);
+
+                return $around(function () use ($route, $request, $tag, $method): Response {
+                    if (ReservedTags::isReserved($route)) {
+                        return $this->specialPageResponse();
+                    }
+                    $request->attributes->set('_controller', LegacyPageController::class);
+                    $request->attributes->set('_tag', $tag);
+                    $request->attributes->set('_method', $method);
+
+                    return $this->handleWithHttpKernel($request);
+                });
+            });
+        } finally {
+            [$_GET, $_POST, $_COOKIE, $_REQUEST, $_FILES, $_SERVER] = $globals;
+            $this->service(RequestScope::class)->startNewRequest();
+            $this->request = Request::createFromGlobals();
+            $this->service(CurrentRequest::class)->replace($this->request);
+            $this->service(PageContext::class)->setTag($tagBefore);
+            $this->service(PageContext::class)->setMethod($methodBefore);
+        }
+    }
+
+    /**
+     * The server variables a browser asking this wiki for $route would set.
+     *
+     * @param array<string, string> $query
+     *
+     * @return array<string, mixed>
+     */
+    private function serverOfAVisit(string $route, array $query): array
+    {
+        $base = parse_url((string)$this->config['base_url']) ?: [];
+        $host = (string)($base['host'] ?? 'localhost');
+        $port = isset($base['port']) ? (int)$base['port'] : null;
+        $https = ($base['scheme'] ?? 'http') === 'https';
+        $folder = rtrim((string)preg_replace('~/index\.php$~', '', (string)($base['path'] ?? '')), '/');
+        $path = implode('/', array_map('rawurlencode', explode('/', $route)));
+        $parameters = http_build_query($query);
+        $rewrites = !empty($this->config['rewrite_mode']);
+        $queryString = $rewrites ? $parameters : $path . ($parameters === '' ? '' : '&' . $parameters);
+
+        $kept = array_filter(
+            $_SERVER,
+            static fn (string|int $name): bool => preg_match('/^(HTTP_|PHP_AUTH|AUTH_|REMOTE_|REDIRECT_|CONTENT_)/', (string)$name) !== 1,
+            ARRAY_FILTER_USE_KEY
+        );
+
+        return [
+            'REQUEST_METHOD' => 'GET',
+            'REQUEST_URI' => $folder . '/' . ($rewrites ? $path . ($queryString === '' ? '' : '?' . $queryString) : '?' . $queryString),
+            'QUERY_STRING' => $queryString,
+            'SCRIPT_NAME' => $folder . '/index.php',
+            'PHP_SELF' => $folder . '/index.php',
+            'HTTP_HOST' => $host . ($port === null ? '' : ':' . $port),
+            'HTTP_ACCEPT' => 'text/html',
+            'HTTP_USER_AGENT' => 'YesWiki site:export',
+            'SERVER_NAME' => $host,
+            'SERVER_PORT' => (string)($port ?? ($https ? 443 : 80)),
+            'HTTPS' => $https ? 'on' : 'off',
+            'REMOTE_ADDR' => '127.0.0.1',
+        ] + $kept;
     }
 
     /** A routed screen refusing whoever asked for it. */
@@ -726,6 +874,10 @@ class YesWikiRuntime
             }
         }
 
+        if (YesWikiKernel::isCli() && $th->location !== null) {
+            return new Response('', Response::HTTP_FOUND, ['Location' => $th->location]);
+        }
+
         return new Response(YesWikiKernel::isCli() ? '' : $th->getMessage());
     }
 
@@ -886,6 +1038,9 @@ class YesWikiRuntime
         }
         $this->config = $this->withSignInProviders($parameters);
         $this->followedVersion = $version;
+        if ($this->servedAt !== null) {
+            $this->answerAt($this->servedAt, false);
+        }
     }
 
     /**

@@ -90,7 +90,7 @@ class TagsField extends EnumField
             sort($tags);
             $tags = array_map(fn ($tag) => [
                 'label' => $tag,
-                'url' => $this->getService(UrlFormatter::class)->href('', 'search', ['tags' => trim($tag)]),
+                'url' => $this->getService(UrlFormatter::class)->href('', 'search', ['tags' => trim($tag)], false),
             ], $tags);
 
             return $this->render('@core/fields/tags.twig', [

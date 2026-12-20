@@ -5,12 +5,17 @@ namespace YesWiki\Kernel\Service;
 /**
  * The stack of pages being included into one another ({{include}}, handlers rendering other pages).
  */
-class InclusionStack
+class InclusionStack implements RequestScopedState
 {
     /**
      * @var list<string>
      */
     protected $inclusions = [];
+
+    public function startNewRequest(): void
+    {
+        $this->inclusions = [];
+    }
 
     /**
      * Push the page whose inclusion begins.

@@ -11,6 +11,9 @@
 } %}
 
 <div id="{{ rootId }}" class="yw-entry-list">
+  {% if browserIndex|default(null) %}
+    <script type="application/json" class="yw-entry-list__index">{{ browserIndex|json_encode(constant('JSON_HEX_TAG') b-or constant('JSON_HEX_AMP') b-or constant('JSON_UNESCAPED_UNICODE') b-or constant('JSON_UNESCAPED_SLASHES'))|raw }}</script>
+  {% endif %}
   {% if showToolbar %}
     {% set formChoice %}
       {% if forms|length > 1 %}

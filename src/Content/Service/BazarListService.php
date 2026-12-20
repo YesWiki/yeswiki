@@ -472,6 +472,43 @@ class BazarListService
     }
 
     /**
+     * What a browser needs to filter and sort these entries without the wiki: no field is in it that a facet or a search does not already show.
+     *
+     * @param list<array<string, mixed>>             $entries
+     * @param array<array-key, array<string, mixed>> $filters as getFilters() built them
+     * @param list<string>                           $sorts   `field:asc` or `field:desc`
+     * @param callable(array<string, mixed>): string $textOf  the text a search looks into
+     *
+     * @return array{entries: list<array{tag: string, form: string, text: string, facets: array<string, list<string>>}>, orders: array<string, list<int>>}
+     */
+    public function browserIndex(array $entries, array $filters, array $sorts, callable $textOf): array
+    {
+        $index = [];
+        foreach ($entries as $entry) {
+            $facets = [];
+            foreach ($filters as $filter) {
+                $propName = (string)$filter['propName'];
+                $facets[$propName] = self::withAncestors($this->entryValues($entry, $propName), self::ancestorsOf($filter['nodes']));
+            }
+            $index[] = [
+                'tag' => (string)($entry['tag'] ?? ''),
+                'form' => (string)($entry['form_id'] ?? ''),
+                'text' => $textOf($entry),
+                'facets' => $facets,
+            ];
+        }
+        $orders = [];
+        foreach ($sorts as $sort) {
+            [$field, $order] = explode(':', $sort, 2);
+            $sorted = $entries;
+            uasort($sorted, $this->buildFieldSorter($order, $field));
+            $orders[$sort] = array_keys($sorted);
+        }
+
+        return ['entries' => $index, 'orders' => $orders];
+    }
+
+    /**
      * @param array<array-key, array<string, mixed>> $nodes
      * @param list<string>                           $chain
      *

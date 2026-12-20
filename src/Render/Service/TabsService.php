@@ -3,8 +3,9 @@
 namespace YesWiki\Render\Service;
 
 use YesWiki\Content\Field\TabsField;
+use YesWiki\Kernel\Service\RequestScopedState;
 
-class TabsService
+class TabsService implements RequestScopedState
 {
     public const DEFAULT_DATA = [
         'titles' => [],
@@ -34,6 +35,11 @@ class TabsService
     protected array $states;
 
     public function __construct()
+    {
+        $this->startNewRequest();
+    }
+
+    public function startNewRequest(): void
     {
         $this->nextPrefix = 1;
         $this->stack = [];

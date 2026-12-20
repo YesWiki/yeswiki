@@ -5,6 +5,11 @@ namespace YesWiki\Kernel\Exception;
 /** `Redirector::redirect()` and `terminate()` unwinding: the request is over, and this is not an error. */
 class ExitException extends \Exception
 {
+    public function __construct(string $message = '', public readonly ?string $location = null)
+    {
+        parent::__construct($message);
+    }
+
     /**
      * The ExitException inside a throwable, however deeply it was wrapped, or null.
      *

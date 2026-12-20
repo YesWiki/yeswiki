@@ -16,7 +16,7 @@
 <div class="yw-items yw-items--card{{ style in ['square', 'horizontal'] ? ' yw-items--' ~ style : '' }}{{ lines > 0 ? ' yw-items--clamped' : '' }}"
      style="--yw-item-columns: {{ columns }}; --yw-item-image-fit: {{ imagefit == 'contain' ? 'contain' : 'cover' }}{{ lines > 0 ? '; --yw-item-lines: ' ~ lines : '' }}">
   {% for item in items %}
-    <article class="yw-item yw-item--card{{ item.image ? ' has-image' : '' }}{{ item.footer ? ' has-footer' : '' }}{{ bordered and item.color ? ' yw-item--colored' : '' }}"{% if bordered and item.color %} style="--yw-item-color: {{ item.color }}"{% endif %}>
+    <article class="yw-item yw-item--card{{ item.image ? ' has-image' : '' }}{{ item.footer ? ' has-footer' : '' }}{{ bordered and item.color ? ' yw-item--colored' : '' }}"{% if bordered and item.color %} style="--yw-item-color: {{ item.color }}"{% endif %} data-tag="{{ item.id }}">
       {% if item.image %}
         <div class="yw-item__visual">
           {{ slot.image(item, item.title, cardWidth) }}

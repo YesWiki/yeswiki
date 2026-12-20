@@ -107,3 +107,7 @@ parameters:
     stubFiles:
         - symfony-container.stub
         - phpcas.stub
+
+    # \Dom arrived in PHP 8.4 and the analysed platform is 8.3: SiteExporter checks for it.
+    scanFiles:
+        - dom.stub
