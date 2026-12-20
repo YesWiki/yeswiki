@@ -183,4 +183,24 @@ class ComponentSettingsTest extends YesWikiTestCase
             }
         }
     }
+
+    /** A card asks how it wears its colour once a colour field is chosen; the other shapes never do. */
+    public function testACardAsksHowItWearsItsColour(): void
+    {
+        $asked = function (string $tag): bool {
+            $found = $this->settings()->fromTag($tag);
+            $this->assertNotNull($found);
+            foreach ($this->settings()->view($found['component'], $found['state'], true)['panels'] as $panel) {
+                if (isset($panel['settings']['colorstyle'])) {
+                    return $panel['settings']['colorstyle']['visible'];
+                }
+            }
+
+            return false;
+        };
+
+        $this->assertTrue($asked('entrylist id="2" template="card" colorfield="bf_type"'));
+        $this->assertFalse($asked('entrylist id="2" template="card"'));
+        $this->assertFalse($asked('entrylist id="2" template="list" colorfield="bf_type"'));
+    }
 }

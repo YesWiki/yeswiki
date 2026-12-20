@@ -66,7 +66,33 @@ class PresentationComponents implements ProvidesComponents
         return $component
             ->settings(...self::foldIn($sources, 'settings'))
             ->settings(...self::shapeSettings($id))
-            ->settings(...self::foldIn($sources, 'selection'));
+            ->settings(...self::withColorStyle($id, self::foldIn($sources, 'selection')));
+    }
+
+    /**
+     * The same settings, a card's colour field being followed by how the card wears that colour.
+     *
+     * @param list<Setting> $settings
+     *
+     * @return list<Setting>
+     */
+    private static function withColorStyle(string $id, array $settings): array
+    {
+        $completed = [];
+        foreach ($settings as $setting) {
+            $completed[] = $setting;
+            if ($id === 'card' && $setting->name() === 'colorfield') {
+                $completed[] = Setting::choice('colorstyle', [
+                    'pellet' => _t('PRESENTATION_COLOR_PELLET'),
+                    'border' => _t('PRESENTATION_COLOR_BORDER'),
+                ])
+                    ->label(_t('PRESENTATION_COLOR_STYLE'))
+                    ->default('pellet')
+                    ->showIf(['colorfield' => 'notNull']);
+            }
+        }
+
+        return $completed;
     }
 
     /**

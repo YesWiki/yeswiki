@@ -417,7 +417,7 @@ class EntryListAction extends YesWikiAction implements AliasesPerformable, Regis
                 badgeDate: $badgeDate,
                 imageResize: $imageResize,
                 color: $this->itemColor($entry),
-                icon: $this->itemIcon($entry),
+                icon: $this->itemIcons($entry),
                 entry: $entry,
             );
         }
@@ -463,6 +463,22 @@ class EntryListAction extends YesWikiAction implements AliasesPerformable, Regis
         );
 
         return $color === '' ? null : $color;
+    }
+
+    /**
+     * The icon of every value the entry holds in its icon field.
+     *
+     * @param array<string, mixed> $entry
+     */
+    private function itemIcons(array $entry): ?string
+    {
+        $field = (string)($this->arguments['iconfield'] ?? '');
+        if ($field === '') {
+            return null;
+        }
+        $icons = $this->getService(EntryDisplay::class)->iconsForEntry($field, $this->shownValues($entry, $field));
+
+        return $icons === [] ? null : implode(' ', $icons);
     }
 
     /** @param array<string, mixed> $entry */

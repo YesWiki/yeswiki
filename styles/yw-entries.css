@@ -361,6 +361,11 @@ a.yw-item__title:focus-visible {
   color: var(--yw-text);
 }
 
+.yw-item--colored {
+  border-inline-start: 5px solid var(--yw-item-color);
+  background: color-mix(in srgb, var(--yw-item-color) 7%, var(--yw-surface));
+}
+
 .yw-item--card .yw-item__image {
   width: 100%;
   aspect-ratio: 3 / 2;

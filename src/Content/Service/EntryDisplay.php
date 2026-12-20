@@ -153,18 +153,41 @@ class EntryDisplay
      */
     public function iconForEntry(?string $field, array $entry, mixed $default = ''): mixed
     {
-        $node = $this->listNodeFor($field, $entry);
-        $icon = is_array($node['icon'] ?? null) ? $node['icon'] : null;
-        if ($icon === null) {
-            return $default;
+        return $this->nodeIcon($this->listNodeFor($field, $entry)) ?? $default;
+    }
+
+    /**
+     * The icon of each value an entry holds in one field, named by the value's label; a value with no icon is left out.
+     *
+     * @param array<string, mixed> $entry
+     *
+     * @return list<string>
+     */
+    public function iconsForEntry(string $field, array $entry): array
+    {
+        $icons = [];
+        foreach (array_unique(self::valuesOf($entry, $field)) as $value) {
+            $node = $this->listNodeFor($field, [$field => $value, 'form_id' => $entry['form_id'] ?? null]);
+            $icon = $this->nodeIcon($node);
+            if ($icon === null) {
+                continue;
+            }
+            $label = htmlspecialchars((string)($node['label'] ?? $value), ENT_QUOTES);
+            $icons[] = '<span class="yw-item__icon" role="img" aria-label="' . $label . '" title="' . $label . '">' . $icon . '</span>';
         }
 
-        $rendered = $this->services->get(TemplateEngine::class)->renderNodeIcon(
+        return $icons;
+    }
+
+    /** @param array<string, mixed>|null $node */
+    private function nodeIcon(?array $node): ?string
+    {
+        $icon = is_array($node['icon'] ?? null) ? $node['icon'] : null;
+
+        return $icon === null ? null : $this->services->get(TemplateEngine::class)->renderNodeIcon(
             (string)($icon['source'] ?? ''),
             (string)($icon['value'] ?? '')
         );
-
-        return $rendered ?? $default;
     }
 
     /**

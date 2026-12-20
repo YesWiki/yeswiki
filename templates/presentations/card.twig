@@ -10,11 +10,13 @@
 {% set columns = style == 'horizontal' ? min(columns, 2) : columns %}
 {% set imagefit = params.imagefit|default(params.imgstyle|default('cover')) %}
 {% set lines = params.lines|default('')|number_format %}
+{% set bordered = params.colorstyle|default('') == 'border' and params.colorfield|default('') %}
+{% set titleParams = bordered ? params|merge({ colorfield: '' }) : params %}
 {% set cardWidth = (1170 / columns)|round(0, 'ceil') * 2 %}
 <div class="yw-items yw-items--card{{ style in ['square', 'horizontal'] ? ' yw-items--' ~ style : '' }}{{ lines > 0 ? ' yw-items--clamped' : '' }}"
      style="--yw-item-columns: {{ columns }}; --yw-item-image-fit: {{ imagefit == 'contain' ? 'contain' : 'cover' }}{{ lines > 0 ? '; --yw-item-lines: ' ~ lines : '' }}">
   {% for item in items %}
-    <article class="yw-item yw-item--card{{ item.image ? ' has-image' : '' }}{{ item.footer ? ' has-footer' : '' }}">
+    <article class="yw-item yw-item--card{{ item.image ? ' has-image' : '' }}{{ item.footer ? ' has-footer' : '' }}{{ bordered and item.color ? ' yw-item--colored' : '' }}"{% if bordered and item.color %} style="--yw-item-color: {{ item.color }}"{% endif %}>
       {% if item.image %}
         <div class="yw-item__visual">
           {{ slot.image(item, item.title, cardWidth) }}
@@ -23,7 +25,7 @@
       {% endif %}
       <div class="yw-item__body">
         {% if not item.image %}{{ slot.badge(item) }}{% endif %}
-        {{ slot.title(item, params) }}
+        {{ slot.title(item, titleParams) }}
         {{ slot.meta(item) }}
         {% if item.description %}<div class="yw-item__description">{{ item.description|raw }}</div>{% endif %}
         {{ slot.cta(item, params) }}

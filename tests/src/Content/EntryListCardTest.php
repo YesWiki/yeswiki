@@ -45,8 +45,9 @@ class EntryListCardTest extends YesWikiTestCase
         $this->writeFile('files/' . self::IMAGE, (string)ob_get_clean());
 
         $wiki->services->get(ListManager::class)->create('Types d\'activité', [
-            ['id' => 'form', 'label' => 'Formation'],
-            ['id' => 'conf', 'label' => 'Conférence'],
+            ['id' => 'form', 'label' => 'Formation', 'icon' => ['source' => 'emoji', 'value' => '🎓']],
+            ['id' => 'conf', 'label' => 'Conférence "ouverte"', 'icon' => ['source' => 'emoji', 'value' => '🎤']],
+            ['id' => 'rien', 'label' => 'Sans picto'],
         ], self::LIST_ID);
 
         $wiki->services->get(FormManager::class)->create([
@@ -175,6 +176,37 @@ class EntryListCardTest extends YesWikiTestCase
 
         $this->assertStringNotContainsString('class="pellet"', $this->render('title=bf_titre'), 'no colour field, no pellet');
         $this->assertStringNotContainsString('class="pellet"', $this->render('title=bf_titre', ['color' => 'darkred']), 'the colour of every marker is not worth a pellet on every card');
+    }
+
+    public function testTheColourMayBeTheBorderOfTheCardInsteadOfAPellet(): void
+    {
+        $this->serveIn('fr');
+        $colour = ['colorfield' => 'bf_type_act', 'color' => '#c0ffee=form'];
+
+        $html = $this->render('title=bf_titre', $colour + ['colorstyle' => 'border']);
+        $this->assertMatchesRegularExpression('#<article class="[^"]*yw-item--colored" style="--yw-item-color: \#c0ffee"#', $html);
+        $this->assertStringNotContainsString('class="pellet"', $html, 'the border stands for the pellet');
+
+        $this->assertStringNotContainsString('yw-item--colored', $this->render('title=bf_titre', $colour), 'the pellet stays the default');
+        $this->assertStringNotContainsString('yw-item--colored', $this->render('title=bf_titre', ['colorstyle' => 'border', 'color' => 'red']), 'no colour field, no border');
+        $list = $this->render('title=bf_titre', $colour + ['colorstyle' => 'border', 'template' => 'list']);
+        $this->assertStringContainsString('class="pellet"', $list, 'a list has no card to colour');
+    }
+
+    public function testACardShowsTheIconOfEveryValueNamedByItsLabel(): void
+    {
+        $this->serveIn('fr');
+        $wiki = $this->getWiki();
+        $display = $wiki->services->get(\YesWiki\Content\Service\EntryDisplay::class);
+
+        $icons = $display->iconsForEntry('bf_type_act', ['form_id' => self::FORM_ID, 'bf_type_act' => 'rien,conf,form']);
+        $this->assertCount(2, $icons, 'a value with no icon is left out');
+        $this->assertStringContainsString('title="Conférence &quot;ouverte&quot;"', $icons[0], 'in the order the entry holds them');
+        $this->assertStringContainsString('🎤', $icons[0]);
+        $this->assertStringContainsString('🎓', $icons[1]);
+
+        $html = $this->render('title=bf_titre', ['iconfield' => 'bf_type_act']);
+        $this->assertMatchesRegularExpression('#class="yw-item__title"[^>]*>\s*<span class="yw-item__icon" role="img" aria-label="Formation" title="Formation">#', $html);
     }
 
     public function testTheTimelineDatesItsEntriesByTheirStartAndHeadsEachYear(): void

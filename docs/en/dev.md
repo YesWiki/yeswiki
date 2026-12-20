@@ -69,7 +69,7 @@ Each item has these keys:
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `title`, `url`                                                | The entry's title and address.                                                                   |
 | `subtitle`, `description`, `image`, `date`, `badge`, `footer` | Filled from the `displayfields` the action sets, empty otherwise.                                |
-| `color`, `icon`                                               | The colour and the icon `colorfield` and `iconfield` give the entry.                             |
+| `color`, `icon`                                               | The colour `colorfield` gives the entry, and the icons of all its values in `iconfield`.         |
 | `entry`                                                       | The entry itself, with every field the reader may read: `item.entry.bf_ville`, `item.entry.tag`. |
 
 `entryField(item.entry, 'bf_name')` renders one field as the entry's page shows it, label included, and renders nothing for a field the reader may not see.
