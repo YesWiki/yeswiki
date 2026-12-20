@@ -1596,7 +1596,12 @@ html[lang='ta']
 
 .reaction-emoji,
 .reaction-fa-icons {
-  font-size: 3em;
+  font-size: 1.9em;
+  line-height: 1.2;
+}
+
+.reaction-image img {
+  max-height: 2.5em;
 }
 
 .mini-react {
@@ -1615,9 +1620,9 @@ html[lang='ta']
 }
 
 .reaction-content {
-  width: 9em;
+  width: 7em;
   text-align: center;
-  margin: 0 var(--yw-space-md-x) var(--yw-space-md-y) 0;
+  margin: 0 var(--yw-space-sm-x) var(--yw-space-sm-y) 0;
   padding: 0;
   font-size: 0.9em;
 }
@@ -1625,26 +1630,31 @@ html[lang='ta']
 .reaction-title {
   color: var(--yw-text);
   text-transform: uppercase;
-  font-size: 12px;
-  margin-top: var(--yw-space-md-y);
-  word-wrap: anywhere;
+  font-size: 11px;
+  margin: var(--yw-space-sm-y) 0;
+  overflow-wrap: anywhere;
 }
 
 .reaction-numbers {
   color: var(--yw-text);
-  font-size: 1.1em;
   font-weight: bold;
+  line-height: 1.2;
+}
+
+.reaction-content .link-reaction {
+  text-decoration: none;
 }
 
 .link-reaction {
   display: flex;
+  box-sizing: border-box;
   align-items: center;
   flex-direction: column;
   place-content: center space-between;
   height: 100%;
   border: var(--yw-border-width) solid var(--yw-border);
   border-radius: var(--yw-radius-md);
-  padding: var(--yw-space-md-y) var(--yw-space-md-x);
+  padding: var(--yw-space-sm-y) var(--yw-space-sm-x);
   transition: all 200ms ease-in;
   box-shadow: none;
 }
