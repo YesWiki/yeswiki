@@ -1,5 +1,5 @@
 // The review screen of a suggestion: correcting a text ticks its field, so that the correction is published.
-document.querySelectorAll('[data-suggestion-field]').forEach((field) => {
+ywInitEach('[data-suggestion-field]', (field) => {
   const keep = field.querySelector('input[name="review_keep[]"]')
   if (!keep) return
   ;['input', 'change'].forEach((type) =>

@@ -1647,6 +1647,8 @@ Url: {{ baseUrl }}
     'ADMIN_MENUS_NEW' => 'Новое меню',
     'ADMIN_MENUS_NONE' => 'Пока нет ни одного меню.',
     'ADMIN_MENUS_SAVED' => 'Меню сохранено.',
+    'ADMIN_MENUS_DELETE_CONFIRM' => 'Переместить меню «{title}» в корзину?',
+    'ADMIN_MENUS_DELETED' => 'Меню перемещено в корзину.',
     'ADMIN_MENUS_NOT_SAVED' => 'Меню не сохранено.',
     'LAYOUT_NAVBAR_MENU_TITLE' => 'Основная навигация',
     'LAYOUT_QUICK_MENU_TITLE' => 'Быстрый доступ',

@@ -10,11 +10,13 @@ use YesWiki\Content\Entity\Translations;
 use YesWiki\Content\Service\ListManager;
 use YesWiki\Content\Service\MenuManager;
 use YesWiki\Content\Service\PageManager;
+use YesWiki\Content\Service\Trash;
 use YesWiki\Identity\Service\AuthenticationService;
 use YesWiki\Kernel\Service\CurrentRequest;
 use YesWiki\Kernel\Service\LanguageService;
 use YesWiki\Kernel\Service\RequestScope;
 use YesWiki\Render\Service\LanguageSwitch;
+use YesWiki\Render\Service\LayoutService;
 use YesWiki\Test\Core\YesWikiTestCase;
 
 require_once 'tests/YesWikiTestCase.php';
@@ -251,5 +253,23 @@ class MenuScreensTest extends YesWikiTestCase
             Translations::of($this->storedMenu(), 'en'),
             'a save through MenuManager::update() rebuilds the body from title and nodes'
         );
+    }
+
+    /** Each line of the table offers to put its menu in the trash, except the ones the wiki's chrome draws. */
+    public function testEveryMenuButTheChromeOnesOffersItsDeletion(): void
+    {
+        $this->asAdmin();
+        $this->makeMenu();
+        $services = $this->getWiki()->services;
+        $menus = $services->get(MenuManager::class);
+        $chrome = $services->get(LayoutService::class)->navbar();
+        $html = (string)$services->get(MenuController::class)->menus()->getContent();
+        $this->assertStringContainsString('name="menu" value="' . self::MENU_TAG . '"', $html);
+        $this->assertStringNotContainsString('name="menu" value="' . $chrome . '"', $html);
+
+        $menus->trash(self::MENU_TAG);
+
+        $this->assertNull($menus->getOne(self::MENU_TAG));
+        $this->assertNotNull($services->get(Trash::class)->record(self::MENU_TAG), 'it can be put back');
     }
 }

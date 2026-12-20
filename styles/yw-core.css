@@ -3448,6 +3448,7 @@ table.yw-table--sortable th[data-yw-sort='desc']::after {
 .dropdown-menu > li > a,
 .dropdown-menu > a {
   display: block;
+  box-sizing: border-box;
   width: 100%;
   padding: var(--yw-space-sm-y) var(--yw-space-md-x);
   text-align: left;

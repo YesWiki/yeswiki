@@ -30,6 +30,7 @@ class MenuManager implements CachesTheDatabase
         private readonly HibernationService $hibernationService,
         private readonly WikiNameGenerator $wikiNames,
         private readonly TranslatableContent $translatableContent,
+        private readonly Trash $trash,
     ) {
     }
 
@@ -258,6 +259,16 @@ class MenuManager implements CachesTheDatabase
         if ($this->pageManager->save($tag, $body, '', false, null, PageType::MENU) !== 0) {
             throw new \Exception(_t('EDIT_NO_WRITE_ACCESS'));
         }
+        unset($this->cache[$tag]);
+    }
+
+    /** Move a menu to the trash, from where it can be put back. */
+    public function trash(string $tag): void
+    {
+        if (!$this->isMenu($tag)) {
+            return;
+        }
+        $this->trash->trash($tag);
         unset($this->cache[$tag]);
     }
 

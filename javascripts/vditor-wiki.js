@@ -249,6 +249,7 @@ class ComponentEditor {
     if (toolbar && bar.getBoundingClientRect().top < toolbar.bottom) {
       bar.classList.add('yw-layout-bar--below')
     }
+    separateLabels(drawn, bar)
 
     const spans = [...holders, ...columns, region].map((one) =>
       one ? [one.block, one.closeBlock, one.from, one.to] : [],
@@ -699,6 +700,7 @@ function keyframesWithin(keyframes, shape, element) {
 }
 const HEIGHT_STEP = 20
 const SEAM = 5
+const LABEL_GAP = 4
 const MAX_SECTION_HEIGHT = 1200
 
 /** Bands showing the margin and padding a spacing slider gives, drawn round the active block while the slider is held. */
@@ -785,6 +787,32 @@ function frameAround(shape, layerBox, depth, active) {
   frame.style.height = `${shape.height}px`
 
   return frame
+}
+
+/** Slide the labels of nested wrappers to the left until none is under the bar or under another label. */
+function separateLabels(frames, bar) {
+  const placed = [bar.getBoundingClientRect()]
+  frames
+    .map((frame) => frame.querySelector(':scope > .yw-active-frame__label'))
+    .filter(Boolean)
+    .reverse()
+    .forEach((label) => {
+      const box = label.getBoundingClientRect()
+      let shift = 0
+      const covering = () =>
+        placed.find(
+          (other) =>
+            box.left - shift < other.right + LABEL_GAP &&
+            box.right - shift > other.left - LABEL_GAP &&
+            box.top < other.bottom &&
+            box.bottom > other.top,
+        )
+      for (let other = covering(); other; other = covering()) {
+        shift = box.right - other.left + LABEL_GAP
+      }
+      if (shift) label.style.marginRight = `${shift}px`
+      placed.push(new DOMRect(box.x - shift, box.y, box.width, box.height))
+    })
 }
 
 function initVditorWiki(textareaParam) {

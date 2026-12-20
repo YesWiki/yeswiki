@@ -78,12 +78,12 @@ class ComponentSettings
         foreach ($component['properties'] ?? [] as $name => $config) {
             $suggested = $config['value'] ?? $config['default'] ?? null;
             if ($suggested !== null && $suggested !== '' && !isset(self::ROWS[$config['type'] ?? ''])) {
-                $values[$name] = (string)$suggested;
+                $values[$name] = self::text($suggested);
             }
         }
         foreach ($this->configs($component) as $name => $config) {
             if (!array_key_exists($name, $values) && isset($config['value']) && ($config['type'] ?? '') !== 'checkbox') {
-                $values[$name] = (string)$config['value'];
+                $values[$name] = self::text($config['value']);
             }
         }
 
@@ -439,7 +439,7 @@ class ComponentSettings
     {
         $type = $config['type'] ?? 'hidden';
         $value = $state['values'][$name] ?? null;
-        $shown = $value ?? (string)($editing ? ($config['default'] ?? '') : ($config['value'] ?? $config['default'] ?? ''));
+        $shown = $value ?? self::text($editing ? ($config['default'] ?? '') : ($config['value'] ?? $config['default'] ?? ''));
         $view = ['name' => $name, 'config' => $config, 'type' => $type, 'value' => (string)$shown];
 
         if ($type === 'list') {
@@ -460,7 +460,7 @@ class ComponentSettings
             $view['picked'] = array_values(array_filter(array_map('trim', explode(',', (string)$shown))));
         } elseif ($type === 'checkbox') {
             $checked = (string)($config['checkedvalue'] ?? 'true');
-            $view['checked'] = (string)($value ?? $config['default'] ?? 'false') === $checked;
+            $view['checked'] = self::text($value ?? $config['default'] ?? 'false') === $checked;
         } elseif (isset(self::ROWS[$type])) {
             $view['rows'] = array_map(fn (array $row) => $this->subViews($config, $row, $fields, $flat, $componentId, $editing), $state['special'][$name] ?? []);
         } elseif (in_array($type, ['class', 'field-mapping'], true)) {
@@ -786,11 +786,14 @@ class ComponentSettings
             return false;
         }
         $fallback = array_key_exists('default', $config) ? $config['default'] : (($config['type'] ?? '') === 'checkbox' ? ($config['uncheckedvalue'] ?? 'false') : null);
-        if (is_bool($fallback)) {
-            $fallback = $fallback ? 'true' : 'false';
-        }
 
-        return $fallback !== null && $value === (string)$fallback;
+        return $fallback !== null && $value === self::text($fallback);
+    }
+
+    /** A declared value as a tag writes it, a boolean being `true` or `false`. */
+    private static function text(mixed $value): string
+    {
+        return is_bool($value) ? ($value ? 'true' : 'false') : (string)$value;
     }
 
     /**

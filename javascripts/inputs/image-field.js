@@ -79,7 +79,7 @@ function cancelImageChoice(evt) {
   input.dispatchEvent(new Event('change', { bubbles: true }))
 }
 
-document.querySelectorAll('[data-yw-image-cancel]').forEach((button) => {
+ywInitEach('[data-yw-image-cancel]', (button) => {
   const input = document.getElementById(button.dataset.ywImageCancel)
   if (!input) return
   input.addEventListener('change', handleImageChoice)

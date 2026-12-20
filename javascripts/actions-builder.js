@@ -21,7 +21,6 @@ const lists = {}
 
 /** The one rail of the page, whichever editor opened it last. */
 const rail = {
-  isOpen: false,
   editor: null,
   target: null,
   insertAt: null,
@@ -30,6 +29,10 @@ const rail = {
   written: null,
   session: null,
   loaded: false,
+
+  get isOpen() {
+    return panel()?.hidden === false
+  },
 
   get isPlacingNewAction() {
     return this.isOpen && !this.editing
@@ -47,7 +50,6 @@ const rail = {
     registerRail(this)
     claimRailSlot(this)
     element.hidden = false
-    this.isOpen = true
     this.editing = Boolean(options.action)
     this.written = null
     if (options.action) {
@@ -66,9 +68,7 @@ const rail = {
     const form = settingsForm()?.closest('form')
     if (form) window.htmx?.trigger(form, 'htmx:abort')
     this.editor?.clearHighlight()
-    const element = panel()
-    if (element) element.hidden = true
-    this.isOpen = false
+    panel().hidden = true
     this.openKey = null
     this.written = null
     this.session = null

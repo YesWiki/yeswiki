@@ -145,4 +145,42 @@ class ComponentSettingsTest extends YesWikiTestCase
 
         $this->assertNull(QueryTree::read('a=1 AND (b=2'), 'a query the tree cannot hold is edited as text');
     }
+
+    /** A box ticked by default shows ticked when the tag says nothing of it, and unticking it is written. */
+    public function testABoxTickedByDefaultShowsTicked(): void
+    {
+        $found = $this->settings()->fromTag('nav menu="MenuTest"');
+        $this->assertNotNull($found);
+        $shown = [];
+        foreach ($this->settings()->view($found['component'], $found['state'], true)['panels'] as $panel) {
+            foreach ($panel['settings'] ?? [] as $name => $setting) {
+                $shown[$name] = $setting['checked'] ?? null;
+            }
+        }
+        $this->assertTrue($shown['showlabels']);
+        $this->assertTrue($shown['showdropdown']);
+        $this->assertFalse($shown['showicons']);
+        $this->assertStringNotContainsString('show', $this->roundTrip('nav menu="MenuTest"'), 'opening the settings unticks nothing');
+
+        $post = ['v' => ['menu' => 'MenuTest', 'showlabels' => 'false', 'showdropdown' => 'true']];
+        $code = $this->settings()->code($found['component'], $this->settings()->fromPost($found['component'], $post), true);
+        $this->assertStringContainsString('showlabels="false"', $code);
+        $this->assertStringNotContainsString('showdropdown', $code);
+    }
+
+    /** Every shared presentation offers the colour, the icon and the reader's own entries. */
+    public function testAListOfEntriesOffersItsColourItsIconAndTheReadersOwnEntries(): void
+    {
+        foreach (['card', 'list', 'table', 'timeline'] as $template) {
+            $found = $this->settings()->fromTag('entrylist id="2" template="' . $template . '"');
+            $this->assertNotNull($found);
+            $visible = [];
+            foreach ($this->settings()->view($found['component'], $found['state'], true)['panels'] as $panel) {
+                $visible += array_filter($panel['settings'] ?? [], static fn (array $setting): bool => $setting['visible']);
+            }
+            foreach (['colorfield', 'iconfield', 'filteruserasowner'] as $name) {
+                $this->assertArrayHasKey($name, $visible, $template);
+            }
+        }
+    }
 }

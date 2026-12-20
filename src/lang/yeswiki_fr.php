@@ -1923,6 +1923,8 @@ Texte de la colonne à changer par la suite
     'ADMIN_MENUS_NEW' => 'Un nouveau menu',
     'ADMIN_MENUS_NONE' => 'Aucun menu pour l\'instant.',
     'ADMIN_MENUS_SAVED' => 'Menu enregistré.',
+    'ADMIN_MENUS_DELETE_CONFIRM' => 'Mettre le menu « {title} » à la corbeille ?',
+    'ADMIN_MENUS_DELETED' => 'Menu mis à la corbeille.',
     'ADMIN_MENUS_NOT_SAVED' => 'Le menu n\'a pas été enregistré.',
     'LAYOUT_NAVBAR_MENU_TITLE' => 'Navigation principale',
     'LAYOUT_QUICK_MENU_TITLE' => 'Accès rapide',

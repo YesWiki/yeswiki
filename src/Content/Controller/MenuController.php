@@ -45,14 +45,18 @@ class MenuController extends YesWikiController
 
         if ($request->isMethod('POST')) {
             $saved = $request->request->getString('menu');
+            if ($request->request->getString('do') === 'delete') {
+                $this->delete($saved);
+
+                return new RedirectResponse($this->getService(UrlFormatter::class)->href('', 'admin/menus', [], false));
+            }
             $this->save($saved, $request, $writing, $source);
             $back = $saved !== '' && $writing !== $source ? ['menu' => $saved, 'editlang' => $writing] : [];
 
             return new RedirectResponse($this->getService(UrlFormatter::class)->href('', 'admin/menus', $back, false));
         }
 
-        $layout = $this->getService(LayoutService::class);
-        $chrome = array_filter([$layout->navbar(), $layout->quickMenu()]);
+        $chrome = $this->chromeMenus();
 
         $editing = $request->query->getString('menu');
         $rows = [];
@@ -135,6 +139,32 @@ class MenuController extends YesWikiController
         }
 
         return $rows;
+    }
+
+    /** @return list<string> the menus the navbar and the quick access bar draw */
+    private function chromeMenus(): array
+    {
+        $layout = $this->getService(LayoutService::class);
+
+        return array_values(array_filter([$layout->navbar(), $layout->quickMenu()]));
+    }
+
+    /** Move one menu to the trash, unless the wiki's chrome draws it. */
+    private function delete(string $tag): void
+    {
+        try {
+            $this->getService(CsrfTokenChecker::class)->checkToken('main', 'POST', 'csrf-token', false);
+            if (in_array($tag, $this->chromeMenus(), true)) {
+                throw new \Exception(_t('ADMIN_MENUS_CHROME_HINT'));
+            }
+            if (!$this->getService(AclService::class)->hasAccess('write', $tag)) {
+                throw new \Exception(_t('EDIT_NO_WRITE_ACCESS'));
+            }
+            $this->getService(MenuManager::class)->trash($tag);
+            Flash::success(_t('ADMIN_MENUS_DELETED'));
+        } catch (\Throwable $failed) {
+            Flash::error($failed->getMessage());
+        }
     }
 
     /** Save one menu: the same rows every menu editor posts, as the source wording or as a translation of it. */

@@ -281,9 +281,38 @@ class EntryListAction extends YesWikiAction implements AliasesPerformable, Regis
                 ->label(_t('AB_bazar_commons_search_label'))
                 ->withIcon('search')
                 ->default(''),
+            self::ownEntriesSetting(),
+            self::colorFieldSetting(),
+            self::iconFieldSetting(),
             self::querySetting(),
             ...self::facetSettings(),
         ];
+    }
+
+    /** Only the entries of whoever reads the page. */
+    private static function ownEntriesSetting(): Setting
+    {
+        return Setting::checkbox('filteruserasowner')
+            ->label(_t('AB_bazar_commons2_filter_user_as_owner'))
+            ->default('false');
+    }
+
+    /** The list field whose value gives an entry its colour. */
+    private static function colorFieldSetting(): Setting
+    {
+        return Setting::formField('colorfield')
+            ->label(_t('AB_bazar_commons_colorfield_label'))
+            ->extraFields(['form_id'])
+            ->raw('only', 'lists');
+    }
+
+    /** The list field whose value gives an entry its icon. */
+    private static function iconFieldSetting(): Setting
+    {
+        return Setting::formField('iconfield')
+            ->label(_t('AB_bazar_commons_iconfield_label'))
+            ->extraFields(['form_id'])
+            ->raw('only', 'lists');
     }
 
     /**
@@ -1331,8 +1360,7 @@ class EntryListAction extends YesWikiAction implements AliasesPerformable, Regis
             Setting::number('nb')
                 ->label(_t('AB_bazar_commons2_nb_label'))
                 ->hint(_t('AB_bazar_commons2_nb_hint')),
-            Setting::formField('colorfield')
-                ->label(_t('AB_bazar_commons_colorfield_label'))
+            self::colorFieldSetting()
                 ->onlyFor([
                     'entrymap',
                     'bazarmapandtable',
@@ -1341,13 +1369,8 @@ class EntryListAction extends YesWikiAction implements AliasesPerformable, Regis
                     'bazartableau',
                     'bazarcard',
                     'bazartimeline',
-                ])
-                ->extraFields([
-                    'form_id',
-                ])
-                ->raw('only', 'lists'),
-            Setting::formField('iconfield')
-                ->label(_t('AB_bazar_commons_iconfield_label'))
+                ]),
+            self::iconFieldSetting()
                 ->onlyFor([
                     'entrymap',
                     'bazarmapandtable',
@@ -1356,11 +1379,7 @@ class EntryListAction extends YesWikiAction implements AliasesPerformable, Regis
                     'bazartimeline',
                     'bazartableau',
                     'bazarcard',
-                ])
-                ->extraFields([
-                    'form_id',
-                ])
-                ->raw('only', 'lists'),
+                ]),
             Setting::checkbox('minicalendar')
                 ->label(_t('AB_bazar_commons_minical'))
                 ->default('false')
@@ -1391,9 +1410,7 @@ class EntryListAction extends YesWikiAction implements AliasesPerformable, Regis
     private static function commonDisplaySettings(): SettingGroup
     {
         $settings = array_merge(self::facetSettings(), [
-            Setting::checkbox('filteruserasowner')
-                ->label(_t('AB_bazar_commons2_filter_user_as_owner'))
-                ->default('false'),
+            self::ownEntriesSetting(),
             Setting::choice('origin', [
                 'all' => _t('AB_bazar_commons2_origin_all'),
                 'local' => _t('AB_bazar_commons2_origin_local'),

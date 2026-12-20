@@ -27,7 +27,7 @@ test('the menus screen lists the wiki menus and edits one', async ({
 
   await rows.last().locator('.yw-menu-row__label').fill('Le forum')
   await rows.last().locator('.yw-menu-row__link').fill('https://forum.example')
-  await page.locator('button[type="submit"]').first().click()
+  await page.locator('button.yw-btn--primary[type="submit"]').first().click()
 
   await page.goto('/?PagePrincipale')
   await expect(

@@ -1636,6 +1636,8 @@ Teksto de la kolumno, ŝanĝota poste
     'ADMIN_MENUS_NEW' => 'Nova menuo',
     'ADMIN_MENUS_NONE' => 'Neniu menuo ĝis nun.',
     'ADMIN_MENUS_SAVED' => 'Menuo registrita.',
+    'ADMIN_MENUS_DELETE_CONFIRM' => 'Ĉu movi la menuon «{title}» al la rubujo?',
+    'ADMIN_MENUS_DELETED' => 'Menuo movita al la rubujo.',
     'ADMIN_MENUS_NOT_SAVED' => 'La menuo ne estis registrita.',
     'LAYOUT_NAVBAR_MENU_TITLE' => 'Ĉefa navigado',
     'LAYOUT_QUICK_MENU_TITLE' => 'Rapida aliro',

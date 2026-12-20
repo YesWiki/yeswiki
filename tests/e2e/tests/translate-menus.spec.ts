@@ -80,7 +80,7 @@ test('what a translator saves reaches a reader of that language, and leaves the 
     .first()
     .innerText()
   await first.fill('Translated entry')
-  await page.locator('button[type="submit"]').click()
+  await page.locator('button.yw-btn--primary[type="submit"]').click()
 
   await expect(page).toHaveURL(/editlang=en/)
   await expect(
@@ -104,12 +104,12 @@ test('reshaping the menu in its own language keeps the translations', async ({
   await login(page, ADMIN_USERNAME, ADMIN_PASSWORD)
   await page.goto(`${SCREEN}&menu=${MENU}&editlang=en`)
   await page.locator('.yw-menu-row input[name*="[label]"]').first().fill('Kept')
-  await page.locator('button[type="submit"]').click()
+  await page.locator('button.yw-btn--primary[type="submit"]').click()
 
   await page.goto(`${SCREEN}&menu=${MENU}`)
   const label = page.locator('.yw-menu-row input[name*="[label]"]').first()
   await label.fill((await label.inputValue()) + ' (revu)')
-  await page.locator('button[type="submit"]').click()
+  await page.locator('button.yw-btn--primary[type="submit"]').click()
 
   await page.goto(`${SCREEN}&menu=${MENU}&editlang=en`)
   await expect(

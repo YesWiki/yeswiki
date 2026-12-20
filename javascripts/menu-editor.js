@@ -146,7 +146,7 @@ function makeSortable(list) {
   })
 }
 
-document.querySelectorAll('[data-yw-menu-rows]').forEach((list) => {
+ywInitEach('[data-yw-menu-rows]', (list) => {
   const name = list.dataset.ywMenuRows
   const template = document.querySelector(`[data-yw-menu-template="${name}"]`)
 

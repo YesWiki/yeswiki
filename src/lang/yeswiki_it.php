@@ -1507,6 +1507,8 @@ Hai la versione %{CURRENTPHPVERSION}.
     'CONTACT_UNSUBSCRIBE_ORDER_SENT' => 'La tua richiesta di disabbonamento è stata registrata. Grazie!',
     'CONTACT_HANDLER_MAIL_FOR_CONNECTED' => 'L\'invio di email è riservato alle persone identificate.',
     'ADMIN_MENUS_SAVED' => 'Menu salvato.',
+    'ADMIN_MENUS_DELETE_CONFIRM' => 'Spostare il menu «{title}» nel cestino?',
+    'ADMIN_MENUS_DELETED' => 'Menu spostato nel cestino.',
     'ADMIN_MENUS_NOT_SAVED' => 'Il menu non è stato salvato.',
     'LAYOUT_NAVBAR_MENU_TITLE' => 'Navigazione principale',
     'LAYOUT_QUICK_MENU_TITLE' => 'Accesso rapido',

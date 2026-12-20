@@ -33,4 +33,4 @@ async function checkRoutes(alert) {
   alert.hidden = results.webfinger && results.actor
 }
 
-document.querySelectorAll('.activitypub-routes-check').forEach(checkRoutes)
+ywInitEach('.activitypub-routes-check', checkRoutes)

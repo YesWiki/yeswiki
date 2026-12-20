@@ -619,6 +619,8 @@ return [
     'ADMIN_MENUS_NEW' => 'Un nuevo menú',
     'ADMIN_MENUS_NONE' => 'Ningún menú por ahora.',
     'ADMIN_MENUS_SAVED' => 'Menú guardado.',
+    'ADMIN_MENUS_DELETE_CONFIRM' => '¿Mover el menú «{title}» a la papelera?',
+    'ADMIN_MENUS_DELETED' => 'Menú movido a la papelera.',
     'ADMIN_MENUS_NOT_SAVED' => 'El menú no se ha guardado.',
     'LAYOUT_NAVBAR_MENU_TITLE' => 'Navegación principal',
     'LAYOUT_QUICK_MENU_TITLE' => 'Acceso rápido',

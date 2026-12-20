@@ -503,6 +503,8 @@ return [
     'ADMIN_MENUS_NEW' => 'Um novo menu',
     'ADMIN_MENUS_NONE' => 'Nenhum menu por enquanto.',
     'ADMIN_MENUS_SAVED' => 'Menu guardado.',
+    'ADMIN_MENUS_DELETE_CONFIRM' => 'Mover o menu «{title}» para o lixo?',
+    'ADMIN_MENUS_DELETED' => 'Menu movido para o lixo.',
     'ADMIN_MENUS_NOT_SAVED' => 'O menu não foi guardado.',
     'LAYOUT_NAVBAR_MENU_TITLE' => 'Navegação principal',
     'LAYOUT_QUICK_MENU_TITLE' => 'Acesso rápido',

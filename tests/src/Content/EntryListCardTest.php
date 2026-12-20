@@ -174,6 +174,7 @@ class EntryListCardTest extends YesWikiTestCase
         $this->assertStringContainsString('<span class="pellet" style="background-color: #c0ffee"', $html, 'a stated mapping wins');
 
         $this->assertStringNotContainsString('class="pellet"', $this->render('title=bf_titre'), 'no colour field, no pellet');
+        $this->assertStringNotContainsString('class="pellet"', $this->render('title=bf_titre', ['color' => 'darkred']), 'the colour of every marker is not worth a pellet on every card');
     }
 
     public function testTheTimelineDatesItsEntriesByTheirStartAndHeadsEachYear(): void

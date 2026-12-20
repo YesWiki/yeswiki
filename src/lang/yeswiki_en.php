@@ -2148,6 +2148,8 @@ Text of the column to be changed later
     'ADMIN_MENUS_NEW' => 'A new menu',
     'ADMIN_MENUS_NONE' => 'No menu yet.',
     'ADMIN_MENUS_SAVED' => 'Menu saved.',
+    'ADMIN_MENUS_DELETE_CONFIRM' => 'Move the menu "{title}" to the trash?',
+    'ADMIN_MENUS_DELETED' => 'Menu moved to the trash.',
     'ADMIN_MENUS_NOT_SAVED' => 'The menu was not saved.',
     'LAYOUT_NAVBAR_MENU_TITLE' => 'Main navigation',
     'LAYOUT_QUICK_MENU_TITLE' => 'Quick access',

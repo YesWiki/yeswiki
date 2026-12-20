@@ -891,6 +891,8 @@ U hebt versie %{CURRENTPHPVERSION}.
     'ADMIN_MENUS_NEW' => 'Een nieuw menu',
     'ADMIN_MENUS_NONE' => 'Nog geen enkel menu.',
     'ADMIN_MENUS_SAVED' => 'Menu opgeslagen.',
+    'ADMIN_MENUS_DELETE_CONFIRM' => 'Het menu "{title}" naar de prullenbak verplaatsen?',
+    'ADMIN_MENUS_DELETED' => 'Menu naar de prullenbak verplaatst.',
     'ADMIN_MENUS_NOT_SAVED' => 'Het menu is niet opgeslagen.',
     'LAYOUT_NAVBAR_MENU_TITLE' => 'Hoofdnavigatie',
     'LAYOUT_QUICK_MENU_TITLE' => 'Snelle toegang',

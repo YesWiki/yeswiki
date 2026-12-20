@@ -627,6 +627,8 @@ return [
     'ADMIN_MENUS_NEW' => 'ஒரு புதிய பட்டி',
     'ADMIN_MENUS_NONE' => 'இப்போதைக்கு எந்தப் பட்டியும் இல்லை.',
     'ADMIN_MENUS_SAVED' => 'பட்டி சேமிக்கப்பட்டது.',
+    'ADMIN_MENUS_DELETE_CONFIRM' => '"{title}" பட்டியைக் குப்பைத்தொட்டிக்கு நகர்த்தவா?',
+    'ADMIN_MENUS_DELETED' => 'பட்டி குப்பைத்தொட்டிக்கு நகர்த்தப்பட்டது.',
     'ADMIN_MENUS_NOT_SAVED' => 'பட்டி சேமிக்கப்படவில்லை.',
     'LAYOUT_NAVBAR_MENU_TITLE' => 'முதன்மை வழிசெலுத்தல்',
     'LAYOUT_QUICK_MENU_TITLE' => 'விரைவு அணுகல்',

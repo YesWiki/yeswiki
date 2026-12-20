@@ -1,6 +1,7 @@
 import { expect, Page, test } from '@playwright/test'
 import { createEntry, createForm } from '../helpers/bazar'
 import { resetEnv } from '../helpers/db'
+import { openEditorWith, saveEditor } from '../helpers/editor'
 import { ADMIN_PASSWORD, ADMIN_USERNAME, login } from '../helpers/login'
 
 /** What the testers of the ectoplasme farm reported in December 2026, replayed as they met it. */
@@ -120,4 +121,97 @@ test('an event can start after the end that was filled in for it', async ({
 
   await expect(start).toHaveValue('2026-12-24')
   await expect(end).toHaveValue('2026-12-24')
+})
+
+const menuRows = (page: Page) =>
+  page.locator('[data-yw-menu-rows="entries"] [data-yw-menu-row]')
+
+const labels = (page: Page) =>
+  menuRows(page)
+    .locator('.yw-menu-row__label')
+    .evaluateAll((fields) =>
+      fields.map((field) => (field as HTMLInputElement).value),
+    )
+
+test('a menu reached by a link is reordered, indented, emptied and deleted', async ({
+  page,
+}) => {
+  await login(page, ADMIN_USERNAME, ADMIN_PASSWORD)
+  await page.goto('/?admin/menus')
+  await page.locator('#yw-main a[href*="menu=MenuAgenda"]').click()
+  await expect(menuRows(page).first()).toBeVisible()
+  const before = await labels(page)
+  expect(before.length).toBeGreaterThan(2)
+
+  await menuRows(page).nth(1).locator('[data-yw-menu-move="-1"]').click()
+  expect(await labels(page)).toEqual([before[1], before[0], ...before.slice(2)])
+  const second = menuRows(page).nth(1)
+  await second.locator('[data-yw-menu-indent]').click()
+  await expect(second).toHaveClass(/yw-menu-row--child/)
+  await second.locator('[data-yw-menu-indent]').click()
+  await expect(second).not.toHaveClass(/yw-menu-row--child/)
+  await second.locator('[data-yw-menu-remove]').click()
+  await expect(menuRows(page)).toHaveCount(before.length - 1)
+
+  await page.goto('/?admin/menus')
+  const line = page.locator('tr', { hasText: 'MenuAgenda' })
+  const chrome = page.locator('tr', { hasText: 'MenuNavigation' })
+  await expect(chrome.locator('button[value="delete"]')).toHaveCount(0)
+  const target = line.locator('input[name="menu"]')
+  await target.evaluate((field) => {
+    ;(field as HTMLInputElement).value = 'MenuNavigation'
+  })
+  await line.locator('button[value="delete"]').click()
+  await page.locator('dialog[open] [data-yw-dialog-confirm]').click()
+  await page.waitForLoadState()
+  await expect(chrome).toBeVisible()
+  await expect(target).toHaveValue('MenuAgenda')
+
+  await line.locator('button[value="delete"]').click()
+  await page.locator('dialog[open] [data-yw-dialog-confirm]').click()
+  await expect(line).toHaveCount(0)
+})
+
+test('the hovered entry of a submenu stays inside its frame', async ({
+  page,
+}) => {
+  await page.goto('/?TrombiAnnuaire')
+  await page.locator('nav.yw-menu ul').evaluate((list) => {
+    list.insertAdjacentHTML(
+      'beforeend',
+      '<li class="yw-dropdown yw-dropdown--open"><a href="#">Plus</a><ul class="yw-dropdown__menu"><li><a href="#">Dedans</a></li></ul></li>',
+    )
+  })
+  const menu = page.locator('nav.yw-menu .yw-dropdown__menu')
+  const frame = (await menu.boundingBox())!
+  const entry = (await menu.locator('a').boundingBox())!
+  expect(entry.x + entry.width).toBeLessThanOrEqual(frame.x + frame.width)
+})
+
+test('the settings of a panel open each time its page is edited, and the accordion keeps its label', async ({
+  page,
+}) => {
+  test.slow()
+  await login(page, ADMIN_USERNAME, ADMIN_PASSWORD)
+  await openEditorWith(
+    page,
+    'avant\n\n{{accordion}}\n{{panel title="Titre" type="collapsed"}}\ndedans\n{{end elem="panel"}}\n{{end elem="accordion"}}\n\nfin',
+  )
+  await saveEditor(page)
+  await page.goto('/?PagePrincipale')
+
+  for (const visit of ['first', 'second']) {
+    await followBoosted(page, '?PagePrincipale/edit')
+    await page
+      .locator('.yw-wrapper-layer summary')
+      .first()
+      .click({ force: true, position: { x: 400, y: 20 } })
+    const accordion = page.locator('.yw-active-frame__label')
+    await accordion.click({ trial: true })
+    await page.locator('.yw-layout-bar__label').click()
+    await expect(page.locator('select[name="v[type]"]'), visit).toHaveValue(
+      'collapsed',
+    )
+    await followBoosted(page, '?PagePrincipale')
+  }
 })

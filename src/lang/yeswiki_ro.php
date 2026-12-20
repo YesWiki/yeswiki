@@ -605,6 +605,8 @@ return [
     'ADMIN_MENUS_NEW' => 'Un meniu nou',
     'ADMIN_MENUS_NONE' => 'Niciun meniu deocamdată.',
     'ADMIN_MENUS_SAVED' => 'Meniu înregistrat.',
+    'ADMIN_MENUS_DELETE_CONFIRM' => 'Mutați meniul „{title}” în coșul de gunoi?',
+    'ADMIN_MENUS_DELETED' => 'Meniu mutat în coșul de gunoi.',
     'ADMIN_MENUS_NOT_SAVED' => 'Meniul nu a fost înregistrat.',
     'LAYOUT_NAVBAR_MENU_TITLE' => 'Navigare principală',
     'LAYOUT_QUICK_MENU_TITLE' => 'Acces rapid',

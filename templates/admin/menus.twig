@@ -28,6 +28,16 @@
                   {{ icon('pencil') }} {{ _t('EDIT') }}
                 </a>
               {% endif %}
+              {% if menu.editable and not menu.chrome %}
+                <form method="post" action="{{ url({ tag: 'admin/menus' }) }}" hx-boost="false" style="display: inline">
+                  <input type="hidden" name="csrf-token" value="{{ csrfToken({id: 'main', refresh: false}) }}">
+                  <input type="hidden" name="menu" value="{{ menu.tag }}">
+                  <button type="submit" name="do" value="delete" class="yw-btn yw-btn--sm yw-btn--danger"
+                          data-yw-confirm="{{ _t('ADMIN_MENUS_DELETE_CONFIRM', { title: menu.title }) }}" data-yw-confirm-destructive>
+                    {{ icon('trash') }} {{ _t('DELETE') }}
+                  </button>
+                </form>
+              {% endif %}
             </td>
           </tr>
         {% else %}
