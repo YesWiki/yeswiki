@@ -4757,43 +4757,35 @@ section:is(.yw-veil-side, .yw-veil-full) > * {
 }
 
 .yw-perspective-left {
-  transform: perspective(var(--yw-perspective, 50rem)) rotateY(-45deg);
-  transform-origin: right center;
+  transform: translateX(50%) scaleX(var(--yw-perspective-fill, 1))
+    perspective(var(--yw-perspective, 3em)) rotateY(-45deg) translateX(-50%);
 }
 
 .yw-perspective-right {
-  transform: perspective(var(--yw-perspective, 50rem)) rotateY(45deg);
-  transform-origin: left center;
+  transform: translateX(-50%) scaleX(var(--yw-perspective-fill, 1))
+    perspective(var(--yw-perspective, 3em)) rotateY(45deg) translateX(50%);
 }
 
 .yw-perspective-top {
-  transform: perspective(var(--yw-perspective, 50rem)) rotateX(45deg);
+  transform: perspective(var(--yw-perspective, 2.5em)) rotateX(45deg);
   transform-origin: center bottom;
 }
 
 .yw-perspective-bottom {
-  transform: perspective(var(--yw-perspective, 50rem)) rotateX(-45deg);
+  transform: perspective(var(--yw-perspective, 2.5em)) rotateX(-45deg);
   transform-origin: center top;
 }
 
-:is([class*='yw-perspective-'], [class*='yw-rotate-']):is(
-  h1,
-  h2,
-  h3,
-  h4,
-  h5,
-  h6,
-  p
-) {
+[class*='yw-rotate-']:is(h1, h2, h3, h4, h5, h6, p) {
   width: fit-content;
   max-width: 100%;
 }
 
-:is([class*='yw-perspective-'], [class*='yw-rotate-']).yw-text-center {
+[class*='yw-rotate-'].yw-text-center {
   margin-inline: auto;
 }
 
-:is([class*='yw-perspective-'], [class*='yw-rotate-']).yw-text-right {
+[class*='yw-rotate-'].yw-text-right {
   margin-left: auto;
 }
 
@@ -4801,28 +4793,40 @@ section:is(.yw-veil-side, .yw-veil-full) > * {
   display: inline-block;
 }
 
-p[class*='yw-perspective-'] {
-  --yw-perspective: 20em;
+:has(> [class*='yw-perspective-']:not(em, strong, span, a, img)) {
+  container-type: inline-size;
 }
 
-[class*='yw-perspective-']:is(h1, h2, h3, h4, h5, h6, em, strong, span),
-[class*='yw-perspective-']:is(.yw-size-xl, .yw-size-xxl) {
-  --yw-perspective: 3em;
+[class*='yw-perspective-']:not(em, strong, span, a, img) {
+  --yw-perspective: 100cqi;
+  --yw-perspective-fill: calc((1 + sin(45deg)) / cos(45deg));
+
+  box-sizing: border-box;
+  width: 100%;
 }
 
-:is(.yw-perspective-top, .yw-perspective-bottom):is(
-  h1,
-  h2,
-  h3,
-  h4,
-  h5,
-  h6,
-  p,
-  em,
-  strong,
-  span
-) {
-  --yw-perspective: 2.5em;
+:is(.yw-perspective-top, .yw-perspective-bottom):not(em, strong, span, a, img) {
+  --yw-perspective: 40cqi;
+}
+
+:is(.yw-rotate-left, .yw-rotate-right)[class*='yw-perspective-']:not(
+    em,
+    strong,
+    span,
+    a,
+    img
+  ) {
+  margin-block: calc(50cqi * sin(4deg));
+}
+
+:is(.yw-rotate-left-lg, .yw-rotate-right-lg)[class*='yw-perspective-']:not(
+    em,
+    strong,
+    span,
+    a,
+    img
+  ) {
+  margin-block: calc(50cqi * sin(12deg));
 }
 
 .yw-hover-lift {
