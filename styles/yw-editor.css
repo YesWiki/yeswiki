@@ -539,6 +539,13 @@ form:not(#ACEditor) .ace-container .ace_scroller {
   border: 0;
 }
 
+.vditor-reset > .vditor-wysiwyg__block:is(.yw-rotate-up, .yw-rotate-down) {
+  height: auto;
+  max-height: none;
+  writing-mode: horizontal-tb;
+  rotate: none;
+}
+
 .yw-component__blocker {
   position: absolute;
   inset: 0;
@@ -2224,6 +2231,11 @@ input[type='range'] {
   min-width: 0;
   box-sizing: border-box;
   margin-inline: calc(var(--yw-space-md-x) / 2);
+}
+
+.vditor-reset.yw-editor-grid
+  > [class*='yw-perspective-']:not(em, strong, span, a, img) {
+  width: auto;
 }
 
 .vditor-wysiwyg__block:has(> .vditor-wysiwyg__preview > .yw-component--attr) {

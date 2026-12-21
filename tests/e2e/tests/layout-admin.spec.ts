@@ -592,3 +592,21 @@ test('a menu can be added to the account menu, and another to the rail', async (
     'a menu in use cannot be deleted',
   ).toHaveCount(0)
 })
+
+test('saving while the preview is still on its way saves all the same', async ({
+  page,
+}) => {
+  await login(page, ADMIN_USERNAME, ADMIN_PASSWORD)
+  await page.goto('/?admin/layout')
+  await page.route(/admin\/layout\/preview/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 3000))
+    await route.continue().catch(() => {})
+  })
+
+  const preview = page.waitForRequest(/admin\/layout\/preview/)
+  await page.locator('#yw-layout-title').fill('Titre pressé')
+  await preview
+  await saveLayout(page)
+  await expect(page.locator(FLASH)).toContainText(/enregistr/i)
+  await expect(page.locator('#yw-layout-title')).toHaveValue('Titre pressé')
+})

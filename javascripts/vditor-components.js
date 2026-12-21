@@ -7,6 +7,7 @@ import {
   withAppearance,
 } from './block-appearance.js'
 import {
+  TRACKS,
   closingIndexes,
   columnSize,
   layoutBlocks,
@@ -596,7 +597,10 @@ export function foldAway(content) {
 
 /** The height a block counts for: none for a wrapper's chip that holds no room of its own. */
 function roomOf(block) {
-  const { height } = block.getBoundingClientRect()
+  const height = Math.max(
+    block.getBoundingClientRect().height,
+    block.offsetHeight,
+  )
 
   return height <= CHIP_EDGES && describeBlock(block).name ? 0 : height
 }
@@ -632,6 +636,10 @@ function place(block, placement) {
   block.style.gridRow = placement
     ? `${placement.y + 1} / span ${placement.h}`
     : ''
+  block.style.setProperty(
+    '--yw-block-width',
+    placement ? `${(placement.span / TRACKS) * 100}cqi` : '',
+  )
 }
 
 /** Give each block in the editor the look its `{...}` line asks for, as it will have on the page. */
@@ -1535,7 +1543,7 @@ body > .container { width: auto; max-width: none; margin: 0; padding: 0; }
 `
 
 /** The classes that act on what a component shows, and so have to be in its frame. */
-const LOOKS_INSIDE = /^yw-(ratio|loop|rounded|text)-/
+const LOOKS_INSIDE = /^yw-(ratio|loop|rounded|text)-|^yw-rotate-(up|down)$/
 
 /** Let the frame's page show the editor through it and line up as its block does. */
 function skinFrame(frame) {

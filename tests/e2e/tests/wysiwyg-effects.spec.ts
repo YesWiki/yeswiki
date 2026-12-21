@@ -112,3 +112,56 @@ test('a click on a scrolling list turns it into a plain list, ready to write in'
     /\{\.yw-loop-marquee\}\n[-*] rouge\n[-*] vert\n[-*] bleu ciel\n[-*] jaune\n/,
   )
 })
+
+test('turned and slanted titles in columns keep to their column, and the toolbar stays under a menu taller than its setting', async ({
+  page,
+}) => {
+  const column = (look: string, title: string) =>
+    `{{col size="3"}}\n{.${look}}\n## ${title}\n\nUn peu de texte.\n{{end elem="col"}}`
+  await openEditorWith(
+    page,
+    [
+      '{{grid}}',
+      column('yw-rotate-up', 'Demander'),
+      column('yw-perspective-right', 'Viser'),
+      column('yw-perspective-left', 'Encore'),
+      '{{end elem="grid"}}',
+      '{.yw-rotate-up}\n{{button link="PagePrincipale" text="Un bouton"}}\n',
+      'Un paragraphe.\n\n'.repeat(40),
+    ].join('\n'),
+  )
+  const box = async (selector: string) =>
+    (await surface(page).locator(selector).boundingBox())!
+
+  await expect
+    .poll(async () => {
+      const { width, height } = await box('h2.yw-rotate-up')
+      return height / width
+    })
+    .toBeGreaterThan(2)
+  await expect
+    .poll(async () => {
+      const button = page
+        .frameLocator('.yw-component__frame')
+        .getByText('Un bouton')
+      const { width, height } = (await button.boundingBox())!
+      return height / width
+    })
+    .toBeGreaterThan(1.5)
+  const slanted = await box('.yw-perspective-right')
+  const next = await box('.yw-perspective-left')
+  expect(slanted.x + slanted.width).toBeLessThanOrEqual(next.x)
+
+  await page.addStyleTag({
+    content: '#yw-topnav { padding-block: 40px !important }',
+  })
+  await page.mouse.move(400, 500)
+  await page.mouse.wheel(0, 900)
+  await expect
+    .poll(async () => {
+      const menu = (await page.locator('#yw-topnav').boundingBox())!
+      const toolbar = (await page.locator('.vditor-toolbar').boundingBox())!
+      return Math.abs(menu.y + menu.height - toolbar.y)
+    })
+    .toBeLessThanOrEqual(1)
+})

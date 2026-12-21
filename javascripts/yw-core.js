@@ -628,6 +628,28 @@
 
   publishHeaderBottom()
 
+  /** How tall the menu across the top really is: a logo or large text takes more than the height that was set. */
+  function publishNavbarRoom([{ target }]) {
+    const { offsetWidth, offsetHeight } = target
+    const across = offsetHeight > 0 && offsetWidth > offsetHeight
+    document.documentElement.style.setProperty(
+      '--yw-navbar-room',
+      across ? `${offsetHeight}px` : '',
+    )
+  }
+
+  const navbarSize = new ResizeObserver(publishNavbarRoom)
+
+  /** Follows the menu on the page now: a boosted navigation or the layout screen replaces it. */
+  function followNavbar() {
+    const navbar = document.getElementById('yw-topnav')
+    navbarSize.disconnect()
+    if (navbar) navbarSize.observe(navbar, { box: 'border-box' })
+  }
+
+  followNavbar()
+  document.addEventListener('htmx:afterSettle', followNavbar)
+
   /** Fires a resize when a details element opens. */
   function announceReveal() {
     window.dispatchEvent(new Event('resize'))

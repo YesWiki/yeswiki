@@ -10,6 +10,11 @@
     ['get', 'dialog'].includes(String(form.method).toLowerCase()) ||
     (form.target !== '' && form.target !== '_self')
 
+  /** Whether a form sends this by itself as it is filled in, a preview say, which must not hold back the real submit. */
+  const sentByItself = (element, config) =>
+    element instanceof HTMLFormElement &&
+    (config?.triggeringEvent?.type ?? 'submit') !== 'submit'
+
   /** Marks the element as on its way, and its button as busy; a submit that leaves the page open (a download) is released after a while. */
   const hold = (element, button) => {
     const timer = setTimeout(() => release(element), RELEASE_AFTER_MS)
@@ -47,6 +52,7 @@
     const { elt, requestConfig } = event.detail
     if (String(requestConfig?.verb ?? 'get').toLowerCase() === 'get') return
     if (elt instanceof HTMLFormElement && resubmittable(elt)) return
+    if (sentByItself(elt, requestConfig)) return
     if (held.has(elt)) {
       event.preventDefault()
       return
@@ -55,9 +61,10 @@
     hold(elt, submitter ?? (elt instanceof HTMLButtonElement ? elt : null))
   })
 
-  document.addEventListener('htmx:afterRequest', (event) =>
-    release(event.detail.elt),
-  )
+  document.addEventListener('htmx:afterRequest', (event) => {
+    const { elt, requestConfig } = event.detail
+    if (!sentByItself(elt, requestConfig)) release(elt)
+  })
 
   window.addEventListener('pageshow', () =>
     [...held.keys()].forEach((element) => release(element)),
