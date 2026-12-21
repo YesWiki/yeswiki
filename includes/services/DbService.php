@@ -98,7 +98,7 @@ class DbService
     */
     public function query($query)
     {
-        if (!preg_match('/^\s*SELECT\b/i', $query)) {
+        if (!$this->isRead($query)) {
             $this->readCache = [];
         }
 
@@ -145,7 +145,7 @@ class DbService
      * Fills and returns a table with the results of the query
      * Frees the SQL results set afterwards
      */
-    public function loadAll($query): array
+    public function loadAll($query, bool $keep = true): array
     {
         if (isset($this->readCache[$query])) {
             return $this->readCache[$query];
@@ -159,7 +159,18 @@ class DbService
             mysqli_free_result($r);
         }
 
-        return $this->readCache[$query] = $data;
+        if ($keep) {
+            $this->readCache[$query] = $data;
+        }
+
+        return $data;
+    }
+
+    /** Whether a query only reads: a SELECT, or a WITH that mentions neither UPDATE nor DELETE. */
+    private function isRead(string $query): bool
+    {
+        return preg_match('/^\s*(SELECT|WITH)\b/i', $query, $match) === 1
+            && (strtoupper($match[1]) === 'SELECT' || !preg_match('/\b(UPDATE|DELETE)\b/i', $query));
     }
 
     public function count($query): int

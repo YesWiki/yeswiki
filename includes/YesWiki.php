@@ -1184,10 +1184,13 @@ class Wiki
     }
 
     /**
-     * Poor man's cron: Maintenance() is only run once self::MAINTENANCE_INTERVAL has elapsed.
+     * Poor man's cron: Maintenance() is only run once self::MAINTENANCE_INTERVAL has elapsed, and never on a read-only wiki.
      */
     protected function shouldRunMaintenance(): bool
     {
+        if ($this->services->get(SecurityController::class)->isWikiHibernated()) {
+            return false;
+        }
         $lastRun = @filemtime(self::MAINTENANCE_LOCK_FILE) ?: 0;
         if (time() - $lastRun < self::MAINTENANCE_INTERVAL) {
             return false;

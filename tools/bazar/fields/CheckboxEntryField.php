@@ -110,15 +110,16 @@ class CheckboxEntryField extends CheckboxField
         if (
             empty($orderBy)
             || in_array($orderBy, [self::ORDER_BY_LABEL, self::ORDER_BY_ID], true)
-            || empty($this->optionsEntries)
+            || $this->isDistantJson
         ) {
             return parent::orderOptions($options);
         }
 
-        uksort($options, function ($first, $second) use ($orderBy) {
+        $entries = $this->optionsEntries();
+        uksort($options, function ($first, $second) use ($entries, $orderBy) {
             return $this->compareForOrder(
-                $this->optionsEntries[$first][$orderBy] ?? '',
-                $this->optionsEntries[$second][$orderBy] ?? ''
+                $entries[$first][$orderBy] ?? '',
+                $entries[$second][$orderBy] ?? ''
             );
         });
 
@@ -140,7 +141,7 @@ class CheckboxEntryField extends CheckboxField
 
     protected function getOptionsDetails(array $optionsIds): array
     {
-        if ($this->isDistantJson || empty($optionsIds) || empty($this->optionsEntries)) {
+        if ($this->isDistantJson || empty($optionsIds)) {
             return [];
         }
 
@@ -151,7 +152,7 @@ class CheckboxEntryField extends CheckboxField
 
         $details = [];
         foreach ($optionsIds as $optionId) {
-            $entry = $this->optionsEntries[$optionId] ?? null;
+            $entry = $this->optionsEntries()[$optionId] ?? null;
             if (empty($entry)) {
                 continue;
             }

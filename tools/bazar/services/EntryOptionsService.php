@@ -48,6 +48,17 @@ class EntryOptionsService implements EventSubscriberInterface
         return $this->loaded[$this->path($params)];
     }
 
+    /** [tag => title] of the entries a search of one local form finds the current user may read, never from cache/; null when the title of each entry has to be worked out alone. */
+    public function titles(array $params): ?array
+    {
+        $formId = (string)($params['formsIds'] ?? '');
+        if (!is_numeric($formId) || !empty($this->wiki->translationLanguages()) || $this->readableFields($formId, ['bf_titre']) === []) {
+            return null;
+        }
+
+        return array_map(fn ($values) => $values['bf_titre'], $this->searchManager->searchColumns($params, ['bf_titre']));
+    }
+
     /** The JSON of the options of a search, from the cache when it is younger than a day. */
     public function json(array $params): string
     {

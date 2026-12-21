@@ -15,7 +15,7 @@ abstract class EnumField extends BazarField
     protected $options;
     protected $optionsUrls; // only for loadOptionsFromJson
     protected $optionsTree; // only for list with multi levels
-    protected $optionsEntries; // only for loadOptionsFromEntries
+    protected $optionsEntries;
 
     protected $linkedObjectName;
     protected $keywords;
@@ -38,7 +38,7 @@ abstract class EnumField extends BazarField
 
         $this->options = [];
         $this->optionsUrls = [];
-        $this->optionsEntries = [];
+        $this->optionsEntries = null;
 
         $this->propertyName = $this->name;
     }
@@ -146,15 +146,15 @@ abstract class EnumField extends BazarField
 
     public function loadOptionsFromEntries()
     {
-        $this->optionsEntries = $this->searchEntries();
+        $this->options = $this->getService(EntryOptionsService::class)->titles($this->optionsSearchParams())
+            ?? array_map(fn ($entry) => $entry['bf_titre'] ?? null, $this->optionsEntries());
+        asort($this->options);
+    }
 
-        $this->options = [];
-        foreach ($this->optionsEntries as $fiche) {
-            $this->options[$fiche['id_fiche']] = $fiche['bf_titre'];
-        }
-        if (is_array($this->options)) {
-            asort($this->options);
-        }
+    /** [tag => entry] of the entries the options come from, read once and only for a field that shows more than their titles. */
+    protected function optionsEntries(): array
+    {
+        return $this->optionsEntries ??= $this->searchEntries();
     }
 
     /** The search parameters of the entries of the linked form the options are built from. */

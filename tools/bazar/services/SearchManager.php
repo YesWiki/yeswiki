@@ -780,7 +780,7 @@ class SearchManager
         if ($requete === '') {
             return $searchResults;
         }
-        $results = $this->dbService->loadAll($requete);
+        $results = $this->dbService->loadAll($requete, false);
         $debug = ($this->wiki->GetConfigValue('debug') == 'yes');
 
         $vPageManager = $this->wiki->services->get(PageManager::class);
@@ -794,6 +794,9 @@ class SearchManager
                 ? $this->wiki->services->get(Guard::class)->checkAcls($page, $page['tag'])
                 : $page;
             $data = $vEntryManager->getDataFromPage($filteredPage, false, $debug, $params['correspondance'] ?? '');
+            if (empty($data['id_fiche'])) {
+                continue;
+            }
             $data['-is-external-'] = '0';
             $searchResults[$data['id_fiche']] = $data;
         }
