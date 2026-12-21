@@ -1,0 +1,6 @@
+{% extends "@core/dashboard/layout.twig" %}
+
+{% block dashboard_content %}
+  {{ include('@core/admin/_head.twig', { title: _t('DASHBOARD_EXPORT'), intro: _t('DASHBOARD_EXPORT_INTRO') }) }}
+  {{ include('@core/dashboard/_export.twig') }}
+{% endblock %}

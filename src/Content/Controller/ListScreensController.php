@@ -13,8 +13,7 @@ use YesWiki\Core\DashboardShell;
 use YesWiki\Core\YesWikiController;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\CsrfTokenChecker;
-use YesWiki\Kernel\Service\ConfigurationFileProvider;
-use YesWiki\Kernel\Service\ConfigurationService;
+use YesWiki\Import\Service\DataSources;
 use YesWiki\Kernel\Service\CurrentRequest;
 use YesWiki\Kernel\Service\Flash;
 use YesWiki\Kernel\Service\PageContext;
@@ -82,7 +81,7 @@ class ListScreensController extends YesWikiController
      *
      * An imported list is an ordinary list that remembers where it came from; this is the moment a
      * webmaster says the next sync may replace what they have edited (ADR-0028's "origin, not a
-     * lock"). It writes the same `dataSources` entry the imports screen would.
+     * lock"). It writes the same `dataSources` entry the sources screen would.
      */
     private function follow(string $id): void
     {
@@ -94,19 +93,12 @@ class ListScreensController extends YesWikiController
                 throw new \Exception(_t('ADMIN_LISTS_NO_ORIGIN'));
             }
 
-            $config = $this->getService(ConfigurationService::class)
-                ->getConfiguration(ConfigurationFileProvider::getConfigFileFromEnv());
-            $config->load();
-
-            $sources = is_array($config['dataSources'] ?? null) ? $config['dataSources'] : [];
-            $sources[$id] = [
+            $this->getService(DataSources::class)->save($id, [
                 'importer' => 'YesWikiList',
                 'url' => $origin,
                 'listId' => $id,
                 'syncOnMaintenance' => true,
-            ];
-            $config['dataSources'] = $sources;
-            $config->write();
+            ]);
 
             Flash::success(_t('ADMIN_LISTS_FOLLOWED'));
         } catch (\Throwable $failed) {

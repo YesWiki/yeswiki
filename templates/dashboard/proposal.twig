@@ -5,7 +5,7 @@
   {{ include_javascript('javascripts/bazar.js', true, true) }}
   {{ include_javascript('javascripts/unsaved-changes.js', false, true) }}
   {{ include_javascript('javascripts/entry-form-upload.js', false, true) }}
-  <h1>{{ _t('PROPOSAL_TITLE', { title: proposal.title }) }}</h1>
+  {{ include('@core/admin/_head.twig', { title: _t('PROPOSAL_TITLE', { title: proposal.title }) }) }}
   <p>{{ _t('PROPOSAL_BY', { name: proposal.by, date: proposal.updated|localdate('datetime'), form: form.label }) }}</p>
   {% if proposal.parent %}
     <p>{{ _t('PROPOSAL_PARENT') }} <a href="{{ url({ tag: proposal.parent }) }}">{{ parentTitle }}</a></p>

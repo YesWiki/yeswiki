@@ -512,7 +512,7 @@ class PageManager implements CachesTheDatabase
     {
         $userCol = $this->dbService->quoteIdentifier('user');
         $readable = $this->aclService->readableFilter();
-        $sql = "select id, tag, time, $userCol AS user, owner from" . $this->dbService->prefixTable('pages')
+        $sql = "select id, tag, time, type, $userCol AS user, owner from" . $this->dbService->prefixTable('pages')
             . "where latest = 'Y' and parent = ''"
             . ($readable->isEmpty() ? '' : ' and ' . $readable->sql);
         $params = $readable->params;

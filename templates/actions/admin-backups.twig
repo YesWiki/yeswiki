@@ -1,9 +1,8 @@
 {{ include_javascript('javascripts/actions/admin-backups.js', false, true) }}
 {{ include_css('styles/yw-admin.css') }}
 
-<div class="admin-backups admin-backups-container no-dblclick">
-  <h1>{{ _t('ADMIN_BACKUPS_TITLE') }}</h1>
-  <div class="alert {{ schedule and schedule.failed ? 'alert-danger' : 'alert-info' }} admin-backups-schedule">
+<div class="admin-backups no-dblclick">
+  <div class="yw-alert yw-alert--{{ schedule and schedule.failed ? 'danger' : 'info' }} admin-backups-schedule">
     {% if schedule %}
       {{ _t('ADMIN_BACKUPS_SCHEDULED_ON', {type: _t(schedule.type == 'full' ? 'ADMIN_BACKUPS_ARCHIVE_TYPE_FULL' : 'ADMIN_BACKUPS_ARCHIVE_TYPE_ONLY_DATABASES'), keep: schedule.keep}) }}
       {% if schedule.last %}{{ _t('ADMIN_BACKUPS_SCHEDULED_LAST', {when: schedule.last, status: schedule.status}) }}{% else %}{{ _t('ADMIN_BACKUPS_SCHEDULED_NEVER') }}{% endif %}
@@ -13,8 +12,20 @@
       {{ _t('ADMIN_BACKUPS_SCHEDULED_OFF') }}
     {% endif %}
   </div>
-  <div class="well">{{ archive|raw }}</div>
-  <div class="well">{{ remote|raw }}</div>
+  {% if tag != 'admin/backups' %}
+    <p>{{ include('@core/admin/_open.twig', { target: 'backups-create', label: _t('ADMIN_BACKUPS_CREATE') }) }}</p>
+  {% endif %}
+  <section id="backups-create" class="yw-collapse{{ canArchive ? '' : ' yw-collapse--open' }} yw-dashboard__card">
+    <h2>{{ _t('ADMIN_BACKUPS_CREATE') }}</h2>
+    {{ archive|raw }}
+  </section>
   <div id="backups-restore"></div>
-  {{ list|raw }}
+  <section class="yw-dashboard__card yw-dashboard__card--wide">
+    <h2>{{ _t('ADMIN_BACKUPS_ARCHIVES_LIST') }}</h2>
+    {{ list|raw }}
+  </section>
+  <details class="yw-dashboard__card"{{ remoteRunning ? ' open' }}>
+    <summary>{{ _t('ADMIN_BACKUPS_REMOTE_TITLE') }}</summary>
+    {{ remote|raw }}
+  </details>
 </div>

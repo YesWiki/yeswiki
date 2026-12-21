@@ -1,7 +1,7 @@
 {% extends "@core/dashboard/layout.twig" %}
 
 {% block dashboard_content %}
-  <h1>{{ _t('DASHBOARD_SUGGESTIONS') }}</h1>
+  {{ include('@core/admin/_head.twig', { title: _t('DASHBOARD_SUGGESTIONS') }) }}
 
   <section class="yw-dashboard__card yw-dashboard__card--wide">
     <h2>{{ _t('SUGGESTIONS_TO_DECIDE') }}</h2>
@@ -71,7 +71,7 @@
                   <form method="post" action="{{ url({ tag: 'dashboard/suggestions' }) }}" hx-boost="false">
                     <input type="hidden" name="csrf-token" value="{{ csrfToken({id: 'main', refresh: false})|e('html_attr') }}">
                     <input type="hidden" name="proposal" value="{{ one.id }}">
-                    <button type="submit" class="yw-btn yw-btn--sm yw-btn--danger">{{ _t('PROPOSAL_WITHDRAW') }}</button>
+                    <button type="submit" class="yw-btn yw-btn--sm">{{ _t('PROPOSAL_WITHDRAW') }}</button>
                   </form>
                 </td>
               </tr>
@@ -88,7 +88,7 @@
                   <form method="post" action="{{ url({ tag: 'dashboard/suggestions' }) }}" hx-boost="false">
                     <input type="hidden" name="csrf-token" value="{{ csrfToken({id: 'main', refresh: false})|e('html_attr') }}">
                     <input type="hidden" name="tag" value="{{ one.tag }}">
-                    <button type="submit" class="yw-btn yw-btn--sm yw-btn--danger">{{ _t('SUGGESTION_WITHDRAW') }}</button>
+                    <button type="submit" class="yw-btn yw-btn--sm">{{ _t('SUGGESTION_WITHDRAW') }}</button>
                   </form>
                 </td>
               </tr>

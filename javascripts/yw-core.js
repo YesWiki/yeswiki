@@ -30,6 +30,22 @@
     })
   }
 
+  /** The arrow keys open a menu from its button and walk through its links. */
+  function walkDropdown(e) {
+    const step = { ArrowUp: -1, ArrowDown: 1 }[e.key]
+    const dropdown = step && e.target.closest('.yw-dropdown')
+    const toggle = dropdown?.querySelector(':scope > [data-yw-dropdown-toggle]')
+    if (!toggle) return
+    const links = [
+      ...dropdown.querySelectorAll('.yw-dropdown__menu :is(a, button)'),
+    ]
+    const from = links.indexOf(e.target)
+    if (!links.length || (from < 0 && e.target !== toggle)) return
+    e.preventDefault()
+    if (!dropdown.classList.contains('yw-dropdown--open')) toggle.click()
+    links.at(from < 0 && step < 0 ? -1 : (from + step) % links.length).focus()
+  }
+
   /** Opens or folds the menu of the bar on a narrow screen. */
   function unfoldTopMenu(open) {
     const button = document.querySelector('#yw-topnav .btn-menu')
@@ -424,6 +440,7 @@
     if (remoteOpener) {
       e.stopPropagation()
       e.preventDefault()
+      closeDropdowns()
       openRemoteModal(remoteOpener)
       return
     }
@@ -480,6 +497,7 @@
       '[data-yw-collapse-toggle], [data-toggle="collapse"]',
     )
     if (collapseToggle) {
+      closeDropdowns()
       const target = toggleTarget(collapseToggle, 'data-yw-collapse-toggle')
       if (
         target &&
@@ -727,6 +745,7 @@
   document.addEventListener('htmx:afterSettle', watchMarquees)
 
   document.addEventListener('keydown', (e) => {
+    walkDropdown(e)
     const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key]
     const gallery = document.querySelector('#yw-modal-remote.yw-modal--open')
     if (step && gallery?.ywGallery?.length > 1) {
@@ -739,6 +758,10 @@
       if (open.length) {
         closeModal(open[open.length - 1])
       }
+      document.activeElement
+        ?.closest('.yw-dropdown--open')
+        ?.querySelector(':scope > [data-yw-dropdown-toggle]')
+        ?.focus()
       closeDropdowns()
       unfoldTopMenu(false)
     }

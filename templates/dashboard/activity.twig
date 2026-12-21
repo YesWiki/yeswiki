@@ -1,0 +1,21 @@
+{% extends "@core/dashboard/layout.twig" %}
+
+{% block dashboard_content %}
+  {{ include('@core/admin/_head.twig', { title: _t('DASHBOARD_LIFE') }) }}
+
+  <div class="yw-dashboard__grid">
+    <section class="yw-dashboard__card">
+      <h2>{{ _t('DASHBOARD_ACTIVITY_PAGES') }}</h2>
+      {{ include('@core/dashboard/_recent-pages.twig') }}
+    </section>
+    <section class="yw-dashboard__card">
+      <h2>{{ _t('DASHBOARD_ACTIVITY_COMMENTS') }}</h2>
+      {{ include('@core/dashboard/_recent-comments.twig') }}
+    </section>
+  </div>
+
+  <section class="yw-dashboard__card">
+    <h2>{{ _t('DASHBOARD_ACTIVITY_KEYWORDS') }}</h2>
+    {{ include('@core/dashboard/_keywords.twig') }}
+  </section>
+{% endblock %}

@@ -1,0 +1,148 @@
+{# The rail of the back office: where every screen is, one section open at a time.
+   The group has a new name on each render: a boosted swap holds two rails for an
+   instant, and a shared name would close the arriving one. #}
+{% set sections = [
+  {
+    scope: 'account',
+    items: [
+      { route: 'dashboard', icon: 'arrow-left', label: _t('DASHBOARD_TITLE') }
+    ]
+  },
+  {
+    label: _t('DASHBOARD_SECTION_ACCOUNT'),
+    scope: 'account',
+    items: [
+      { route: 'user',           icon: 'user',          label: _t('ACCOUNT_TITLE') },
+      { route: 'user/pages',     icon: 'file',          label: _t('ACCOUNT_PAGES') },
+      { route: 'user/entries',   icon: 'list-details',  label: _t('ACCOUNT_ENTRIES') },
+      { route: 'user/reactions', icon: 'thumb-up',      label: _t('ACCOUNT_REACTIONS') },
+      { route: 'user/logout',    icon: 'logout',        label: _t('LOGIN_LOGOUT'), signed: true }
+    ]
+  },
+  {
+    items: [
+      { route: 'dashboard',          icon: 'home',    label: _t('DASHBOARD_TITLE'), for: 'members' },
+      { route: 'dashboard/activity', icon: 'history', label: _t('DASHBOARD_LIFE') }
+    ]
+  },
+  {
+    label: _t('DASHBOARD_ADMIN_CONTENT'),
+    items: [
+      { route: 'admin/content',      icon: 'file',      label: _t('DASHBOARD_ADMIN_PAGES'), for: 'admins' },
+      { route: 'dashboard/forms',    icon: 'briefcase', label: _t('DASHBOARD_FORMS') },
+      { route: 'dashboard/lists',    icon: 'list',      label: _t('DASHBOARD_ADMIN_LISTS') },
+      { route: 'admin/files',        icon: 'paperclip', label: _t('DASHBOARD_ADMIN_FILES'), for: 'admins' },
+      { route: 'admin/keywords',     icon: 'tags',      label: _t('DASHBOARD_ADMIN_KEYWORDS'), for: 'admins' },
+      { route: 'dashboard/sources',  icon: 'link',      label: _t('DASHBOARD_SOURCES') },
+      { route: 'dashboard/index',    icon: 'book',      label: _t('DASHBOARD_ACTIVITY_INDEX') },
+      { route: 'dashboard/exports',  icon: 'rss',       label: _t('DASHBOARD_EXPORT') },
+      { route: 'admin/translations', icon: 'world',     label: _t('DASHBOARD_ADMIN_TRANSLATIONS'), for: 'admins' },
+      { route: 'dashboard/trash',    icon: 'trash',     label: _t('DASHBOARD_TRASH'), for: 'members', signed: true }
+    ]
+  },
+  {
+    label: _t('DASHBOARD_SECTION_COMMUNITY'),
+    count: suggestions_to_decide|default(0),
+    items: [
+      { route: 'admin/users',           icon: 'user',     label: _t('DASHBOARD_ADMIN_USERS'), for: 'admins' },
+      { route: 'admin/groups',          icon: 'users',    label: _t('DASHBOARD_ADMIN_GROUPS'), for: 'admins' },
+      { route: 'admin/sign-in',         icon: 'login',    label: _t('DASHBOARD_ADMIN_SIGN_IN'), for: 'admins' },
+      { route: 'dashboard/suggestions', icon: 'bulb',     label: _t('DASHBOARD_SUGGESTIONS'), for: 'members', signed: true, count: suggestions_to_decide|default(0) },
+      { route: 'admin/reactions',       icon: 'thumb-up', label: _t('DASHBOARD_ADMIN_REACTIONS'), for: 'admins' },
+      { route: 'admin/spam',            icon: 'ban',      label: _t('DASHBOARD_ADMIN_SPAM'), for: 'admins' }
+    ]
+  },
+  {
+    label: _t('DASHBOARD_SECTION_APPEARANCE'),
+    for: 'admins',
+    items: [
+      { route: 'admin/layout',           icon: 'layout-rows', label: _t('DASHBOARD_ADMIN_LAYOUT') },
+      { route: 'admin/menus',            icon: 'menu-2',      label: _t('DASHBOARD_ADMIN_MENUS') },
+      { route: 'admin/preset',           icon: 'brush',       label: _t('DASHBOARD_ADMIN_PRESET') },
+      { heading: _t('DASHBOARD_ADVANCED') },
+      { route: 'admin/custom-css',       icon: 'code',        label: _t('ADMIN_CUSTOM_CSS') },
+      { route: 'admin/custom-templates', icon: 'file',        label: _t('DASHBOARD_ADMIN_TEMPLATES') },
+      { route: 'admin/components',       icon: 'puzzle',      label: _t('DASHBOARD_ADMIN_COMPONENTS') }
+    ]
+  },
+  {
+    label: _t('DASHBOARD_SECTION_ADMIN'),
+    for: 'admins',
+    items: [
+      { route: 'admin/config',   icon: 'settings', label: _t('DASHBOARD_ADMIN_CONFIG') },
+      { route: 'admin/updates',  icon: 'refresh',  label: _t('DASHBOARD_ADMIN_UPDATES') },
+      { route: 'admin/backups',  icon: 'database', label: _t('DASHBOARD_ADMIN_BACKUPS') },
+      { route: 'admin/webhooks', icon: 'send',     label: _t('DASHBOARD_ADMIN_WEBHOOKS') },
+      { route: 'admin/rights',   icon: 'lock',     label: _t('DASHBOARD_ADMIN_PERMISSIONS') }
+    ]
+  },
+  {
+    label: _t('DASHBOARD_SECTION_SYSTEM'),
+    for: 'admins',
+    count: health_broken|default(0),
+    items: [
+      { route: 'admin/health', icon: 'heartbeat',    label: _t('DASHBOARD_ADMIN_HEALTH'), count: health_broken|default(0) },
+      { route: 'admin/jobs',   icon: 'clock',        label: _t('DASHBOARD_ADMIN_JOBS'), count: queue_broken|default(0) },
+      { route: 'admin/logs',   icon: 'list-details', label: _t('DASHBOARD_ADMIN_LOGS') }
+    ]
+  },
+  {
+    items: [
+      { route: 'doc', icon: 'help', label: _t('DASHBOARD_DOC') }
+    ]
+  }
+]|filter(section => section.scope|default('wiki') == shell_scope) %}
+
+{% set group = 'yw-rail-' ~ random() %}
+{% set allowed = { everyone: true, members: is_connected, admins: is_admin } %}
+{% set here = { route: '', label: _t('DASHBOARD_TITLE') } %}
+{% for section in sections %}
+  {% for item in section.items|filter(item => item.route is defined) %}
+    {% if (item.route == current or current starts with item.route ~ '/') and item.route|length > here.route|length %}
+      {% set here = item %}
+    {% endif %}
+  {% endfor %}
+{% endfor %}
+
+{% macro count(number) %}
+  {% if number|default(0) > 0 %}<span class="yw-dashboard__count">{{ number }}</span>{% endif %}
+{% endmacro %}
+
+{% macro entries(items, here) %}
+  <ul class="yw-dashboard__nav">
+    {% for item in items %}
+      {% if item.heading is defined %}
+        <li class="yw-dashboard__subheading">{{ item.heading }}</li>
+      {% else %}
+        {% set current = item.route == here.route %}
+        <li>
+          <a class="yw-dashboard__link{{ current ? ' yw-dashboard__link--current' : '' }}"
+             href="{{ item.signed is defined ? signedUrl(url({ tag: item.route })) : url({ tag: item.route }) }}"
+             {{ current ? 'aria-current="page"' : '' }}>
+            {{ icon(item.icon) }}
+            <span>{{ item.label }}</span>
+            {{ _self.count(item.count ?? 0) }}
+          </a>
+        </li>
+      {% endif %}
+    {% endfor %}
+  </ul>
+{% endmacro %}
+
+<nav class="yw-dashboard__sidebar" aria-label="{{ _t('DASHBOARD_TITLE') }}">
+  <details class="yw-dashboard__fold">
+    <summary>{{ icon('menu-2') }} {{ here.label }}</summary>
+    {% for section in sections %}
+      {% set items = section.items|filter(item => allowed[item.for ?? section.for ?? 'everyone']) %}
+      {% if items is empty %}
+      {% elseif section.label is not defined %}
+        {{ _self.entries(items, here) }}
+      {% else %}
+        <details class="yw-dashboard__section" name="{{ group }}"{{ here in items ? ' open' : '' }}>
+          <summary>{{ icon('chevron-right') }} {{ section.label }} {{ _self.count(section.count ?? 0) }}</summary>
+          {{ _self.entries(items, here) }}
+        </details>
+      {% endif %}
+    {% endfor %}
+  </details>
+</nav>

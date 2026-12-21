@@ -31,7 +31,7 @@ class DoryphoreSystemPagesGiveWayToTheirScreensTest extends YesWikiTestCase
             . '{{button link="GererSiteBis"}} [autre](BazaR&vue=consulter) GererSite';
 
         $this->assertSame(
-            '{{button link="admin" text="x"}} [Formulaires](dashboard?view=formulaire) [Tableau](dashboard "titre") '
+            '{{button link="admin" text="x"}} [Formulaires](dashboard/forms) [Tableau](dashboard "titre") '
             . '{{button link="user/pages"}} [Aide](doc) '
             . '{{button link="GererSiteBis"}} [autre](BazaR&vue=consulter) GererSite',
             \DoryphoreSystemPagesGiveWayToTheirScreens::repointText($text)
@@ -72,7 +72,7 @@ class DoryphoreSystemPagesGiveWayToTheirScreensTest extends YesWikiTestCase
             $quick = PageBody::decode($this->latestBody($db, $pages, self::QUICK));
             $this->assertSame('search', $quick['nodes'][0]['link']);
             $this->assertSame('admin', $quick['nodes'][1]['children'][0]['link']);
-            $this->assertSame('dashboard?view=formulaire', $quick['nodes'][1]['children'][1]['link']);
+            $this->assertSame('dashboard/forms', $quick['nodes'][1]['children'][1]['link']);
             $this->assertStringContainsString('link=\"dashboard\"', $this->latestBody($db, $pages, self::PAGE));
 
             $this->assertSame([self::RETIRED], $migration->deleteRetiredPages($db, $pages, [self::RETIRED]));

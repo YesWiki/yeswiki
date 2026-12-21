@@ -1,0 +1,47 @@
+{# One configured source; while its sync waits or runs, the card asks for itself again. #}
+{% set own = 'admin/sources/' ~ id|url_encode %}
+<article class="yw-dashboard__card yw-dashboard__card--wide yw-source" data-source="{{ id }}" data-state="{{ source.state }}"
+         {%- if source.state == 'pending' %} hx-get="{{ url({ tag: own ~ '/card' }) }}" hx-trigger="every 2s" hx-target="this" hx-swap="outerHTML"{% endif %}>
+  <div class="yw-source__head">
+    <h2 class="yw-source__name">{{ source.name }}</h2>
+    <span class="yw-source__count">{{ _t('IMPORTER_' ~ source.importer|upper) }}</span>
+  </div>
+  <p class="yw-source__facts">
+    {% if source.formLabel is not null %}
+      <a href="{{ url({ tag: 'dashboard/forms', params: { view: 'consulter', action: 'recherche', id: source.formId } }) }}">{{ source.formLabel }}</a>,
+      {{ _t('DASHBOARD_SOURCES_COUNT', { count: source.entries }) }}
+    {% elseif source.listId %}
+      <a href="{{ url({ tag: 'dashboard/lists' }) }}">{{ source.listId }}</a>
+    {% endif %}
+  </p>
+  {% if source.reads and source.reads != source.name %}<p class="yw-source__facts"><code>{{ source.reads }}</code></p>{% endif %}
+
+  <div role="status">
+    {% if source.state == 'failed' %}
+      <div class="yw-alert yw-alert--danger"><strong>{{ _t('SOURCES_FAILED', { date: source.last|localdate('datetime') }) }}</strong> {{ source.reason }}</div>
+    {% else %}
+      <p class="yw-source__facts">
+        {% if source.state == 'pending' %}{{ icon('refresh') }} {{ _t('SOURCES_PENDING') }}
+        {% elseif source.state == 'done' %}{{ icon('check') }} {{ _t('SOURCES_DONE', { date: source.last|localdate('datetime') }) }}
+        {% else %}{{ _t('SOURCES_NEVER') }}{% endif %}
+      </p>
+    {% endif %}
+  </div>
+  <p class="yw-source__facts">
+    {{ source.every is null ? _t('SOURCES_BY_HAND') : _t('SOURCES_NEXT', { every: source.every, date: source.next|localdate('datetime') }) }}
+  </p>
+
+  <div class="yw-source__line">
+    <button type="button" class="yw-btn yw-btn--sm" hx-post="{{ url({ tag: own ~ '/sync' }) }}" hx-target="closest .yw-source" hx-swap="outerHTML"{{ source.state == 'pending' ? ' disabled' : '' }}>{{ icon('refresh') }} {{ _t('SOURCES_SYNC') }}</button>
+    <a class="yw-btn yw-btn--sm" href="{{ url({ tag: own ~ '/edit' }) }}">{{ icon('pencil') }} {{ _t('BAZ_MODIFIER') }}</a>
+    <form method="post" action="{{ url({ tag: own ~ '/delete' }) }}" data-yw-confirm="{{ _t('IMPORTER_CONFIRM_DELETE') }}" data-yw-confirm-destructive>
+      <button type="submit" class="yw-btn yw-btn--sm">{{ icon('trash') }} {{ _t('BAZ_SUPPRIMER') }}</button>
+    </form>
+  </div>
+  {% if source.output %}
+    <details class="yw-source__more">
+      <summary>{{ _t('SOURCES_LOG') }}</summary>
+      <pre>{{ source.output }}</pre>
+    </details>
+  {% endif %}
+</article>

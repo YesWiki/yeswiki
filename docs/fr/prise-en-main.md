@@ -386,13 +386,19 @@ fonctionnalités d'administration :
 
 #### 7.5 Tableau de bord
 
-Dans le tableau de bord, vous pouvez voir :
+Une fois connecté, le tableau de bord montre :
 
-- les derniers comptes utilisateurs créés
-- les dernières pages modifiées
-- la liste exhaustive des pages du wiki
+- **À traiter** : les suggestions à décider et, pour les administrateurs, les
+  problèmes détectés, les synchronisations en échec et les mises à jour
+  disponibles. Le bloc disparaît quand il n'y a rien à faire.
+- des raccourcis pour créer une page, une fiche ou un formulaire
+- le nombre de pages, de fiches, de comptes et de fichiers
+- les dernières modifications, les derniers commentaires et les derniers comptes
 
-C'est le tableau de bord configuré par défaut mais vous pouvez le personnaliser.
+L'index des pages et les exports sont dans la section _Contenus_. L'écran
+**Vie du wiki** est ouvert à tout le monde : il montre les dernières
+modifications, les commentaires et les mots clés, selon les droits de lecture de
+chacun.
 
 #### 7.6 Formulaire
 

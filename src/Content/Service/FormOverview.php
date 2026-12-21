@@ -3,13 +3,12 @@
 namespace YesWiki\Content\Service;
 
 use YesWiki\Content\Entity\ContentTypeSchema;
-use YesWiki\Content\Field\MapField;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\Guard;
 use YesWiki\Kernel\Service\HibernationService;
 use YesWiki\Search\Service\SearchIndexQuery;
 
-/** Every form with what a card says about it. */
+/** Every form with what its line in the list says about it. */
 class FormOverview
 {
     public function __construct(
@@ -17,7 +16,7 @@ class FormOverview
         private readonly HibernationService $hibernationService,
         private readonly AclService $aclService,
         private readonly Guard $guard,
-        private readonly IcalFormatter $icalFormatter,
+        private readonly ExportLinks $exportLinks,
         private readonly SearchIndexQuery $searchIndexQuery,
         private readonly EntryCreation $creation,
     ) {
@@ -49,7 +48,7 @@ class FormOverview
     }
 
     /**
-     * One form, described the way its card is (ticket 63: a form's own screen shares the card's header).
+     * One form, described the way its line in the list is.
      *
      * @param array<string, mixed> $form
      *
@@ -78,13 +77,17 @@ class FormOverview
             'description' => $form['description'],
             'canEdit' => !$hibernated && $this->guard->isAllowed('saisie_formulaire'),
             'canDelete' => !$hibernated && $this->aclService->isAdmin(),
-            'isSemantic' => !empty($form['sem_template']),
             'isActivityPubEnabled' => $form['activitypub_enable'] === '1',
-            'isGeo' => !empty(array_filter($form['prepared'], fn ($field) => $field instanceof MapField)),
-            'isDate' => $this->icalFormatter->isICALForm($form),
+            'exports' => $this->exportLinks->forForm($form),
             'bookmarklet' => $form['entry_bookmarklet'] ?? null,
             'isSystem' => ContentTypeSchema::isBuiltIn($contentType),
             'contentType' => $contentType,
+            'createLabel' => _t(match ($contentType) {
+                ContentTypeSchema::TYPE_USER => 'USERSTABLE_CREATE_USER',
+                ContentTypeSchema::TYPE_FILE => 'FORMS_ADD_FILE',
+                ContentTypeSchema::TYPE_PAGE => 'ACEDITOR_NEWPAGE',
+                default => 'FORMS_ADD_ENTRY',
+            }),
             'canProposeContent' => $this->creation->mayPropose($form),
             'canCreateContent' => ContentCreator::supports($contentType) && $this->creation->isOpenTo($form),
         ];

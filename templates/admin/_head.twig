@@ -1,0 +1,6 @@
+{# The head of an admin screen: title, main action on the right (block `action`), and one sentence on what the screen is for (intro). #}
+<header class="yw-screen-head">
+  <h1>{{ title }}</h1>
+  {% block action %}{% endblock %}
+</header>
+{% if intro|default('') %}<p class="yw-dashboard__intro">{{ intro }}</p>{% endif %}

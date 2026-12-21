@@ -1,0 +1,19 @@
+{# What needs doing. Drawn at once without the updates, then asked again with them; gone when there is nothing. #}
+{% set again = updates_wait|default(false) %}
+{% if items is not empty or again %}
+  <section id="dashboard-todo" class="yw-dashboard__card yw-todo"{{ items is empty ? ' hidden' : '' }}
+    {%- if again %} hx-get="{{ url({ tag: 'admin/todo' }) }}" hx-trigger="load" hx-target="this" hx-swap="outerHTML"{% endif %}>
+    <h2>{{ _t('TODO_TITLE') }}</h2>
+    <ul class="yw-feed">
+      {% for item in items %}
+        <li class="yw-feed__item">
+          {{ icon(item.icon) }}
+          <span class="yw-feed__body">
+            <a class="yw-feed__title" href="{{ url({ tag: item.route }) }}">{{ item.label }}</a>
+            {% if item.detail %}<span class="yw-feed__excerpt">{{ item.detail }}</span>{% endif %}
+          </span>
+        </li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endif %}

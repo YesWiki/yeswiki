@@ -1,7 +1,7 @@
 {% extends "@core/dashboard/layout.twig" %}
 
 {% block dashboard_content %}
-  <h1>{{ isNew ? _t('SIGN_IN_ADMIN_NEW_TITLE', { type: typeLabel }) : _t('SIGN_IN_ADMIN_EDIT_TITLE', { name: label }) }}</h1>
+  {{ include('@core/admin/_head.twig', { title: isNew ? _t('SIGN_IN_ADMIN_NEW_TITLE', { type: typeLabel }) : _t('SIGN_IN_ADMIN_EDIT_TITLE', { name: label }) }) }}
 
   {% for error in errors %}
     <div class="yw-alert yw-alert--danger">{{ icon('alert-triangle') }} {{ error }}</div>

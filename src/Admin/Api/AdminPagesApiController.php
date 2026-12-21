@@ -25,8 +25,7 @@ use YesWiki\Search\Service\SearchIndexSchema;
 
 class AdminPagesApiController extends YesWikiController
 {
-    private const ALLOWED_SORTS = ['tag', 'time', 'owner', 'type'];
-    private const SORT_COLUMNS = ['tag' => 'p.tag', 'time' => 'p.time', 'owner' => 'p.owner', 'type' => 'page_type'];
+    private const SORT_COLUMNS = ['title' => 'title', 'time' => 'p.time', 'owner' => 'p.owner', 'type' => 'page_type'];
     private const ALLOWED_PERPAGES = [50, 100, 150, 200, 500];
     private const ALLOWED_TYPES = ['all', 'pages', 'templates', 'bazar', 'lists', 'special', 'comments'];
     private const SPECIAL_PAGES = LayoutService::PAGES;
@@ -44,11 +43,13 @@ class AdminPagesApiController extends YesWikiController
         [$whereClause, $whereParams, $having, $havingParams] = $this->buildWhere($dbService, $search, $type, $ownerFilter, $tagFilter, $aclFilter, $themeFilter);
 
         $offset = ($page - 1) * $perpage;
-        $sortCol = self::SORT_COLUMNS[$sort] ?? 'p.tag';
+        $sortCol = self::SORT_COLUMNS[$sort];
         $dirSql = $dir === 'desc' ? 'DESC' : 'ASC';
 
         $pT = $dbService->prefixTable('pages');
-        $keywordsTable = $this->getService(SearchIndexSchema::class)->keywordsTable();
+        $index = $this->getService(SearchIndexSchema::class);
+        $keywordsTable = $index->keywordsTable();
+        $indexTable = $index->table();
         $typeCol = $dbService->quoteIdentifier('type');
         $entryType = PageType::ENTRY;
         $idTypeAnnonceExpr = $dbService->jsonExtract('p.body', '$.form_id');
@@ -57,6 +58,7 @@ class AdminPagesApiController extends YesWikiController
         $sql = <<<SQL
             SELECT
                 p.tag,
+                COALESCE(MIN(titles.title), p.tag) AS title,
                 p.time,
                 p.owner,
                 p.parent,
@@ -71,6 +73,7 @@ class AdminPagesApiController extends YesWikiController
                 {$tagsAggExpr} AS page_tags
             FROM {$pT} p
             LEFT JOIN {$keywordsTable} tg ON tg.tag = p.tag
+            LEFT JOIN (SELECT tag, MIN(title) AS title FROM {$indexTable} WHERE title != '' GROUP BY tag) titles ON titles.tag = p.tag
             WHERE {$whereClause}
             GROUP BY p.tag, p.time, p.owner, p.parent, p.user, p.metadata, p.{$typeCol}
             {$having}
@@ -102,6 +105,7 @@ class AdminPagesApiController extends YesWikiController
 
             return [
                 'tag' => $r['tag'],
+                'title' => $r['title'],
                 'time' => $r['time'],
                 'owner' => $r['owner'] ?? '',
                 'last_editor' => $r['last_editor'] ?? '',
@@ -369,8 +373,8 @@ class AdminPagesApiController extends YesWikiController
         $page = max(1, (int)$request->query->get('page', 1));
         $pp = (int)$request->query->get('perpage', 50);
         $perpage = in_array($pp, self::ALLOWED_PERPAGES, true) ? $pp : 50;
-        $sortRaw = (string)$request->query->get('sort', 'tag');
-        $sort = in_array($sortRaw, self::ALLOWED_SORTS, true) ? $sortRaw : 'tag';
+        $sortRaw = (string)$request->query->get('sort', 'title');
+        $sort = isset(self::SORT_COLUMNS[$sortRaw]) ? $sortRaw : 'title';
         $dir = $request->query->get('dir', 'asc') === 'desc' ? 'desc' : 'asc';
         $search = trim((string)$request->query->get('search', ''));
         $typeRaw = (string)$request->query->get('type', 'all');

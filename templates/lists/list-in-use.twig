@@ -4,7 +4,7 @@
   <ul>
     {% for field in fields %}
       <li>
-        <a href="{{ url({ tag: 'dashboard', params: { view: 'formulaire', action: 'modif', formid: field.formId }}) }}">{{ field.formLabel ?: field.formId }}</a>
+        <a href="{{ url({ tag: 'dashboard/forms', params: { view: 'formulaire', action: 'modif', formid: field.formId }}) }}">{{ field.formLabel ?: field.formId }}</a>
         : {{ field.fieldLabel ?: field.fieldName }}
       </li>
     {% endfor %}

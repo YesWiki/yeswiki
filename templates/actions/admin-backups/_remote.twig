@@ -2,9 +2,8 @@
 <div id="backups-remote" class="admin-backups__remote" aria-live="polite"
      {% if running %}hx-get="{{ url({ tag: 'api/admin/backups/remote', params: { following: '1' } }) }}" hx-trigger="every 1s" hx-target="this" hx-swap="outerHTML"{% endif %}>
   <form hx-post="{{ url({ tag: 'api/admin/backups/remote' }) }}" hx-target="#backups-remote" hx-swap="outerHTML" hx-disabled-elt="find button">
-    <fieldset {{ running ? 'disabled' : '' }}>
-      <legend>{{ _t('ADMIN_BACKUPS_REMOTE_TITLE') }}</legend>
-      <p class="help-block">{{ _t('ADMIN_BACKUPS_REMOTE_HELP') }}</p>
+    <fieldset class="admin-backups__fields" {{ running ? 'disabled' : '' }}>
+      <p class="yw-form-hint">{{ _t('ADMIN_BACKUPS_REMOTE_HELP') }}</p>
       <div class="yw-form-group">
         <label class="yw-form-label" for="remoteBackupUrl">{{ _t('ADMIN_BACKUPS_REMOTE_URL') }}</label>
         <input type="url" class="yw-input" id="remoteBackupUrl" name="url" value="{{ form.url|default('') }}" placeholder="https://…" required>
@@ -19,18 +18,18 @@
       </div>
       {% if not running %}
         <div class="archive-buttons">
-          <button type="submit" class="btn btn-primary">{{ icon('download') }} {{ _t('ADMIN_BACKUPS_REMOTE_START') }}</button>
+          <button type="submit" class="yw-btn yw-btn--primary">{{ icon('download') }} {{ _t('ADMIN_BACKUPS_REMOTE_START') }}</button>
         </div>
       {% endif %}
     </fieldset>
   </form>
   {% if running %}
     <div class="archive-buttons">
-      <button type="button" class="btn btn-danger" hx-post="{{ url({ tag: 'api/admin/backups/remote' }) }}" hx-vals='{"op": "cancel"}' hx-target="#backups-remote" hx-swap="outerHTML" hx-disabled-elt="this">
+      <button type="button" class="yw-btn" hx-post="{{ url({ tag: 'api/admin/backups/remote' }) }}" hx-vals='{"op": "cancel"}' hx-target="#backups-remote" hx-swap="outerHTML" hx-disabled-elt="this">
         {{ icon('player-stop') }} {{ _t('ADMIN_BACKUPS_REMOTE_CANCEL') }}
       </button>
     </div>
-    <div class="alert alert-secondary-2" role="status">
+    <div class="yw-alert yw-alert--info" role="status">
       {{ step ? _t(step) : rawStep }} {{ progress }}
       {% if warning %}<br>{{ warning }}{% endif %}
       {% if output %}<pre>{{ output }}</pre>{% endif %}

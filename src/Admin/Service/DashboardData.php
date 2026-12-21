@@ -3,7 +3,9 @@
 namespace YesWiki\Admin\Service;
 
 use YesWiki\Content\Entity\PageBody;
+use YesWiki\Content\Entity\PageType;
 use YesWiki\Content\Service\PageManager;
+use YesWiki\Content\Service\PageSummary;
 use YesWiki\Identity\Entity\Avatar;
 use YesWiki\Identity\Entity\User;
 use YesWiki\Identity\Service\AclService;
@@ -38,22 +40,50 @@ class DashboardData
         private readonly TagsManager $tagsManager,
         private readonly UrlFormatter $urlFormatter,
         private readonly ShareCredits $credits,
+        private readonly PageSummary $summary,
     ) {
     }
 
+    /** @return array{pages: int, entries: int, accounts: int, files: int} what the reader may read of each */
+    public function figures(): array
+    {
+        $readable = $this->aclService->readableFilter();
+        $totals = array_column($this->dbService->loadAll(
+            'SELECT type, COUNT(*) AS total FROM' . $this->dbService->prefixTable('pages')
+            . "WHERE latest = 'Y' AND parent = ''"
+            . ($readable->isEmpty() ? '' : ' AND ' . $readable->sql)
+            . ' GROUP BY type',
+            $readable->params
+        ), 'total', 'type');
+
+        return array_map(
+            static fn (string $type): int => (int)($totals[$type] ?? 0),
+            ['pages' => PageType::PAGE, 'entries' => PageType::ENTRY, 'accounts' => PageType::USER, 'files' => PageType::FILE]
+        );
+    }
+
+    /** Whether the current person may create a page: a reserved tag never has rights of its own, so it answers with the wiki's default ones. */
+    public function mayCreatePage(): bool
+    {
+        return $this->aclService->hasAccess('write', 'dashboard');
+    }
+
     /**
-     * @return list<array{tag: string, time: string, user: string, credit: string|null, avatar: Avatar, url: string, history: string}>
+     * What changed last, without the accounts, which have a list of their own.
+     *
+     * @return list<array{tag: string, title: string, time: string, user: string, credit: string|null, avatar: Avatar, url: string, history: string}>
      */
     public function recentPages(int $max): array
     {
         $pages = $this->readableOnly(
-            $this->pageManager->getRecentlyChanged($max * self::ACL_OVERFETCH) ?? [],
+            array_filter($this->pageManager->getRecentlyChanged($max * self::ACL_OVERFETCH) ?? [], static fn (array $page): bool => $page['type'] !== PageType::USER),
             'tag',
             $max
         );
 
         return array_map(fn (array $page): array => [
             'tag' => (string)$page['tag'],
+            'title' => $this->titleOf((string)$page['tag']),
             'time' => (string)$page['time'],
             'user' => (string)$page['user'],
             'credit' => $this->credits->creditOf((string)$page['tag'], (int)$page['id'], (string)$page['user']),
@@ -82,7 +112,7 @@ class DashboardData
     }
 
     /**
-     * @return list<array{tag: string, parent: string, time: string, user: string, avatar: Avatar, excerpt: string, url: string}>
+     * @return list<array{tag: string, parent: string, title: string, time: string, user: string, avatar: Avatar, excerpt: string, url: string}>
      */
     public function recentComments(int $max): array
     {
@@ -92,6 +122,7 @@ class DashboardData
             return [
                 'tag' => (string)$comment['tag'],
                 'parent' => (string)$comment['parent'],
+                'title' => $this->titleOf((string)$comment['parent']),
                 'time' => (string)$comment['time'],
                 'user' => $author,
                 'avatar' => $this->avatarService->forName($author),
@@ -151,48 +182,59 @@ class DashboardData
     }
 
     /**
-     * The remote sites the Content the reader may read was imported from, grouped by origin.
+     * Every content the reader may read that came from elsewhere, with the form it fills, by address.
      *
-     * @return list<array{origin: string, total: int, lastImport: string, entries: list<array{tag: string, source: string, time: string}>}>
+     * @return list<array{tag: string, source: string, time: string, form: string}>
      */
-    public function sources(): array
+    public function imported(): array
     {
         $readable = $this->aclService->readableTagFilter('t.resource');
-        $rows = $this->dbService->loadAll(
-            "SELECT t.resource AS tag, t.value AS source, p.{$this->dbService->quoteIdentifier('time')} AS time
-             FROM {$this->dbService->prefixTable('triples')} t
-             INNER JOIN {$this->dbService->prefixTable('pages')} p ON p.tag = t.resource AND p.latest = 'Y'
-             WHERE t.property = ?"
-            . ($readable->isEmpty() ? '' : ' AND ' . $readable->sql)
-            . ' ORDER BY t.value',
-            [TripleStore::SOURCE_URL_URI, ...$readable->params]
-        );
 
-        $grouped = [];
-        foreach ($rows as $row) {
-            $origin = self::originOf((string)$row['source']);
-            $grouped[$origin]['origin'] = $origin;
-            $grouped[$origin]['entries'][] = [
+        return array_map(
+            static fn (array $row): array => [
                 'tag' => (string)$row['tag'],
                 'source' => (string)$row['source'],
                 'time' => (string)$row['time'],
+                'form' => (string)$row['form'],
+            ],
+            $this->dbService->loadAll(
+                "SELECT t.resource AS tag, t.value AS source, p.{$this->dbService->quoteIdentifier('time')} AS time,
+                 {$this->dbService->jsonExtract('p.body', '$.form_id')} AS form
+                 FROM {$this->dbService->prefixTable('triples')} t
+                 INNER JOIN {$this->dbService->prefixTable('pages')} p ON p.tag = t.resource AND p.latest = 'Y'
+                 WHERE t.property = ?"
+                . ($readable->isEmpty() ? '' : ' AND ' . $readable->sql)
+                . ' ORDER BY t.value',
+                [TripleStore::SOURCE_URL_URI, ...$readable->params]
+            )
+        );
+    }
+
+    /**
+     * Those contents grouped by the site they came from, the site that brought most first.
+     *
+     * @param list<array{tag: string, source: string, time: string, form: string}> $imported
+     *
+     * @return list<array{origin: string, total: int, lastImport: string, entries: list<array{tag: string, source: string, time: string, form: string}>}>
+     */
+    public static function byOrigin(array $imported): array
+    {
+        $grouped = [];
+        foreach ($imported as $entry) {
+            $grouped[self::originOf($entry['source'])][] = $entry;
+        }
+        $origins = [];
+        foreach ($grouped as $origin => $entries) {
+            $origins[] = [
+                'origin' => (string)$origin,
+                'total' => count($entries),
+                'lastImport' => max(array_column($entries, 'time')),
+                'entries' => $entries,
             ];
         }
+        usort($origins, static fn (array $a, array $b): int => $b['total'] <=> $a['total']);
 
-        $sources = [];
-        foreach ($grouped as $origin => $source) {
-            $times = array_column($source['entries'], 'time');
-            sort($times);
-            $sources[] = [
-                'origin' => $origin,
-                'total' => count($source['entries']),
-                'lastImport' => (string)end($times),
-                'entries' => $source['entries'],
-            ];
-        }
-        usort($sources, fn ($a, $b) => $b['total'] <=> $a['total']);
-
-        return $sources;
+        return $origins;
     }
 
     /**
@@ -274,6 +316,14 @@ class DashboardData
         }
 
         return $origin . $path;
+    }
+
+    /** The title of a Content as the reader sees it, its tag when it has none. */
+    private function titleOf(string $tag): string
+    {
+        $page = $this->pageManager->getOne($tag);
+
+        return trim(html_entity_decode($page === null ? '' : $this->summary->title($page), ENT_QUOTES)) ?: $tag;
     }
 
     /** The first line of a comment, short enough to sit on one row. */

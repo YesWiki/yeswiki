@@ -13,6 +13,7 @@ use YesWiki\Kernel\Component\Category;
 use YesWiki\Kernel\Component\Component;
 use YesWiki\Kernel\Component\ProvidesComponents;
 use YesWiki\Kernel\Performable\RegisteredAction;
+use YesWiki\Kernel\Service\PageContext;
 use YesWiki\Kernel\Service\Queue\QueueScheduleTicker;
 
 class AdminBackupsAction extends YesWikiAction implements RegisteredAction, ProvidesComponents
@@ -72,6 +73,9 @@ class AdminBackupsAction extends YesWikiAction implements RegisteredAction, Prov
         $remoteStatus = $this->getService(RemoteBackupService::class)->status();
 
         return $this->render('@core/actions/admin-backups.twig', [
+            'tag' => $this->getService(PageContext::class)->getTag(),
+            'canArchive' => $status['canArchive'],
+            'remoteRunning' => $remoteStatus['running'] ?? false,
             'schedule' => $this->schedule(),
             'archive' => $screen->archiveHtml($status['canArchive'] ? [] : ['blocked' => $message]),
             'remote' => (string)$screen->remoteHtml(($remoteStatus['running'] ?? false) ? $remoteStatus : ['running' => false], false)->getContent(),

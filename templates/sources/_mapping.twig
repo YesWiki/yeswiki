@@ -1,0 +1,23 @@
+{% if mapping is not null %}
+  <h2>{{ _t('IMPORTER_FIELD_MAPPING_TITLE') }}</h2>
+  <table class="yw-table">
+    <thead><tr><th>{{ _t('IMPORTER_FIELD_MAPPING_REMOTE') }}</th><th>{{ _t('IMPORTER_FIELD_MAPPING_LOCAL') }}</th></tr></thead>
+    <tbody>
+      {% for remote in mapping.remote %}
+        <tr>
+          <td>{{ remote.label }} <code>{{ remote.key }}</code></td>
+          <td>
+            <select class="yw-input" name="fieldsMapping[{{ remote.key }}]" aria-label="{{ remote.label }}">
+              <option value="">{{ _t('IMPORTER_FIELD_MAPPING_SKIP') }}</option>
+              {% for local in mapping.local %}
+                <option value="{{ local.key }}"{{ local.key == chosen[remote.key]|default(remote.key) ? ' selected' : '' }}>{{ local.label }} ({{ local.key }})</option>
+              {% endfor %}
+            </select>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% elseif asked %}
+  <div class="yw-alert yw-alert--warning">{{ _t('IMPORTER_MAPPING_FETCH_FAILED') }}</div>
+{% endif %}

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { attachConsole, watchConsole } from '../helpers/console'
-import { ADMIN_PASSWORD, ADMIN_USERNAME, logout } from '../helpers/login'
+import { ADMIN_PASSWORD, ADMIN_USERNAME, login, logout } from '../helpers/login'
 
 const SIGN_IN_FORM = '.yw-account-guest__card .login-form'
 const RAIL_SECTION = '.yw-dashboard__section'
@@ -127,5 +127,44 @@ test.describe('the account routes', () => {
       page.locator('#yw-topnav a.account-link'),
       'signed in, the button goes straight to the account',
     ).toHaveAttribute('href', /\?user$/)
+  })
+
+  test('the account menu leads to the dashboard, from the keyboard alone', async ({
+    page,
+  }) => {
+    await login(page, ADMIN_USERNAME, ADMIN_PASSWORD)
+    await page.goto('/?PagePrincipale')
+    const button = page.locator('#yw-topnav a.account-link')
+    const menu = page.locator('#yw-topnav .yw-dropdown:has(a.account-link) ul')
+
+    await button.focus()
+    await page.keyboard.press('Enter')
+    await expect(menu).toBeVisible()
+    await page.waitForLoadState('networkidle')
+    await page.keyboard.press('ArrowDown')
+    await expect(menu.locator('a[href$="?user"]')).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeHidden()
+    await expect(button).toBeFocused()
+
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(/\?dashboard$/)
+  })
+
+  test('on a phone the rail is one closed line naming the screen', async ({
+    page,
+  }) => {
+    await login(page, ADMIN_USERNAME, ADMIN_PASSWORD)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/?dashboard/forms')
+    const fold = page.locator('.yw-dashboard__fold > summary')
+
+    await expect(fold).toContainText('Formulaires')
+    await expect(page.locator('.yw-dashboard__link--current')).toBeHidden()
+    await expect(page.locator('h1').first()).toBeInViewport()
+    await fold.click()
+    await expect(page.locator('.yw-dashboard__link--current')).toBeVisible()
   })
 })

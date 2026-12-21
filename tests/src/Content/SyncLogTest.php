@@ -13,7 +13,7 @@ use YesWiki\Test\Core\YesWikiTestCase;
 require_once 'tests/YesWikiTestCase.php';
 require_once 'tests/ForcedParameterBag.php';
 
-/** What the last sync of a data source left behind, for the importers page; the schedule does not read it. */
+/** What the last sync of a data source left behind, for the sources screen; the schedule does not read it. */
 class SyncLogTest extends YesWikiTestCase
 {
     private const SOURCES = [
@@ -44,6 +44,21 @@ class SyncLogTest extends YesWikiTestCase
         $this->assertNotNull($last);
         $this->assertStringContainsString('bf_description', $last['output']);
         $this->assertLessThanOrEqual(5, abs($last['time'] - time()), 'the recorded time is when it ran');
+    }
+
+    /** A log written before failures were told apart is plain text. */
+    #[Depends('testWikiExisting')]
+    public function testAFailureIsToldApartAndAnOlderLogStillReads(YesWikiRuntime $wiki): void
+    {
+        $log = $this->log($wiki);
+        $log->recordRun('every_time', 'feed unreachable', true);
+        $this->assertTrue($log->getLastSync('every_time')['failed'] ?? null);
+
+        file_put_contents($this->stateDir($wiki) . '/on_demand.log', "2 articles\ndone");
+        $older = $log->getLastSync('on_demand');
+        $this->assertSame("2 articles\ndone", $older['output'] ?? null);
+        $this->assertFalse($older['failed']);
+        $this->forgetPreviousRuns($wiki);
     }
 
     #[Depends('testWikiExisting')]

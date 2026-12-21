@@ -23,7 +23,7 @@ les mêmes listes et fonctionnent de la même façon.
 
 ## Où trouver l'écran
 
-Dans la gestion du site, **Administration › Connexion** (adresse `?admin/sign-in`). Il faut être
+Dans la gestion du site, **Communauté › Connexion** (adresse `?admin/sign-in`). Il faut être
 identifié comme administrateurice.
 
 L'écran liste les fournisseurs, dans l'ordre où la page de connexion les affiche, avec leur type,

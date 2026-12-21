@@ -1,0 +1,10 @@
+{% if error is defined %}
+  <div class="yw-alert yw-alert--danger">{{ error }}</div>
+{% elseif total == 0 %}
+  <div class="yw-alert yw-alert--warning">{{ _t('SOURCES_PREVIEW_EMPTY') }}</div>
+{% else %}
+  <p>{{ _t('SOURCES_PREVIEW_COUNT', { shown: titles|length, total: total }) }}</p>
+  <ul>
+    {% for title in titles %}<li>{{ title ?: '…' }}</li>{% endfor %}
+  </ul>
+{% endif %}

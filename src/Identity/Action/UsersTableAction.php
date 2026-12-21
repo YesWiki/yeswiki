@@ -2,10 +2,10 @@
 
 namespace YesWiki\Identity\Action;
 
-use Symfony\Component\Security\Csrf\Exception\TokenNotFoundException;
+use Symfony\Component\HttpFoundation\InputBag;
 use YesWiki\Core\YesWikiAction;
 use YesWiki\Identity\Entity\User;
-use YesWiki\Identity\Exception\DeleteUserException;
+use YesWiki\Identity\Service\AccountActivationService;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\AuthenticationService;
 use YesWiki\Identity\Service\AvatarService;
@@ -18,12 +18,14 @@ use YesWiki\Kernel\Component\Component;
 use YesWiki\Kernel\Component\ProvidesComponents;
 use YesWiki\Kernel\Component\Setting;
 use YesWiki\Kernel\Performable\RegisteredAction;
-use YesWiki\Kernel\Service\AssetRegistry;
 use YesWiki\Kernel\Service\PageContext;
+use YesWiki\Kernel\Service\StringUtilService;
 
+/** `{{userstable}}`: the accounts of the wiki, where an admin creates, edits, deletes and activates them. */
 class UsersTableAction extends YesWikiAction implements RegisteredAction, ProvidesComponents
 {
-    /** `{{userstable}}` in page content -- stated, not inferred from the filename. */
+    private UserManager $userManager;
+
     public static function performableName(): string
     {
         return 'userstable';
@@ -48,11 +50,6 @@ class UsersTableAction extends YesWikiAction implements RegisteredAction, Provid
         ];
     }
 
-    protected AuthenticationService $authenticationService;
-    protected CsrfTokenChecker $csrfTokenChecker;
-    protected UserOperationsService $userOperationsService;
-    protected UserManager $userManager;
-
     public function formatArguments($arg)
     {
         if (isset($arg['last'])) {
@@ -69,139 +66,106 @@ class UsersTableAction extends YesWikiAction implements RegisteredAction, Provid
 
     public function run(): string
     {
-        $this->authenticationService = $this->getService(AuthenticationService::class);
-        $this->userOperationsService = $this->getService(UserOperationsService::class);
         $this->userManager = $this->getService(UserManager::class);
-        $this->csrfTokenChecker = $this->getService(CsrfTokenChecker::class);
-
         $isAdmin = $this->getService(AclService::class)->isAdmin();
-
-        if ($isAdmin) {
-            $this->getService(AssetRegistry::class)->addJsFile('javascripts/users-table-addon.js');
-        }
-
-        $postActionMessages = $this->managePostActions($this->getRequest()->request->all(), $isAdmin);
+        $notice = $isAdmin ? $this->runPosted($this->getRequest()->request) : '';
 
         $users = $this->userManager->getAll();
-
-        if (empty($users)) {
-            $users = [];
-        } else {
-            uasort($users, function ($a, $b) {
-                $valueIfLower = 1;
-                if (isset($a['signuptime']) && isset($b['signuptime'])) {
-                    if ($a['signuptime'] == $b['signuptime']) {
-                        return 0;
-                    }
-
-                    return ($a['signuptime'] < $b['signuptime']) ? $valueIfLower : -$valueIfLower;
-                } elseif (isset($a['signuptime'])) {
-                    return -$valueIfLower;
-                } elseif (isset($b['signuptime'])) {
-                    return $valueIfLower;
-                }
-
-                return 0;
-            });
-
-            if (!empty($this->arguments['last'])) {
-                $users = array_slice($users, 0, $this->arguments['last'], true);
-            }
-
-            $users = $this->addGroups($users);
+        usort($users, fn ($a, $b) => ($b['signuptime'] ?? '') <=> ($a['signuptime'] ?? ''));
+        if (!empty($this->arguments['last'])) {
+            $users = array_slice($users, 0, $this->arguments['last']);
         }
 
-        $connectedUser = $this->authenticationService->getLoggedUser();
-        $connectedUserName = is_array($connectedUser) ? strval($connectedUser['name'] ?? '') : '';
-
-        $avatarService = $this->getService(AvatarService::class);
-
         return $this->render('@core/users-table.twig', [
-            'avatars' => array_combine(
-                array_map(fn ($user) => (string)$user['name'], $users),
-                array_map(fn ($user) => $avatarService->forName((string)$user['name']), $users)
-            ),
-            'connectedUserName' => $connectedUserName,
+            'connectedUserName' => (string)$this->getService(AuthenticationService::class)->getLoggedUserName(),
             'isAdmin' => $isAdmin,
-            'postActionMessages' => $postActionMessages,
+            'notice' => $notice,
             'tag' => $this->getService(PageContext::class)->getTag(),
-            'users' => $users,
+            'users' => $this->rows($users),
+            'withActivation' => $isAdmin && filter_var($this->params->get('signup_email_activation'), FILTER_VALIDATE_BOOLEAN),
         ]);
     }
 
     /**
      * @param User[] $users
      *
-     * @return array<int|string, array<string, mixed>> the same users, each with its group list added
+     * @return list<array<string, mixed>> what a row shows of each account
      */
-    private function addGroups(array $users): array
+    private function rows(array $users): array
     {
         $registry = $this->getService(ProviderRegistry::class);
+        $avatars = $this->getService(AvatarService::class);
+        $activation = $this->getService(AccountActivationService::class);
         $labels = [];
 
-        return array_map(function ($user) use ($registry, &$labels) {
-            $userGroups = $this->userManager->groupsWhereIsMember($user);
+        return array_values(array_map(function (User $user) use ($registry, $avatars, $activation, &$labels) {
+            $name = (string)$user['name'];
             $providerId = $user->provider();
 
             return array_merge($user->getArrayCopy(), [
-                'groups' => $userGroups,
+                'activated' => $activation->isActivated($name),
+                'avatar' => $avatars->forName($name),
+                'groups' => $this->userManager->groupsWhereIsMember($user),
                 'provider' => $providerId === null ? null : ($labels[$providerId] ??= $registry->labelFor($providerId)),
             ]);
-        }, $users);
+        }, $users));
     }
 
     /**
-     * manage Post Actions (delete) with management of csrf token.
+     * Creates, deletes, activates or blocks the posted account, and answers the message that says how it went.
      *
-     * @param array<string, mixed> $post
-     *
-     * @return string|null postActionMessages
+     * @param InputBag<string> $post
      */
-    private function managePostActions(array $post, bool $isAdmin): ?string
+    private function runPosted(InputBag $post): string
     {
-        if ($isAdmin && (!empty($post['userstable_action']))) {
-            $action = filter_var($post['userstable_action'], FILTER_UNSAFE_RAW);
-            $action = in_array($action, [false, null], true) ? '' : htmlspecialchars(strip_tags($action));
-            if ($action != 'deleteUser' || empty($post['username'])) {
-                return $this->render('@core/alert-message.twig', [
-                    'type' => 'danger',
-                    'message' => _t('USER_USERSTABLE_MISTAKEN_ARGUMENT'),
-                ]);
-            }
-            $userName = filter_var($post['username'], FILTER_UNSAFE_RAW);
-
-            $userName = in_array($userName, [false, null], true) ? '' : htmlspecialchars(strip_tags($userName));
-            try {
-                $rawUserName = str_replace(['&#039;', '&#39;'], ['\'', '\''], $userName);
-                $this->csrfTokenChecker->checkToken('main', 'POST', 'csrf-token-delete', false);
-                $user = $this->userManager->getOneByName($rawUserName);
-                if (empty($user)) {
-                    return $this->render('@core/alert-message.twig', [
-                        'type' => 'danger',
-                        'message' => str_replace('{username}', $userName, _t('USERSTABLE_NOT_EXISTING_USER')),
-                    ]);
-                }
-                try {
-                    $this->userOperationsService->delete($user);
-
-                    return $this->render('@core/alert-message.twig', [
-                        'type' => 'success',
-                        'message' => str_replace('{username}', $userName, _t('USERSTABLE_USER_DELETED')),
-                    ]);
-                } catch (DeleteUserException $ex) {
-                    return $this->render('@core/alert-message.twig', [
-                        'type' => 'warning',
-                        'message' => $ex->getMessage(),
-                    ]);
-                }
-            } catch (TokenNotFoundException $th) {
-                return $this->render('@core/alert-message.twig', [
-                    'type' => 'danger',
-                    'message' => str_replace('{username}', $userName, _t('USERSTABLE_USER_NOT_DELETED')) . ' ' . $th->getMessage(),
-                ]);
-            }
+        $asked = $post->getString('userstable_action');
+        if ($asked === '') {
+            return '';
         }
+        $name = trim(strip_tags($post->getString('username')));
+        try {
+            $this->getService(CsrfTokenChecker::class)->checkToken('main', 'POST', 'csrf-token', false);
+            $message = match ($asked) {
+                'createUser' => $this->createUser($name, $post->getString('email')),
+                'deleteUser' => $this->deleteUser($name),
+                'activate', 'inactivate' => $this->setActivation($name, $asked === 'activate'),
+                default => throw new \InvalidArgumentException(_t('USER_USERSTABLE_MISTAKEN_ARGUMENT')),
+            };
 
-        return null;
+            return $this->render('@core/alert-message.twig', ['type' => 'success', 'message' => $message]);
+        } catch (\Throwable $error) {
+            return $this->render('@core/alert-message.twig', [
+                'type' => 'danger',
+                'message' => _t('USERSTABLE_FAILED', ['username' => htmlspecialchars($name), 'error' => htmlspecialchars($error->getMessage())]),
+            ]);
+        }
+    }
+
+    private function createUser(string $name, string $email): string
+    {
+        $user = $this->getService(UserOperationsService::class)->create([
+            'name' => $name,
+            'email' => $email,
+            'password' => StringUtilService::generateRandomString(30),
+        ]) ?? throw new \RuntimeException(_t('USER_CREATION_FAILED'));
+        $link = htmlspecialchars((string)$this->userManager->sendPasswordRecoveryEmail($user));
+
+        return _t('USERSTABLE_CREATED', ['username' => htmlspecialchars($name)]) . ($link === '' ? '' : "<br><a href=\"$link\">$link</a>");
+    }
+
+    private function deleteUser(string $name): string
+    {
+        $user = $this->userManager->getOneByName($name) ?? throw new \RuntimeException(_t('USERSTABLE_NOT_EXISTING_USER', ['username' => $name]));
+        $this->getService(UserOperationsService::class)->delete($user);
+
+        return _t('USERSTABLE_USER_DELETED', ['username' => htmlspecialchars($name)]);
+    }
+
+    private function setActivation(string $name, bool $active): string
+    {
+        $activation = $this->getService(AccountActivationService::class);
+        $active ? $activation->activate($name, '', true) : $activation->inactivate($name);
+
+        return _t($active ? 'USERSTABLE_ACTIVATED' : 'USERSTABLE_INACTIVATED', ['username' => htmlspecialchars($name)]);
     }
 }

@@ -22,18 +22,18 @@
         {% if core.PHPVersionEnoughHigh %}
             {% include '@core/update-action-button.twig' with {
                 params: {action: 'upgrade', package: core.updateLink},
-                buttonClass: 'yw-btn yw-btn--danger',
+                buttonClass: 'yw-btn yw-btn--primary',
                 label: _t('AU_VERSION_UPDATE')
             } only %}
         {% else %}
-            <button type="button" class="yw-btn yw-btn--danger" disabled data-toggle="tooltip"
+            <button type="button" class="yw-btn yw-btn--primary" disabled data-toggle="tooltip"
                 data-placement="bottom" title="{{ _self.phpTooLowText(_t('AU_PHP_TOO_LOW_VERSION_UPDATE'),core,phpVersion) }}">
                 {{ _t('AU_VERSION_UPDATE') }}
             </button>
             <p><i>{{ _t('AU_PHP_TOO_LOW_HINT',{textAction: _t('AU_PHP_TOO_LOW_VERSION_UPDATE')}) }}</i></p>
         {% endif %}
     {% else %}
-        <button type="button" class="yw-btn yw-btn--danger" disabled data-toggle="tooltip"
+        <button type="button" class="yw-btn yw-btn--primary" disabled data-toggle="tooltip"
             data-placement="bottom" title="{{ blockedReason }}">
             {{ _t('AU_VERSION_UPDATE') }}
         </button>

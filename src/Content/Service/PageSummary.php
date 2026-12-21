@@ -4,6 +4,7 @@ namespace YesWiki\Content\Service;
 
 use Psr\Container\ContainerInterface;
 use YesWiki\Content\Entity\PageBody;
+use YesWiki\Content\Entity\PageType;
 use YesWiki\Content\Entity\Translations;
 use YesWiki\Files\Service\AttachedFilePaths;
 use YesWiki\Files\Service\ImageResizer;
@@ -18,7 +19,7 @@ class PageSummary
     }
 
     /**
-     * The page's title: its own if it has one, else its first big heading, else its tag.
+     * The page's title: its own if it has one (a form's label, a file's name), else its first big heading, else its tag.
      *
      * @param array<string, mixed> $page
      */
@@ -27,7 +28,12 @@ class PageSummary
         $body = $this->bodyForReader($page);
         $content = PageBody::content($body);
 
-        $entryTitle = (string)($body[PageBody::TITLE] ?? $body['bf_titre'] ?? '');
+        $entryTitle = (string)match ($page['type'] ?? '') {
+            PageType::FORM => $body['label'] ?? '',
+            PageType::FILE => $body['original_filename'] ?? $body[PageBody::TITLE] ?? '',
+            PageType::USER => $body['username'] ?? '',
+            default => $body[PageBody::TITLE] ?? $body['bf_titre'] ?? '',
+        };
         if ($entryTitle !== '') {
             $title = $entryTitle;
         } else {

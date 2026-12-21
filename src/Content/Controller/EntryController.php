@@ -1267,7 +1267,7 @@ class EntryController extends YesWikiController
     }
 
     /**
-     * Where a deletion sends back: the form's own screen, or the dashboard when the form is unknown.
+     * Where a deletion sends back: the form's own screen, or the list of forms when the form is unknown.
      *
      * @param array<string, mixed>|null $entry
      */
@@ -1277,7 +1277,7 @@ class EntryController extends YesWikiController
         $urlFormatter = $this->getService(UrlFormatter::class);
 
         return empty($form['tag'])
-            ? $urlFormatter->href('', 'dashboard', ['view' => 'formulaire'], false)
+            ? $urlFormatter->href('', 'dashboard/forms', [], false)
             : $urlFormatter->href('', (string)$form['tag'], [], false);
     }
 }

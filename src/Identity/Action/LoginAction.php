@@ -3,6 +3,7 @@
 namespace YesWiki\Identity\Action;
 
 use YesWiki\Content\Service\PageManager;
+use YesWiki\Content\Service\PendingDecisions;
 use YesWiki\Core\YesWikiAction;
 use YesWiki\Identity\Service\AuthenticationService;
 use YesWiki\Identity\Service\AvatarService;
@@ -304,6 +305,7 @@ class LoginAction extends YesWikiAction implements RegisteredAction, ProvidesCom
             'nobtn' => $this->arguments['nobtn'],
             'error' => $error,
             'context' => $this->arguments['context'],
+            'to_decide' => $connected ? $this->getService(PendingDecisions::class)->count() : 0,
         ] + ($connected ? [] : $this->providersToOffer()));
 
         return $output;

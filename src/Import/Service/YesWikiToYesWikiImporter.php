@@ -4,13 +4,10 @@ namespace YesWiki\Import\Service;
 
 use Psr\Container\ContainerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autoconfigure;
-use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use YesWiki\Content\Entity\ContentTypeSchema;
 use YesWiki\Content\Field\BazarField;
 use YesWiki\Content\Field\EnumField;
-use YesWiki\Content\Service\EntryManager;
 use YesWiki\Content\Service\FormManager;
-use YesWiki\Content\Service\ListManager;
 use YesWiki\Content\Service\PageManager;
 use YesWiki\Identity\Service\AuthenticationService;
 use YesWiki\Identity\Service\UserManager;
@@ -22,7 +19,6 @@ class YesWikiToYesWikiImporter extends Importer
 {
     private const PASS_KEYS = ['antispam', 'created_at', 'updated_at'];
 
-    protected string $source;
     protected string $cookie = '';
     /**
      * @var array<string, mixed> the remote form, as its api answered it
@@ -41,27 +37,6 @@ class YesWikiToYesWikiImporter extends Importer
      * @var array<string, mixed>|null who was logged in before we impersonated an admin
      */
     protected $impersonationPreviousUser;
-
-    public function __construct(
-        string $source,
-        ParameterBagInterface $params,
-        ContainerInterface $services,
-        EntryManager $entryManager,
-        ImporterManager $importerManager,
-        FormManager $formManager,
-        ListManager $listManager
-    ) {
-        $this->source = $source;
-        $this->params = $params;
-        $this->services = $services;
-        $this->entryManager = $entryManager;
-        $this->importerManager = $importerManager;
-        $this->formManager = $formManager;
-        $this->listManager = $listManager;
-        $dataSources = $params->has('dataSources') ? $params->get('dataSources') : [];
-        $sourceOptions = is_array($dataSources) ? ($dataSources[$this->source] ?? []) : [];
-        $this->config = $this->checkConfig(is_array($sourceOptions) ? $sourceOptions : []);
-    }
 
     /**
      * Check if config input is good enough to be used by Importer.
@@ -107,6 +82,50 @@ class YesWikiToYesWikiImporter extends Importer
         return $config;
     }
 
+    /** One of a wiki's forms, or every form of the wiki that answers at this address. */
+    public static function recognise(string $address, ContainerInterface $services): array
+    {
+        $entries = self::parseEntriesUrl($address);
+        foreach ($entries === null ? self::possibleWikis($address) : [$entries['url']] as $wiki) {
+            $answer = $services->get(ImporterManager::class)->curl($wiki . '/?api/forms', timeoutInSec: 10);
+            $labels = [];
+            foreach ((array)json_decode((string)$answer, true) as $form) {
+                $id = is_array($form) ? (string)($form['id'] ?? $form['bn_id_nature'] ?? '') : '';
+                if ($id !== '' && !ContentTypeSchema::isBuiltIn($form[ContentTypeSchema::CONTENT_TYPE] ?? null)) {
+                    $labels[$id] = (string)($form['label'] ?? $form['bn_label_nature'] ?? $id);
+                }
+            }
+            if ($entries !== null) {
+                return [$address => $labels[$entries['remoteFormId']] ?? ''];
+            }
+            if ($labels !== []) {
+                return array_combine(
+                    array_map(static fn (int|string $id): string => $wiki . '/?api/forms/' . $id . '/entries/json', array_keys($labels)),
+                    $labels
+                );
+            }
+        }
+
+        return [];
+    }
+
+    /**
+     * Where the wiki of a page may answer: the address without its query, and one level up for a wiki with rewritten addresses.
+     *
+     * @return list<string>
+     */
+    private static function possibleWikis(string $address): array
+    {
+        $parts = parse_url($address);
+        if (empty($parts['host'])) {
+            return [];
+        }
+        $root = ($parts['scheme'] ?? 'https') . '://' . $parts['host'] . (empty($parts['port']) ? '' : ':' . $parts['port']);
+        $path = rtrim((string)preg_replace('~/[^/]*\.php$~', '', $parts['path'] ?? ''), '/');
+
+        return array_values(array_unique([$root . $path, $root . substr($path, 0, (int)strrpos($path, '/'))]));
+    }
+
     public static function getAdminFields(): array
     {
         return [
@@ -127,9 +146,11 @@ class YesWikiToYesWikiImporter extends Importer
             'syncMode' => [
                 'type' => 'select',
                 'required' => true,
+                'visible' => true,
+                'help' => 'IMPORTER_FIELD_SYNCMODE_HELP',
                 'options' => [
-                    'source_of_truth' => 'IMPORTER_SYNCMODE_SOURCE_OF_TRUTH',
                     'allow_local' => 'IMPORTER_SYNCMODE_ALLOW_LOCAL',
+                    'source_of_truth' => 'IMPORTER_SYNCMODE_SOURCE_OF_TRUTH',
                 ],
             ],
             'conflictPolicy' => [
@@ -143,7 +164,7 @@ class YesWikiToYesWikiImporter extends Importer
             ],
             'filesMode' => [
                 'type' => 'select',
-                'required' => true,
+                'required' => false,
                 'options' => [
                     'download' => 'IMPORTER_FILESMODE_DOWNLOAD',
                     'url' => 'IMPORTER_FILESMODE_URL',
@@ -169,6 +190,9 @@ class YesWikiToYesWikiImporter extends Importer
      */
     public static function normalizeAdminOptions(array $options): array
     {
+        if (empty($options['auth']['user'])) {
+            unset($options['auth']);
+        }
         $parsed = !empty($options['url']) ? self::parseEntriesUrl($options['url']) : null;
         if (empty($parsed)) {
             return $options;
@@ -287,6 +311,11 @@ class YesWikiToYesWikiImporter extends Importer
         return ['form' => $form, 'entries' => $entries];
     }
 
+    public function titles(mixed $data): array
+    {
+        return parent::titles($data['entries'] ?? []);
+    }
+
     public function sourceAnswered(mixed $data): bool
     {
         return is_array($data) && !empty($data['form']) && !empty($data['entries']);
@@ -324,11 +353,12 @@ class YesWikiToYesWikiImporter extends Importer
                 }
             }
         } else {
-            $mapping = $this->config['fieldsMapping'] ?? [];
-            if (empty($mapping)) {
-                throw new \Exception('Le paramètre "fieldsMapping" est requis : le formulaire local existe déjà et le mode "allow_local" nécessite une correspondance de champs (configurable depuis {{adminimporters}}).');
-            }
             $localFieldsByProperty = $this->fieldsByProperty($localForm['template'] ?? []);
+            $shared = array_keys(array_intersect_key($remoteFieldsByProperty, $localFieldsByProperty));
+            $mapping = ($this->config['fieldsMapping'] ?? []) ?: array_combine($shared, $shared);
+            if ($mapping === []) {
+                throw new \Exception(_t('IMPORTER_NO_SHARED_FIELD'));
+            }
             $this->listTagPairs = [];
             foreach ($mapping as $remoteField => $localField) {
                 $remoteFieldObj = $remoteFieldsByProperty[$remoteField] ?? null;
@@ -647,7 +677,7 @@ class YesWikiToYesWikiImporter extends Importer
 
             return null;
         }
-        $decoded = json_decode($page['body'], true);
+        $decoded = is_array($page['body']) ? $page['body'] : json_decode((string)$page['body'], true);
         if (!is_array($decoded)) {
             return null;
         }

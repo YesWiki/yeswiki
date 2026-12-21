@@ -1,0 +1,20 @@
+{# The address of a new source, or its type when no address says it. #}
+<article class="yw-dashboard__card yw-dashboard__card--wide">
+  <form method="get" action="{{ url({ tag: 'admin/sources/new' }) }}" class="yw-source__add">
+    {% if '?' in url({ tag: 'admin/sources/new' }) %}<input type="hidden" name="wiki" value="admin/sources/new">{% endif %}
+    <label class="yw-form-label" for="source-address">{{ _t('IMPORTER_ADD_SOURCE') }}</label>
+    <div class="yw-source__line">
+      <input class="yw-input" id="source-address" name="address" value="{{ address|default('') }}" required inputmode="url" autocomplete="url" placeholder="https://">
+      <button type="submit" class="yw-btn yw-btn--primary">{{ _t('SOURCES_LOOK') }}</button>
+    </div>
+    <small class="yw-form-help">{{ _t('SOURCES_ADDRESS_HELP') }}</small>
+  </form>
+  <details class="yw-source__more">
+    <summary>{{ _t('SOURCES_BY_TYPE') }}</summary>
+    <div class="yw-source__line">
+      {% for importer in importers %}
+        <a class="yw-btn yw-btn--sm" href="{{ url({ tag: 'admin/sources/new', params: { importer: importer } }) }}">{{ _t('IMPORTER_' ~ importer|upper) }}</a>
+      {% endfor %}
+    </div>
+  </details>
+</article>

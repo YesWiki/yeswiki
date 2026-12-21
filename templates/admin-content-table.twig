@@ -63,18 +63,16 @@
                         <span></span>
                     </label>
                 </th>
-                <th>{{ _self.sortHeader(_t('ACLS_PAGE') , 'tag', sort, dir, apiUrl) }}</th>
+                <th>{{ _self.sortHeader(_t('BAZ_TITLE'), 'title', sort, dir, apiUrl) }}</th>
                 <th>{{ _self.sortHeader('Type', 'type', sort, dir, apiUrl) }}</th>
+                <th>{{ _self.sortHeader(_t('TEMPLATE_OWNER'), 'owner', sort, dir, apiUrl) }}</th>
                 <th>{{ _self.sortHeader(_t('LAST_CHANGE') |capitalize, 'time', sort, dir, apiUrl) }}</th>
-                <th>{{ _t("ADMIN_CONTENT_ACL_LABEL") }}</th>
-                <th>{{ _t("ADMIN_CONTENT_THEME_THEME") }}</th>
-                <th>{{ _t("ADMIN_CONTENT_KEYWORDS_LABEL") }}</th>
             </tr>
         </thead>
         <tbody>
             {% if pages is empty %}
                 <tr>
-                    <td colspan="7" class="yw-text-center yw-text-muted admin-content-no-results">
+                    <td colspan="5" class="yw-text-center yw-text-muted admin-content-no-results">
                         <svg class="yw-icon" aria-hidden="true"><use href="src/assets/icons.svg#loupe"/></svg> {{ _t("ADMIN_CONTENT_NO_RESULTS") }}
                     </td>
                 </tr>
@@ -93,16 +91,53 @@
                                 <span></span>
                             </label>
                         </td>
-                        <td>
-                            {{ page.tag }}
-                            <br>
-                            <small>
-                                <a class="modalbox"
-                                   data-size="modal-lg"
-                                   href="{{ url({tag: page.tag, handler: 'iframe'}) }}">
-                                    {{ _t("ADMIN_CONTENT_VIEW") }}
-                                </a>
-                            </small>
+                        <td class="col-title">
+                            <a class="modalbox" data-size="modal-lg" title="{{ _t("ADMIN_CONTENT_VIEW") }}" href="{{ url({tag: page.tag, handler: 'iframe'}) }}">{{ page.title }}</a>
+                            {% if page.title != page.tag %}<small class="yw-text-muted">{{ page.tag }}</small>{% endif %}
+                            <details class="admin-content-details">
+                                <summary>{{ _t("ADMIN_CONTENT_DETAILS") }}</summary>
+                                <div class="admin-content-details__body">
+                                <div>
+                                    <div title="{{ _t("ACLS_READ") }}">
+                                        <svg class="yw-icon yw-text-muted" aria-hidden="true"><use href="src/assets/icons.svg#eye"/></svg> {{ _self.aclText(page.acl_read) }}
+                                    </div>
+                                    <div title="{{ _t("ACLS_WRITE") }}">
+                                        <svg class="yw-icon yw-text-muted" aria-hidden="true"><use href="src/assets/icons.svg#pencil"/></svg> {{ _self.aclText(page.acl_write) }}
+                                    </div>
+                                    <div title="{{ _t("COMMENTS") }}">
+                                        <svg class="yw-icon yw-text-muted" aria-hidden="true"><use href="src/assets/icons.svg#message-circle"/></svg> {{ _self.aclText(page.acl_comment) }}
+                                    </div>
+                                    {% if page.acl_suggest %}
+                                        <div title="{{ _t("ACLS_SUGGEST") }}">
+                                            <svg class="yw-icon yw-text-muted" aria-hidden="true"><use href="src/assets/icons.svg#bulb"/></svg> {{ _self.aclText(page.acl_suggest) }}
+                                        </div>
+                                    {% endif %}
+                                </div>
+                                <div>
+                                    {%- set effectiveTheme = page.theme     is not empty ? page.theme     : defaultTheme -%}
+                                    {%- set effectiveSquelette = page.squelette is not empty ? page.squelette : defaultSquelette -%}
+                                    {%- set effectiveStyle = page.style     is not empty ? page.style     : defaultStyle -%}
+                                    {%- set effectivePreset = page.preset    is not empty ? page.preset    : defaultPreset -%}
+                                    <strong>{{ effectiveTheme }}
+                                        {% if page.theme is empty %}<em class="yw-text-muted">{{ _t("ADMIN_CONTENT_THEME_DEFAULT") }}</em>{% endif %}
+                                    </strong>
+                                    <br>
+                                    {{ effectiveSquelette }}
+                                    {% if page.squelette is empty %}<em class="yw-text-muted">{{ _t("ADMIN_CONTENT_THEME_DEFAULT") }}</em>{% endif %}
+                                    <br>
+                                    {{ effectiveStyle }}
+                                    {% if page.style is empty %}<em class="yw-text-muted">{{ _t("ADMIN_CONTENT_THEME_DEFAULT") }}</em>{% endif %}
+                                    {% if effectivePreset is not empty %}
+                                        <br>
+                                        {{ effectivePreset }}
+                                        {% if page.preset is empty %}<em class="yw-text-muted">{{ _t("ADMIN_CONTENT_THEME_DEFAULT") }}</em>{% endif %}
+                                    {% endif %}
+                                </div>
+                                <div>
+                                    {% for tag in page.tags %}<span class="tag-pill">{{ tag }}</span>{% endfor %}
+                                </div>
+                                </div>
+                            </details>
                         </td>
                         <td class="col-type">
                             {%- if page.parent is not empty -%}
@@ -119,54 +154,13 @@
                                 {{- _t("ADMIN_CONTENT_TYPE_PAGE") -}}
                             {%- endif -%}
                         </td>
+                        <td class="col-owner">{{ page.owner ?: _t("ADMIN_CONTENT_NO_OWNER") }}</td>
                         <td class="col-time">
-                            {{ page.time|slice(0, 16) }}
+                            {{ page.time|localdate('short') }}
                             {% if page.last_editor %}
                                 <br>
                                 <small class="yw-text-muted">{{ page.last_editor }}</small>
                             {% endif %}
-                        </td>
-                        <td class="col-acl">
-                            <div>
-                                <strong>{{ _t("TEMPLATE_OWNER") }}: {{ page.owner ? page.owner|e : _t("ADMIN_CONTENT_NO_OWNER") }}</strong>
-                            </div>
-                            <div title="{{ _t("ACLS_READ") }}">
-                                <svg class="yw-icon yw-text-muted" aria-hidden="true"><use href="src/assets/icons.svg#eye"/></svg> {{ _self.aclText(page.acl_read) }}
-                            </div>
-                            <div title="{{ _t("ACLS_WRITE") }}">
-                                <svg class="yw-icon yw-text-muted" aria-hidden="true"><use href="src/assets/icons.svg#pencil"/></svg> {{ _self.aclText(page.acl_write) }}
-                            </div>
-                            <div title="{{ _t("COMMENTS") }}">
-                                <svg class="yw-icon yw-text-muted" aria-hidden="true"><use href="src/assets/icons.svg#message-circle"/></svg> {{ _self.aclText(page.acl_comment) }}
-                            </div>
-                            {% if page.acl_suggest %}
-                                <div title="{{ _t("ACLS_SUGGEST") }}">
-                                    <svg class="yw-icon yw-text-muted" aria-hidden="true"><use href="src/assets/icons.svg#bulb"/></svg> {{ _self.aclText(page.acl_suggest) }}
-                                </div>
-                            {% endif %}
-                        </td>
-                        <td class="col-theme">
-                            {%- set effectiveTheme = page.theme     is not empty ? page.theme     : defaultTheme -%}
-                            {%- set effectiveSquelette = page.squelette is not empty ? page.squelette : defaultSquelette -%}
-                            {%- set effectiveStyle = page.style     is not empty ? page.style     : defaultStyle -%}
-                            {%- set effectivePreset = page.preset    is not empty ? page.preset    : defaultPreset -%}
-                            <strong>{{ effectiveTheme }}
-                                {% if page.theme is empty %}<em class="yw-text-muted">{{ _t("ADMIN_CONTENT_THEME_DEFAULT") }}</em>{% endif %}
-                            </strong>
-                            <br>
-                            {{ effectiveSquelette }}
-                            {% if page.squelette is empty %}<em class="yw-text-muted">{{ _t("ADMIN_CONTENT_THEME_DEFAULT") }}</em>{% endif %}
-                            <br>
-                            {{ effectiveStyle }}
-                            {% if page.style is empty %}<em class="yw-text-muted">{{ _t("ADMIN_CONTENT_THEME_DEFAULT") }}</em>{% endif %}
-                            {% if effectivePreset is not empty %}
-                                <br>
-                                {{ effectivePreset }}
-                                {% if page.preset is empty %}<em class="yw-text-muted">{{ _t("ADMIN_CONTENT_THEME_DEFAULT") }}</em>{% endif %}
-                            {% endif %}
-                        </td>
-                        <td class="col-tags">
-                            {% for tag in page.tags %}<span class="tag-pill">{{ tag }}</span>{% endfor %}
                         </td>
                     </tr>
                 {% endfor %}

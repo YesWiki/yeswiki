@@ -1,12 +1,11 @@
 {% extends "@core/dashboard/layout.twig" %}
 
 {% block dashboard_content %}
-  <h1>{{ _t('DASHBOARD_TRASH') }}</h1>
-  <p class="yw-dashboard__intro">{{ keepDays > 0 ? _t('TRASH_INTRO', {days: keepDays}) : _t('TRASH_INTRO_KEPT') }}</p>
+  {{ include('@core/admin/_head.twig', { title: _t('DASHBOARD_TRASH'), intro: keepDays > 0 ? _t('TRASH_INTRO', {days: keepDays}) : _t('TRASH_INTRO_KEPT') }) }}
 
   <section class="yw-dashboard__card">
     {% if items is empty %}
-      <p class="yw-trash__empty">{{ _t('TRASH_NOTHING') }}</p>
+      <p class="yw-empty">{{ _t('TRASH_NOTHING') }}</p>
     {% else %}
       <div class="yw-table-scroll">
         <table class="yw-table yw-trash">
@@ -31,8 +30,8 @@
                   <form method="post" action="{{ url({ tag: 'dashboard/trash' }) }}" hx-boost="false">
                     <input type="hidden" name="csrf-token" value="{{ csrfToken({id: 'main', refresh: false}) }}">
                     <input type="hidden" name="tag" value="{{ item.tag }}">
-                    <button type="submit" name="do" value="restore" class="yw-btn yw-btn--sm yw-btn--primary">{{ _t('TRASH_RESTORE') }}</button>
-                    <button type="submit" name="do" value="erase" class="yw-btn yw-btn--sm yw-btn--danger"
+                    <button type="submit" name="do" value="restore" class="yw-btn yw-btn--sm">{{ _t('TRASH_RESTORE') }}</button>
+                    <button type="submit" name="do" value="erase" class="yw-btn yw-btn--sm"
                             data-yw-confirm="{{ _t('TRASH_ERASE_CONFIRM', {title: item.title ?: item.tag}) }}" data-yw-confirm-destructive>{{ _t('TRASH_ERASE') }}</button>
                   </form>
                 </td>
@@ -43,7 +42,7 @@
       </div>
       <form method="post" action="{{ url({ tag: 'dashboard/trash' }) }}" hx-boost="false" class="yw-trash__empty-all">
         <input type="hidden" name="csrf-token" value="{{ csrfToken({id: 'main', refresh: false}) }}">
-        <button type="submit" name="do" value="empty" class="yw-btn yw-btn--danger"
+        <button type="submit" name="do" value="empty" class="yw-btn"
                 data-yw-confirm="{{ _t('TRASH_EMPTY_CONFIRM', {count: items|length}) }}" data-yw-confirm-destructive>{{ _t('TRASH_EMPTY') }}</button>
       </form>
     {% endif %}

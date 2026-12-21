@@ -3,6 +3,7 @@
 namespace YesWiki\Test\Admin;
 
 use PHPUnit\Framework\Attributes\Depends;
+use Symfony\Component\HttpFoundation\Request;
 use YesWiki\Admin\Action\DashboardAction;
 use YesWiki\Admin\Api\DocumentationApiController;
 use YesWiki\Admin\Controller\AdminController;
@@ -11,8 +12,11 @@ use YesWiki\Core\YesWikiRuntime;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\AuthenticationService;
 use YesWiki\Identity\Service\UserManager;
+use YesWiki\Import\Controller\SourcesController;
 use YesWiki\Kernel\Routing\ReservedTags;
+use YesWiki\Kernel\Service\CurrentRequest;
 use YesWiki\Kernel\Service\RouteProvider;
+use YesWiki\Render\Service\Performer;
 use YesWiki\Test\Core\YesWikiTestCase;
 
 require_once 'tests/YesWikiTestCase.php';
@@ -81,38 +85,39 @@ class DashboardRoutesTest extends YesWikiTestCase
             $body = (string)$dashboard->index()->getContent();
             $this->assertStringContainsString('yw-dashboard__sidebar', $body, '/dashboard renders the rail');
 
-            $sources = (string)$dashboard->sources()->getContent();
+            $sources = (string)$wiki->services->get(SourcesController::class)->index()->getContent();
             $this->assertStringContainsString('yw-dashboard__sidebar', $sources, '/dashboard/sources renders the rail');
             $this->assertStringNotContainsString('yw-source', $body, 'the sources have a screen of their own');
 
-            foreach ([
-                'DASHBOARD_TITLE', 'DASHBOARD_FORMS', 'DASHBOARD_ADMIN_LISTS', 'DASHBOARD_SOURCES',
-                'DASHBOARD_ACTIVITY_KEYWORDS', 'DASHBOARD_ACTIVITY_INDEX', 'DASHBOARD_EXPORT',
-            ] as $key) {
-                $this->assertStringNotContainsString($key, $body, 'every label is translated');
-            }
-
+            $this->assertNoUntranslatedKeys($body, 'dashboard');
+            $action = $wiki->services->get(Performer::class)->run('dashboard', 'action', []);
             foreach (DashboardAction::SECTIONS as $section) {
-                $this->assertStringContainsString(
-                    'id="dashboard-' . $section . '"',
-                    $body,
-                    "the {$section} section is on the one dashboard"
-                );
+                $this->assertStringContainsString('id="dashboard-' . $section . '"', $action, "{{dashboard}} still draws the {$section} section");
+                $this->assertStringNotContainsString('id="dashboard-' . $section . '"', $body, "the {$section} section has left the dashboard");
+            }
+            foreach (['activity', 'pageIndex', 'exports'] as $method) {
+                $screen = (string)$dashboard->{$method}()->getContent();
+                $this->assertStringContainsString('yw-dashboard__canvas', $screen);
+                $this->assertNoUntranslatedKeys($screen, $method);
             }
 
             $api = (string)$wiki->services->get(DocumentationApiController::class)->getDocumentation()->getContent();
             $this->assertStringContainsString('yw-dashboard__sidebar', $api, '/api renders the rail');
 
-            $this->assertStringContainsString('?dashboard&', $body, 'a form card acts on the dashboard route');
-            $this->assertStringNotContainsString('dashboard/forms', $body, 'the sub-screens are folded in');
+            $this->assertStringContainsString('?dashboard/forms&', $body, 'a form acts on the forms screen');
             $this->assertStringNotContainsString('BAZ_menu', $body);
+
+            $forms = (string)$dashboard->forms()->getContent();
+            $this->assertStringContainsString('forms-table', $forms);
+            $this->assertStringContainsString('view=formulaire&amp;action=new', $forms, 'a form is created from its own screen');
+            $this->assertNoUntranslatedKeys($forms, 'dashboard/forms');
 
             $adminController = $wiki->services->get(AdminController::class);
             $screens = [
-                'content', 'files', 'imports', 'keywords',
+                'content', 'files', 'keywords',
 
                 'layout', 'preset', 'customCss', 'customTemplates',
-                'users', 'groups', 'reactions', 'spam', 'config', 'updates', 'backups', 'webhooks',
+                'users', 'groups', 'reactions', 'spam', 'config', 'updates', 'backups', 'webhooks', 'rights',
             ];
             foreach ($screens as $method) {
                 $body = (string)$adminController->{$method}()->getContent();
@@ -125,6 +130,23 @@ class DashboardRoutesTest extends YesWikiTestCase
         } finally {
             $authentication->logout();
             unset($GLOBALS['wiki']);
+        }
+    }
+
+    /** The forms used to be drawn on the dashboard's own address, and pages and bookmarks still say so. */
+    #[Depends('testWikiExisting')]
+    public function testAnOldFormLinkReachesTheFormsScreen(YesWikiRuntime $wiki): void
+    {
+        $current = $wiki->services->get(CurrentRequest::class);
+        $previous = $current->get();
+        try {
+            $current->replace(Request::create('/?dashboard&view=formulaire&action=modif&formid=1'));
+            $this->assertStringEndsWith(
+                '?dashboard/forms&view=formulaire&action=modif&formid=1',
+                (string)$wiki->services->get(DashboardController::class)->index()->headers->get('Location')
+            );
+        } finally {
+            $current->replace($previous);
         }
     }
 
@@ -143,71 +165,31 @@ class DashboardRoutesTest extends YesWikiTestCase
 
         try {
             $authentication->login($admin);
-            $rail = (string)$wiki->services->get(AdminController::class)->content()->getContent();
-
-            $this->assertStringContainsString(_t('DASHBOARD_SECTION_SYSTEM'), $rail);
-            $this->assertStringNotContainsString(
-                _t('DASHBOARD_ADMIN_PERMISSIONS'),
-                $rail,
-                'the permissions are a section of the content screen now, not an entry of their own'
-            );
-
-            foreach (['ADMIN_PERMISSIONS_ACTIONS', 'ADMIN_PERMISSIONS_HANDLERS'] as $key) {
-                $this->assertStringContainsString(_t($key), $rail, "the content screen carries {$key}");
-            }
+            $content = (string)$wiki->services->get(AdminController::class)->content()->getContent();
             foreach (['read_acl', 'write_acl', 'comment_acl', 'suggest_acl', 'newowner'] as $name) {
-                $this->assertStringContainsString('name="' . $name . '"', $rail, "the bulk dialog carries {$name}, as /acls does");
+                $this->assertStringContainsString('name="' . $name . '"', $content, "the bulk dialog carries {$name}, as /acls does");
             }
 
-            $this->assertSame(
-                ['dashboard', 'doc', 'dashboard/sources'],
-                $this->railOrder($rail, ['dashboard/sources', 'doc', 'dashboard']),
-                'the public rail is the dashboard, the documentation and where content came from'
-            );
-            $this->assertStringNotContainsString(
-                'dashboard/forms"',
-                $rail,
-                'the forms screen is reached from the dashboard, not from a rail entry'
-            );
+            $this->assertSame([
+                'dashboard/activity', 'admin/content', 'dashboard/forms', 'dashboard/lists', 'admin/files', 'admin/keywords',
+                'dashboard/sources', 'dashboard/index', 'dashboard/exports', 'admin/translations', 'dashboard/trash',
+                'admin/users', 'admin/groups', 'admin/sign-in', 'dashboard/suggestions', 'admin/reactions', 'admin/spam',
+                'admin/layout', 'admin/menus', 'admin/preset', 'admin/custom-css', 'admin/custom-templates', 'admin/components',
+                'admin/config', 'admin/updates', 'admin/backups', 'admin/webhooks', 'admin/rights',
+                'admin/health', 'admin/jobs', 'admin/logs',
+            ], $this->subScreensOf($content));
+            $this->assertSame([_t('DASHBOARD_ADMIN_CONTENT')], $this->openSectionsOf($content));
 
-            $this->assertStringContainsString(_t('DASHBOARD_SECTION_APPEARANCE'), $rail);
-            $this->assertSame(
-                ['admin/layout', 'admin/preset', 'admin/custom-css', 'admin/custom-templates'],
-                $this->railOrder($rail, [
-                    'admin/custom-templates', 'admin/custom-css', 'admin/preset', 'admin/layout',
-                ]),
-                'Appearance reads outwards: the shape, the theme, a stylesheet, the templates'
-            );
-            $this->assertStringNotContainsString(
-                'admin/appearance',
-                $rail,
-                'the appearance screen is retired: its blocks are on the preset screen'
-            );
-
-            $this->assertSame(
-                ['admin/content', 'admin/files', 'admin/users', 'admin/groups', 'admin/keywords', 'admin/reactions'],
-                $this->railOrder($rail, [
-                    'admin/reactions', 'admin/keywords', 'admin/groups', 'admin/users', 'admin/files', 'admin/content',
-                ]),
-                'Administration reads from the content to the people to what they leave on it'
-            );
-
-            $this->assertStringNotContainsString(
-                '<span>' . _t('DASHBOARD_API') . '</span>',
-                $rail,
-                'the API is reached from Exports, not from a rail entry'
-            );
-
-            $this->assertSame(
-                ['admin/config', 'admin/updates', 'admin/backups', 'admin/imports', 'admin/webhooks', 'admin/spam'],
-                $this->railOrder($rail, ['admin/spam', 'admin/webhooks', 'admin/imports', 'admin/backups', 'admin/updates', 'admin/config']),
-                'System reads from the file that configures the wiki to the mess to clean up'
-            );
+            $rights = (string)$wiki->services->get(AdminController::class)->rights()->getContent();
+            $this->assertStringContainsString(_t('ADMIN_PERMISSIONS_HANDLERS'), html_entity_decode($rights, ENT_QUOTES));
+            $this->assertSame([_t('DASHBOARD_SECTION_ADMIN')], $this->openSectionsOf($rights));
 
             $authentication->logout();
-            $visitor = $this->railOf((string)$wiki->services->get(DashboardController::class)->index()->getContent());
-            $this->assertStringContainsString('dashboard/sources', $visitor);
-            $this->assertStringNotContainsString(_t('DASHBOARD_SECTION_ADMIN'), $visitor, 'and none of the admin half');
+            $this->assertSame(
+                ['dashboard/activity', 'dashboard/forms', 'dashboard/lists', 'dashboard/sources', 'dashboard/index', 'dashboard/exports'],
+                $this->subScreensOf((string)$wiki->services->get(DashboardController::class)->activity()->getContent()),
+                'a visitor sees what a visitor can open'
+            );
         } finally {
             $authentication->logout();
             unset($GLOBALS['wiki']);
@@ -248,26 +230,20 @@ class DashboardRoutesTest extends YesWikiTestCase
         );
     }
 
-    /**
-     * The given routes, in the order the rail actually lists them.
-     *
-     * @param list<string> $routes
-     *
-     * @return list<string>
-     */
-    private function railOrder(string $page, array $routes): array
+    /** @return list<string> the screens the rail lists, in its order */
+    private function subScreensOf(string $page): array
     {
-        $rail = $this->railOf($page);
+        preg_match_all('#[?/]((?:admin|dashboard)/[a-z-]+)["&]#', $this->railOf($page), $found);
 
-        $positions = [];
-        foreach ($routes as $route) {
-            $at = strpos($rail, $route . '"');
-            $this->assertNotFalse($at, "{$route} is missing from the rail");
-            $positions[$route] = $at;
-        }
-        asort($positions);
+        return $found[1];
+    }
 
-        return array_keys($positions);
+    /** @return list<string> the labels of the sections drawn open */
+    private function openSectionsOf(string $page): array
+    {
+        preg_match_all('#<details class="yw-dashboard__section"[^>]* open>\s*<summary>(.*?)</summary>#s', $this->railOf($page), $found);
+
+        return array_map(fn (string $summary): string => html_entity_decode(trim(strip_tags($summary)), ENT_QUOTES), $found[1]);
     }
 
     /**

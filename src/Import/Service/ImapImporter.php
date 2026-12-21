@@ -3,66 +3,23 @@
 namespace YesWiki\Import\Service;
 
 use League\HTMLToMarkdown\HtmlConverter;
-use Psr\Container\ContainerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autoconfigure;
-use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
-use YesWiki\Content\Entity\ContentTypeSchema;
-use YesWiki\Content\Service\EntryManager;
-use YesWiki\Content\Service\FormManager;
-use YesWiki\Content\Service\ListManager;
 use YesWiki\Files\Service\Storage;
 use YesWiki\Kernel\Service\StringUtilService;
 
 #[Autoconfigure(autowire: false)]
 class ImapImporter extends Importer
 {
-    protected string $source;
-    /**
-     * @var list<array<string, mixed>> the form this importer installs when it has none
-     */
-    protected array $databaseForms;
-    protected mixed $mailBox = null;
-
-    public function __construct(
-        string $source,
-        ParameterBagInterface $params,
-        ContainerInterface $services,
-        EntryManager $entryManager,
-        ImporterManager $importerManager,
-        FormManager $formManager,
-        ListManager $listManager
-    ) {
-        $this->source = $source;
-        $this->params = $params;
-        $this->services = $services;
-        $this->entryManager = $entryManager;
-        $this->importerManager = $importerManager;
-        $this->formManager = $formManager;
-        $this->listManager = $listManager;
-        $dataSources = $params->has('dataSources') ? $params->get('dataSources') : [];
-        $sourceOptions = is_array($dataSources) ? ($dataSources[$this->source] ?? []) : [];
-        $this->config = $this->checkConfig(is_array($sourceOptions) ? $sourceOptions : []);
-        $this->databaseForms = [
-            [
-                'id' => null,
-                'label' => 'Imports de mails depuis imap',
-                'description' => 'Imports de mails depuis imap',
-                ContentTypeSchema::CONTENT_TYPE => ContentTypeSchema::TYPE_ENTRY,
-
-                'template' => <<<EOT
+    private const FORM_TEMPLATE = <<<EOT
 texte***bf_titre***Sujet***255***255*** *** ***text***1*** *** *** * *** * *** *** *** ***
 date***bf_date***Date de réception*** *** *** *** *** ***0*** *** *** * *** * *** *** *** ***
 texte***bf_auteurice***Emeteurice***255***255*** *** *** ***0*** *** *** * *** * *** *** *** ***
 email***bf_auteurice_email***Email émeteurice*** *** *** *** *** ***0*** *** *** * *** * *** *** *** ***
 textelong***bf_description***Message***80***12*** *** ***wiki***0*** *** *** * *** * *** *** *** ***
 texte***message_id***message_id***80***8*** *** ***wiki***0*** *** *** * *** * *** *** *** ***
-EOT,
-                'lang' => 'fr-FR',
-                'only_one_entry' => 'N',
-                'only_one_entry_message' => null,
-            ],
-        ];
-    }
+EOT;
+
+    protected mixed $mailBox = null;
 
     /**
      * Check if config input is good enough to be used by Importer.
@@ -74,11 +31,11 @@ EOT,
     public function checkConfig(array $config)
     {
         $config = parent::checkConfig($config);
-        $this->config['attachments_folder'] = $this->config['attachments_folder'] ?? null;
-        if (!empty($this->config['attachments_folder']) && !$this->services->get(Storage::class)->directoryExists($this->config['attachments_folder'])) {
-            if (!$this->services->get(Storage::class)->makeDirectory($this->config['attachments_folder'])) {
-                throw new \Exception("Folder for attachments {$this->config['attachments_folder']} could'nt be created.");
-            }
+        $folder = $this->source === ImporterManager::PREVIEW ? '' : (string)($config['attachments_folder'] ?? '');
+        $config['attachments_folder'] = $folder === '' ? null : $folder;
+        $storage = $this->services->get(Storage::class);
+        if ($folder !== '' && !$storage->directoryExists($folder) && !$storage->makeDirectory($folder)) {
+            throw new \Exception("Folder for attachments {$folder} couldn't be created.");
         }
 
         return $config;
@@ -153,6 +110,11 @@ EOT,
         return $data;
     }
 
+    public function titles(mixed $data): array
+    {
+        return array_values(array_map(static fn (object $mail): string => (string)($mail->subject ?? ''), $data));
+    }
+
     /**
      * @return array<string, array<string, mixed>>
      */
@@ -199,12 +161,6 @@ EOT,
 
     public function syncFormModel(): void
     {
-        $form = $this->formManager->getOne($this->config['formId']);
-        if (empty($form)) {
-            $this->databaseForms[0]['id'] = $this->config['formId'];
-            $this->formManager->create($this->databaseForms[0]);
-        } else {
-            echo 'Le formulaire existe déjà.' . "\n";
-        }
+        $this->createFormIfMissing('Imports de mails depuis imap', self::FORM_TEMPLATE);
     }
 }

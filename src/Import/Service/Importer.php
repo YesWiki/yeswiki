@@ -4,6 +4,7 @@ namespace YesWiki\Import\Service;
 
 use Psr\Container\ContainerInterface;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
+use YesWiki\Content\Entity\ContentTypeSchema;
 use YesWiki\Content\Service\EntryManager;
 use YesWiki\Content\Service\FormManager;
 use YesWiki\Content\Service\ListManager;
@@ -23,6 +24,7 @@ abstract class Importer
     protected array $config = [];
 
     public function __construct(
+        protected string $source,
         ParameterBagInterface $params,
         ContainerInterface $services,
         EntryManager $entryManager,
@@ -37,7 +39,8 @@ abstract class Importer
         $this->formManager = $formManager;
         $this->listManager = $listManager;
         $dataSources = $params->has('dataSources') ? $params->get('dataSources') : [];
-        $this->config = $this->checkConfig(is_array($dataSources) ? $dataSources : []);
+        $options = is_array($dataSources) ? ($dataSources[$source] ?? []) : [];
+        $this->config = $this->checkConfig(is_array($options) ? $options : []);
     }
 
     /**
@@ -74,6 +77,19 @@ abstract class Importer
         return is_array($data) && $data !== [];
     }
 
+    /**
+     * The title of each item getData() brought back, for a look at the source before anything is written.
+     *
+     * @return list<string>
+     */
+    public function titles(mixed $data): array
+    {
+        return array_values(array_map(
+            static fn (mixed $item): string => is_array($item) ? (string)($item['title'] ?? $item['bf_titre'] ?? '') : '',
+            is_array($data) ? $data : []
+        ));
+    }
+
     /** Turn what getData() fetched into what syncData() writes. */
     public function mapData(mixed $data): mixed
     {
@@ -84,6 +100,27 @@ abstract class Importer
     {
     }
 
+    /** Installs the form this importer fills, named after the source, unless the wiki has it. */
+    protected function createFormIfMissing(string $label, string $template): void
+    {
+        if (!empty($this->formManager->getOne($this->config['formId']))) {
+            echo 'Le formulaire existe déjà.' . "\n";
+
+            return;
+        }
+        $label = (string)($this->config['name'] ?? $label);
+        $this->formManager->create([
+            'id' => $this->config['formId'],
+            'label' => $label,
+            'description' => $label,
+            ContentTypeSchema::CONTENT_TYPE => ContentTypeSchema::TYPE_ENTRY,
+            'template' => $template,
+            'lang' => 'fr-FR',
+            'only_one_entry' => 'N',
+            'only_one_entry_message' => null,
+        ]);
+    }
+
     /**
      * @param array<mixed> $data
      */
@@ -92,7 +129,17 @@ abstract class Importer
     }
 
     /**
-     * The config fields this importer needs, for AdminImportersAction to render and save.
+     * What an address offers this importer: the url to import from => a name for it, several when there is a choice, none when it is not for it.
+     *
+     * @return array<string, string>
+     */
+    public static function recognise(string $address, ContainerInterface $services): array
+    {
+        return [];
+    }
+
+    /**
+     * The settings this importer needs, by name; those neither required nor flagged `visible` are folded under the advanced ones.
      *
      * @return array<string, array<string, mixed>>
      */

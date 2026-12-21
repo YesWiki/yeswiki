@@ -12,7 +12,7 @@
 {% block dashboard_content %}
   {% import _self as bars %}
 
-  <h1>{{ _t('DASHBOARD_ADMIN_TRANSLATIONS') }}</h1>
+  {{ include('@core/admin/_head.twig', { title: _t('DASHBOARD_ADMIN_TRANSLATIONS') }) }}
 
   {% if languages is empty %}
     <p class="yw-dashboard__intro">{{ _t('TRANSLATIONS_ONE_LANGUAGE_ONLY', { language: sourceName }) }}</p>
@@ -28,41 +28,43 @@
       {% if groups is empty %}
         <p class="yw-form-hint">{{ _t('TRANSLATIONS_NOTHING_TRANSLATABLE') }}</p>
       {% else %}
-        <table class="yw-table yw-translations">
-          <thead>
-            <tr>
-              <th scope="col">{{ _t('TRANSLATIONS_COLUMN_CONTENT') }}</th>
-              <th scope="col" class="yw-translations__count">{{ _t('TRANSLATIONS_COLUMN_TOTAL') }}</th>
-              {% for code in languages %}
-                <th scope="col" lang="{{ code }}" data-yw-lang-label>{{ languageNames[code] }}</th>
-              {% endfor %}
-            </tr>
-          </thead>
-          <tbody>
-            {% for group in groups %}
+        <div class="yw-table-scroll">
+          <table class="yw-table yw-translations">
+            <thead>
               <tr>
-                <th scope="row">
-                  {{ group.label }}
-                  <small class="yw-form-hint">{{ _t('TRANSLATIONS_TYPE_' ~ group.type|upper) }}</small>
-                </th>
-                <td class="yw-translations__count">{{ group.total }}</td>
+                <th scope="col">{{ _t('TRANSLATIONS_COLUMN_CONTENT') }}</th>
+                <th scope="col" class="yw-translations__count">{{ _t('TRANSLATIONS_COLUMN_TOTAL') }}</th>
                 {% for code in languages %}
-                  {% set cell = group.languages[code] %}
-                  <td>
-                    <a class="yw-translations__bar"
-                       href="{{ url({ tag: 'admin/translations', params: { group: group.key, language: code, state: 'empty' } }) }}"
-                       title="{{ _t('TRANSLATIONS_CELL_TITLE', {
-                         full: cell.full, partial: cell.partial, empty: cell.empty, language: languageNames[code]
-                       }) }}">
-                      {{ bars.meter(cell.full, cell.partial, group.total) }}
-                      <span class="yw-translations__ratio">{{ cell.full }}/{{ group.total }}</span>
-                    </a>
-                  </td>
+                  <th scope="col" lang="{{ code }}" data-yw-lang-label>{{ languageNames[code] }}</th>
                 {% endfor %}
               </tr>
-            {% endfor %}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {% for group in groups %}
+                <tr>
+                  <th scope="row">
+                    {{ group.label }}
+                    <small class="yw-form-hint">{{ _t('TRANSLATIONS_TYPE_' ~ group.type|upper) }}</small>
+                  </th>
+                  <td class="yw-translations__count">{{ group.total }}</td>
+                  {% for code in languages %}
+                    {% set cell = group.languages[code] %}
+                    <td>
+                      <a class="yw-translations__bar"
+                         href="{{ url({ tag: 'admin/translations', params: { group: group.key, language: code, state: 'empty' } }) }}"
+                         title="{{ _t('TRANSLATIONS_CELL_TITLE', {
+                           full: cell.full, partial: cell.partial, empty: cell.empty, language: languageNames[code]
+                         }) }}">
+                        {{ bars.meter(cell.full, cell.partial, group.total) }}
+                        <span class="yw-translations__ratio">{{ cell.full }}/{{ group.total }}</span>
+                      </a>
+                    </td>
+                  {% endfor %}
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
 
         <p class="yw-form-hint">{{ _t('TRANSLATIONS_LEGEND') }}</p>
       {% endif %}

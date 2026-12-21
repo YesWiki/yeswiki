@@ -1,0 +1,6 @@
+{% extends "@core/dashboard/layout.twig" %}
+
+{% block dashboard_content %}
+  {{ include('@core/admin/_head.twig', { title: _t('DASHBOARD_ACTIVITY_INDEX') }) }}
+  {{ include('@core/dashboard/_page-index.twig') }}
+{% endblock %}

@@ -1,0 +1,6 @@
+{# The delete button of a table row: a plain icon that asks first and posts. action, fields (name => value), confirm, label. #}
+<form method="post" action="{{ action }}" hx-boost="false" class="yw-inline-form" data-yw-confirm="{{ confirm }}" data-yw-confirm-destructive>
+  <input type="hidden" name="csrf-token" value="{{ csrfToken({id: 'main', refresh: false}) }}">
+  {% for name, value in fields %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+  <button type="submit" class="yw-btn yw-btn--sm" title="{{ label }}" aria-label="{{ label }}">{{ icon(icon|default('trash')) }}</button>
+</form>

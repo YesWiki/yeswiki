@@ -2,7 +2,7 @@
 {% extends "@shipped/dashboard/layout.twig" %}
 
 {% block dashboard_content %}
-  <h1>{{ _t('DASHBOARD_ADMIN_TEMPLATES') }}</h1>
+  {{ include('@shipped/admin/_head.twig', { title: _t('DASHBOARD_ADMIN_TEMPLATES') }) }}
 
   <p class="yw-dashboard__intro">
     {{ _t('ADMIN_TEMPLATES_INTRO') }} <code>{{ directory }}</code>
@@ -63,7 +63,7 @@
           </button>
 
           {% if editingInDatabase %}
-            <button type="submit" name="revert" value="1" class="yw-btn yw-btn--danger"
+            <button type="submit" name="revert" value="1" class="yw-btn"
                     data-yw-confirm="{{ _t(editingOnDisk ? 'ADMIN_TEMPLATES_REVERT_TO_FILE_CONFIRM' : 'ADMIN_TEMPLATES_REVERT_CONFIRM') }}" data-yw-confirm-destructive>
               {{ icon('arrow-back-up') }} {{ _t(editingOnDisk ? 'ADMIN_TEMPLATES_REVERT_TO_FILE' : 'ADMIN_TEMPLATES_REVERT') }}
             </button>
@@ -87,42 +87,44 @@
     <h2>{{ _t('ADMIN_TEMPLATES_LIST') }}</h2>
 
     {% if overrides is empty %}
-      <p class="yw-templates__empty">{{ _t('ADMIN_TEMPLATES_NONE') }}</p>
+      <p class="yw-empty">{{ _t('ADMIN_TEMPLATES_NONE') }}</p>
     {% else %}
-      <table class="yw-table yw-templates__table">
-        <thead>
-          <tr>
-            <th>{{ _t('ADMIN_TEMPLATES_FILE') }}</th>
-            <th>{{ _t('ADMIN_TEMPLATES_OVERRIDES') }}</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          {% for override in overrides %}
-            <tr{{ override.path == editing ? ' class="yw-templates__row--editing"' : '' }}>
-              <td>
-                <code>{{ override.path }}</code>
-                <span class="yw-templates__source">{{ _t(override.source == 'database' ? (override.onDisk ? 'ADMIN_TEMPLATES_SOURCE_OVER_FILE' : 'ADMIN_TEMPLATES_SOURCE_DATABASE') : 'ADMIN_TEMPLATES_SOURCE_FILE') }}</span>
-              </td>
-              <td>
-                {% if override.shipped or override.namespace != 'core' %}
-
-                  <code>@{{ override.namespace }}/{{ override.target }}</code>
-                {% else %}
-
-                  <em class="yw-templates__unmatched">{{ _t('ADMIN_TEMPLATES_NO_ORIGINAL') }}</em>
-                {% endif %}
-              </td>
-              <td class="yw-templates__row-tools">
-                <a class="yw-btn yw-btn--sm"
-                   href="{{ url({ tag: 'admin/custom-templates', params: {file: override.path} }) }}">
-                  {{ icon('pencil') }} {{ _t('ADMIN_TEMPLATES_EDIT') }}
-                </a>
-              </td>
+      <div class="yw-table-scroll">
+        <table class="yw-table yw-templates__table">
+          <thead>
+            <tr>
+              <th>{{ _t('ADMIN_TEMPLATES_FILE') }}</th>
+              <th>{{ _t('ADMIN_TEMPLATES_OVERRIDES') }}</th>
+              <th></th>
             </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {% for override in overrides %}
+              <tr{{ override.path == editing ? ' class="yw-templates__row--editing"' : '' }}>
+                <td>
+                  <code>{{ override.path }}</code>
+                  <span class="yw-templates__source">{{ _t(override.source == 'database' ? (override.onDisk ? 'ADMIN_TEMPLATES_SOURCE_OVER_FILE' : 'ADMIN_TEMPLATES_SOURCE_DATABASE') : 'ADMIN_TEMPLATES_SOURCE_FILE') }}</span>
+                </td>
+                <td>
+                  {% if override.shipped or override.namespace != 'core' %}
+
+                    <code>@{{ override.namespace }}/{{ override.target }}</code>
+                  {% else %}
+
+                    <em class="yw-templates__unmatched">{{ _t('ADMIN_TEMPLATES_NO_ORIGINAL') }}</em>
+                  {% endif %}
+                </td>
+                <td class="yw-templates__row-tools">
+                  <a class="yw-btn yw-btn--sm"
+                     href="{{ url({ tag: 'admin/custom-templates', params: {file: override.path} }) }}">
+                    {{ icon('pencil') }} {{ _t('ADMIN_TEMPLATES_EDIT') }}
+                  </a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
     {% endif %}
   </section>
 

@@ -4,6 +4,7 @@ namespace YesWiki\Import\Service;
 
 use Psr\Container\ContainerInterface;
 use Symfony\Component\DependencyInjection\Container;
+use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use YesWiki\Content\Service\EntryManager;
 use YesWiki\Content\Service\FormManager;
@@ -15,6 +16,9 @@ use YesWiki\Kernel\Service\SsrfUrlValidator;
 
 class ImporterManager
 {
+    /** The source id of a look at settings nobody saved yet. */
+    public const PREVIEW = '';
+
     protected ParameterBagInterface $params;
     protected ContainerInterface $services;
     protected EntryManager $entryManager;
@@ -70,107 +74,123 @@ class ImporterManager
         return $importers;
     }
 
-    private function findImporterClass(string $importer, string $source): ?Importer
-    {
-        $available = $this->getAvailableImporters();
-        if (!empty($available[$importer])) {
-            $className = $available[$importer];
-        }
-        if (!empty($className) && class_exists($className, false)) {
-            /** @var Importer $importerInstance */
-            $importerInstance = new $className(
-                $source,
-                $this->params,
-                $this->services,
-                $this->entryManager,
-                $this,
-                $this->formManager,
-                $this->listManager
-            );
-
-            return $importerInstance;
-        }
-
-        return null;
-    }
-
     /**
-     * The config fields every importer gets on top of the ones it declares itself, so that a
-     * setting meaningful for any source (when to sync it) doesn't have to be repeated in each
-     * importer's getAdminFields().
+     * That importer, set to read those options; null when no such importer is installed.
      *
-     * @return array<string, array<string, mixed>>
+     * @param array<string, mixed> $options
      */
-    public static function commonAdminFields(): array
+    private function importerFor(string $source, array $options): ?Importer
     {
-        return [
-            'syncOnMaintenance' => [
-                'type' => 'checkbox',
-                'required' => false,
-                'label' => 'IMPORTER_FIELD_SYNCONMAINTENANCE',
-                'help' => 'IMPORTER_FIELD_SYNCONMAINTENANCE_HELP',
-            ],
-            'syncIntervalInMin' => [
-                'type' => 'number',
-                'required' => false,
-                'label' => 'IMPORTER_FIELD_SYNCINTERVALINMIN',
-                'help' => 'IMPORTER_FIELD_SYNCINTERVALINMIN_HELP',
-            ],
-        ];
+        $className = $this->getAvailableImporters()[$options['importer'] ?? ''] ?? null;
+
+        return $className === null ? null : new $className(
+            $source,
+            new ParameterBag(['dataSources' => [$source => $options]] + $this->params->all()),
+            $this->services,
+            $this->entryManager,
+            $this,
+            $this->formManager,
+            $this->listManager
+        );
     }
 
     /**
-     * All the admin fields of $importer: its own, plus the common ones.
+     * What can be imported from that address, by importer.
      *
-     * @return array<string, array<string, mixed>>
+     * @return array<string, array<string, string>> [importer => [url to import from => its name]]
      */
-    public function getAdminFieldsFor(string $importer): array
+    public function recognise(string $address): array
     {
-        $className = $this->getAvailableImporters()[$importer] ?? null;
-        $ownFields = $className !== null ? $className::getAdminFields() : [];
+        $found = [];
+        ob_start();
+        foreach ($this->getAvailableImporters() as $importer => $className) {
+            $found[$importer] = $className::recognise($address, $this->services);
+        }
+        ob_end_clean();
 
-        return array_merge($ownFields, self::commonAdminFields());
+        return array_filter($found);
     }
 
     /**
-     * Build a dataSources entry for $importer from the generic "{key}{importer}" input fields declared by that importer's getAdminFields().
+     * Why those options cannot make a source, null when they can.
      *
-     * @param array<string, array<string, array<string, mixed>>> $importerFields
-     * @param array<string, mixed>                               $input
+     * @param array<string, mixed> $options
+     */
+    public function problemWith(array $options): ?string
+    {
+        try {
+            return $this->importerFor(self::PREVIEW, $options) === null ? _t('IMPORTER_UNKNOWN') : null;
+        } catch (\Throwable $refused) {
+            return $refused->getMessage();
+        }
+    }
+
+    /**
+     * What a source would bring, read without writing anything.
+     *
+     * @param array<string, mixed> $options
+     *
+     * @return array{titles: list<string>, total: int}
+     *
+     * @throws \Throwable when it cannot be read
+     */
+    public function preview(array $options, int $limit = 5): array
+    {
+        ob_start();
+        try {
+            $importer = $this->importerFor(self::PREVIEW, $options);
+            $titles = $importer === null ? [] : $importer->titles($importer->getData());
+        } finally {
+            ob_end_clean();
+        }
+
+        return ['titles' => array_slice($titles, 0, $limit), 'total' => count($titles)];
+    }
+
+    /**
+     * The options of a source from the form an admin sent: its importer's settings, plus the name, form, frequency and field mapping any source has.
+     * A password left empty stays the stored one.
+     *
+     * @param array<string, mixed> $input
+     * @param array<string, mixed> $stored
      *
      * @return array<string, mixed>
      */
-    public function collectSourceOptionsFromInput(string $importer, array $importerFields, array $input): array
+    public function optionsFromInput(string $importer, array $input, array $stored = []): array
     {
-        $available = $this->getAvailableImporters();
-        $className = $available[$importer] ?? null;
-        $sourceOptions = ['importer' => $importer];
-        foreach ($importerFields[$importer] ?? [] as $key => $field) {
-            $postKey = $key . $importer;
-            if (($field['type'] ?? null) === 'checkbox') {
-                $value = !empty($input[$postKey]);
-            } elseif (!empty($input[$postKey])) {
-                $value = $input[$postKey];
-            } else {
+        $className = $this->getAvailableImporters()[$importer] ?? null;
+        if ($className === null) {
+            return [];
+        }
+        $options = ['importer' => $importer];
+        foreach ($className::getAdminFields() as $key => $field) {
+            $isAuth = str_starts_with($key, 'auth_');
+            $name = $isAuth ? substr($key, 5) : $key;
+            $value = $input['options'][$key] ?? '';
+            if ($field['type'] === 'checkbox') {
+                $value = !empty($value);
+            } elseif ($field['type'] === 'password' && $value === '') {
+                $value = ($isAuth ? $stored['auth'] ?? [] : $stored)[$name] ?? '';
+            }
+            if ($value === '') {
                 continue;
             }
-            if ($className !== null) {
-                $value = $className::normalizeAdminFieldValue($key, $value);
-            }
-            if (strpos($key, 'auth_') === 0) {
-                $sourceOptions['auth'][substr($key, 5)] = $value;
+            $value = $className::normalizeAdminFieldValue($key, $value);
+            if ($isAuth) {
+                $options['auth'][$name] = $value;
             } else {
-                $sourceOptions[$key] = $value;
+                $options[$name] = $value;
             }
         }
-        if (!empty($input['formId'])) {
-            $sourceOptions['formId'] = $input['formId'];
-        }
-        if ($className !== null) {
-            $sourceOptions = $className::normalizeAdminOptions($sourceOptions);
-        }
+        $every = (int)($input['every'] ?? 0);
+        $options += array_filter([
+            'name' => trim((string)($input['name'] ?? '')),
+            'formId' => $className::needsBazarForm() ? (string)($input['formId'] ?? '') : '',
+            'fieldsMapping' => array_filter((array)($input['fieldsMapping'] ?? [])),
+            'syncIntervalInMin' => $every,
+        ]);
 
-        return $sourceOptions;
+        return $className::normalizeAdminOptions($options + ['syncOnMaintenance' => $every > 0]);
     }
 
     /**
@@ -211,35 +231,37 @@ class ImporterManager
         }
         $noSSLCheck = !empty($sourceOptions['noSSLCheck']);
 
-        $loginResponse = $this->curl(
-            rtrim($sourceOptions['url'], '/') . '/?api/login',
-            ['Content-Type: application/x-www-form-urlencoded'],
-            true,
-            http_build_query([
-                'username' => $sourceOptions['auth']['user'] ?? '',
-                'password' => $sourceOptions['auth']['password'] ?? '',
-            ]),
-            $noSSLCheck,
-            true
-        );
-        preg_match_all('/^Set-Cookie:\s*([^;]*)/mi', (string)$loginResponse, $matches);
-        $cookie = implode('; ', $matches[1]);
+        $cookie = '';
+        if (!empty($sourceOptions['auth']['user'])) {
+            $loginResponse = $this->curl(
+                rtrim($sourceOptions['url'], '/') . '/?api/login',
+                ['Content-Type: application/x-www-form-urlencoded'],
+                true,
+                http_build_query([
+                    'username' => $sourceOptions['auth']['user'],
+                    'password' => $sourceOptions['auth']['password'] ?? '',
+                ]),
+                $noSSLCheck,
+                true
+            );
+            preg_match_all('/^Set-Cookie:\s*([^;]*)/mi', (string)$loginResponse, $matches);
+            $cookie = implode('; ', $matches[1]);
+        }
 
         $formResponse = $this->curl(
             rtrim($sourceOptions['url'], '/') . '/?api/forms/' . $sourceOptions['remoteFormId'],
-            ['Cookie: ' . $cookie],
+            $cookie === '' ? [] : ['Cookie: ' . $cookie],
             false,
             [],
             $noSSLCheck
         );
         $remoteForm = json_decode((string)$formResponse, true);
-        if (empty($remoteForm['bn_template'])) {
+        $template = $remoteForm['template'] ?? $remoteForm['bn_template'] ?? null;
+        if (empty($template)) {
             return null;
         }
 
-        $templateLines = $this->formManager->parseTemplate($remoteForm['bn_template']);
-
-        return $this->fieldsAsList($this->formManager->prepareData(['template' => $templateLines]));
+        return $this->fieldsAsList($this->formManager->prepareData(['template' => is_array($template) ? $template : $this->formManager->parseTemplate((string)$template)]));
     }
 
     /**
@@ -277,7 +299,7 @@ class ImporterManager
             $result = $error->getMessage();
         }
         $log = trim(ob_get_clean() . "\n" . $result);
-        $this->services->get(SyncLog::class)->recordRun($source, $log);
+        $this->services->get(SyncLog::class)->recordRun($source, $log, $failed);
 
         return ['result' => $result, 'log' => $log, 'failed' => $failed];
     }
@@ -292,7 +314,7 @@ class ImporterManager
     public function syncSource(string $source, array $sourceOptions, bool $wipe = false): string
     {
         $startTime = microtime(true);
-        $importer = $this->findImporterClass($sourceOptions['importer'] ?? '', $source);
+        $importer = $this->importerFor($source, $sourceOptions);
         if (!$importer) {
             throw new \RuntimeException('Importer ' . ($sourceOptions['importer'] ?? '') . ' not found');
         }

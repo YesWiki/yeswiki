@@ -1,0 +1,58 @@
+{% extends "@core/dashboard/layout.twig" %}
+
+{% block dashboard_content %}
+  {{ include('@core/admin/_head.twig', { title: _t('DASHBOARD_SOURCES'), intro: _t('DASHBOARD_SOURCES_INTRO') }) }}
+
+  {% if is_admin %}
+    {{ include('@core/sources/_add.twig') }}
+
+    {% for id, source in cards %}
+      {{ include('@core/sources/_card.twig') }}
+    {% endfor %}
+    {% if cards|length > 1 %}
+      <form method="post" action="{{ url({ tag: 'admin/sources/sync' }) }}">
+        <button type="submit" class="yw-btn">{{ icon('refresh') }} {{ _t('IMPORTER_SYNC_ALL') }}</button>
+      </form>
+    {% endif %}
+
+    {% if origins is not empty %}<h2>{{ _t('SOURCES_OTHER_ORIGINS') }}</h2>{% endif %}
+  {% elseif origins is empty %}
+    <div class="yw-alert yw-alert--info">{{ _t('DASHBOARD_SOURCES_NONE') }}</div>
+  {% endif %}
+
+  {% for origin in origins %}
+    <article class="yw-dashboard__card yw-dashboard__card--wide yw-source">
+      <div class="yw-source__head">
+        <h3 class="yw-source__name">
+          <a href="{{ origin.origin }}" rel="noreferrer noopener">{{ icon('link') }} {{ origin.origin }}</a>
+        </h3>
+        <span class="yw-source__count">{{ _t('DASHBOARD_SOURCES_COUNT', { count: origin.total }) }}</span>
+      </div>
+      <p class="yw-source__facts">{{ _t('DASHBOARD_SOURCES_LAST', { date: origin.lastImport|localdate }) }}</p>
+
+      <details class="yw-source__more">
+        <summary>{{ _t('DASHBOARD_SOURCES_SHOW_ENTRIES') }}</summary>
+        <div class="yw-table-scroll">
+          <table class="yw-table">
+            <thead>
+              <tr>
+                <th>{{ _t('DASHBOARD_SOURCES_LOCAL') }}</th>
+                <th>{{ _t('DASHBOARD_SOURCES_REMOTE') }}</th>
+                <th>{{ _t('DASHBOARD_SOURCES_UPDATED') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for entry in origin.entries %}
+                <tr>
+                  <td><a href="{{ url({ tag: entry.tag }) }}">{{ entry.tag }}</a></td>
+                  <td><a href="{{ entry.source }}" rel="noreferrer noopener"><code>{{ entry.source }}</code></a></td>
+                  <td>{{ entry.time|localdate }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </article>
+  {% endfor %}
+{% endblock %}

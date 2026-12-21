@@ -1,0 +1,65 @@
+{% extends "@core/dashboard/layout.twig" %}
+
+{% block dashboard_content %}
+  {{ include('@core/admin/_head.twig', { title: id is null ? _t('IMPORTER_ADD_SOURCE') : _t('IMPORTER_EDIT_SOURCE') }) }}
+  <p class="yw-dashboard__intro">{{ _t('IMPORTER_' ~ importer|upper) }}</p>
+
+  {% if problem %}<div class="yw-alert yw-alert--danger">{{ problem }}</div>{% endif %}
+
+  <form method="post" class="yw-dashboard__card yw-dashboard__card--wide" id="source-form">
+    <input type="hidden" name="id" value="{{ id }}">
+    <input type="hidden" name="importer" value="{{ importer }}">
+
+    <div class="yw-form-group">
+      <label class="yw-form-label" for="source-name">{{ _t('SOURCES_NAME') }}</label>
+      <input class="yw-input" id="source-name" name="name" value="{{ name }}">
+    </div>
+    {% for key, field in fields|filter(field => field.visible) %}
+      {{ include('@core/sources/_field.twig') }}
+    {% endfor %}
+
+    {% if forms is not null %}
+      <div class="yw-form-group">
+        <label class="yw-form-label" for="source-form-id">{{ _t('IMPORTER_BAZAR_ID') }}</label>
+        <select class="yw-input" id="source-form-id" name="formId">
+          <option value="new">{{ _t('IMPORTER_FORM_NEW') }}</option>
+          {% for value, label in forms %}
+            <option value="{{ value }}"{{ value == formId ? ' selected' : '' }}>{{ label ?: value }} ({{ value }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div hx-post="{{ url({ tag: 'admin/sources/mapping' }) }}" hx-trigger="{{ formId == 'new' ? '' : 'load, ' }}change from:#source-form-id" hx-include="#source-form">
+        {% for remote, local in mapping %}<input type="hidden" name="fieldsMapping[{{ remote }}]" value="{{ local }}">{% endfor %}
+      </div>
+    {% endif %}
+
+    <div class="yw-form-group">
+      <label class="yw-form-label" for="source-every">{{ _t('SOURCES_EVERY') }}</label>
+      <select class="yw-input" id="source-every" name="every">
+        <option value="">{{ _t('SOURCES_EVERY_NEVER') }}</option>
+        {% for minutes, label in frequencies %}
+          <option value="{{ minutes }}"{{ minutes == every ? ' selected' : '' }}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    {% set advanced = fields|filter(field => not field.visible) %}
+    {% if advanced is not empty %}
+      <details class="yw-source__more">
+        <summary>{{ _t('SOURCES_ADVANCED') }}</summary>
+        {% for key, field in advanced %}
+          {{ include('@core/sources/_field.twig') }}
+        {% endfor %}
+      </details>
+    {% endif %}
+
+    <div id="source-preview" class="yw-source__preview" aria-live="polite" hx-post="{{ url({ tag: 'admin/sources/preview' }) }}" hx-include="#source-form"
+         hx-trigger="{{ id is null and fields.url.value|default('') ? 'load, ' : '' }}click from:#source-look"></div>
+
+    <div class="yw-source__line">
+      <button type="submit" class="yw-btn yw-btn--primary">{{ id is null ? _t('SOURCES_IMPORT') : _t('BAZ_SAVE') }}</button>
+      <button type="button" class="yw-btn" id="source-look">{{ _t('SOURCES_PREVIEW') }}</button>
+      <a class="yw-btn" href="{{ url({ tag: 'dashboard/sources' }) }}">{{ _t('YW_CANCEL') }}</a>
+    </div>
+  </form>
+{% endblock %}

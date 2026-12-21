@@ -22,7 +22,7 @@ the same way.
 
 ## Where to find it
 
-In the dashboard, **Administration › Sign-in** (address `?admin/sign-in`). You must be signed in
+In the dashboard, **Community › Sign-in** (address `?admin/sign-in`). You must be signed in
 as an administrator.
 
 The screen lists the providers, in the order the sign-in page shows them, with their type, whether

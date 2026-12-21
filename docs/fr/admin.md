@@ -347,13 +347,12 @@ permettant de limiter leur visibilité aux seuls utilisateurices autorisées.
 Ces opérations sont aussi réalisables pour les différents champs d'un formulaire
 (nous verrons ça la semaine prochaine).
 
-### Éditer les droits d'accès aux actions
+### Éditer les droits d'accès aux actions et aux modes d'affichage
 
-(à trouver ou écrire ET à déplacer pour alléger cette section)
-
-### Éditer les droits d'accès aux handlers
-
-(à trouver ou écrire ET à déplacer pour alléger cette section)
+L'écran **Réglages > Droits des actions** (`?admin/rights`) dit qui peut utiliser
+chaque action `{{…}}` dans une page, et chaque mode d'affichage d'une page
+(`/edit`, `/raw`, `/revisions`…). Choisissez l'action ou le mode d'affichage dans
+la liste, puis qui y a droit, et enregistrez.
 
 ## Gérer le look
 
@@ -367,7 +366,7 @@ permet de :
 
 ### Créer une configuration graphique personnalisée
 
-L'écran **Personnalisation** (menu Gestion du site) est une **galerie** — la page occupe
+L'écran **Personnalisation** (menu Apparence) est une **galerie** — la page occupe
 toute la largeur et montre les composants du wiki, des listes de fiches et deux mises en page
 courantes — avec un **tiroir à droite** qui contient tout ce qu'on peut lui faire. Le tiroir a
 deux écrans : la liste des _préréglages_, et l'éditeur qu'ouvre le crayon d'une carte. La
@@ -465,7 +464,7 @@ Exemple
 
 ### Ajouter du code CSS personnalisé
 
-L'écran **CSS personnalisé** (menu Gestion du site) contient la feuille de style du wiki,
+L'écran **CSS personnalisé** (menu Apparence) contient la feuille de style du wiki,
 chargée après toutes les autres : c'est là que l'on surcharge ce qu'un préréglage ne dit pas.
 
 Les règles de YesWiki ne consomment que des jetons `--yw-*`, ce qui veut dire qu'une seule
@@ -662,13 +661,12 @@ avancés.
 
 ### Via la page tableau de bord
 
-Une page TableauDeBord accessible dans le menu "roue crantée". Il permet
-d'accéder aux :
+Le menu de votre compte mène au **tableau de bord**. Il montre ce qui attend une
+action, puis les dernières modifications, les derniers commentaires et les
+derniers comptes. L'index de toutes les pages est dans _Contenus_ → **Index des
+pages**.
 
-- derniers comptes utilisateurs créés
-- dernières pages modifiées
-- dernières pages commentées
-- un index de toutes les pages du Wiki
+Les visiteurs ont l'écran **Vie du wiki**, sans les comptes.
 
 ### Via la page DerniersChangements
 
@@ -720,7 +718,7 @@ trouvées comme cela.
 - **7.** Je protège l'accès en écriture des pages spéciales du wiki (menu, roue
   crantée, footer...)
 - **8.** Je maintiens mon wiki à jour
-- **9.** Pour les plus endurcis, je fais le grand ménage avec l'outil despam
+- **9.** Pour les plus endurcis, je fais le grand ménage sur l'écran Spam
   (voir plus bas)
 - **10.** Je ne cède pas à la tentation de transformer mon espace collaboratif
   en bunker. Et je continue à mettre en balance les effets positifs de
@@ -767,7 +765,7 @@ en https, le navigateur résout aussi un petit calcul ALTCHA avant l'envoi, ce
 qui prend moins d'une seconde. La clé qui signe les jetons est créée au premier
 usage dans `private/keys/bot-guard.key`. Les envois refusés ces 7 derniers jours
 sont comptés sous le réglage `altcha` de la page "Fichier de conf", et l'écran
-Administration > Spam les détaille jour par jour et par motif sur les 30
+Communauté > Spam les détaille jour par jour et par motif sur les 30
 derniers jours (action `{{adminbotguard}}`, `{{adminbotguard days="7"}}` pour
 une période plus courte).
 
@@ -838,7 +836,10 @@ de toutes les pages : vous pouvez cocher de nombreuses pages et cliquer sur
 
 Trois options sont possibles :
 
-- option 1 : nettoyer les pages spéciales puis utiliser l'action {{despam}}
+- option 1 : l'écran **Communauté > Spam** (`?admin/spam`, ou l'action
+  {{despam}}) liste ce qui a changé depuis 1 heure à 1 mois. Pour chaque contenu,
+  choisissez de le garder, de le mettre à la corbeille ou de revenir à une version
+  précédente, puis appliquez le tout en une fois
 - option 2 : restaurer la base de donnée à partir d'une sauvegarde. ATTENTION,
   pour cette option, il faut avoir une sauvegarde et les accès à phpmyadmin
 - option 3 : pour la suppression massive de nouvelles pages : extension

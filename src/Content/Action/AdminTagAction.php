@@ -12,12 +12,12 @@ use YesWiki\Kernel\Performable\RegisteredAction;
 use YesWiki\Kernel\Service\HibernationService;
 use YesWiki\Search\Service\TagsManager;
 
+/** `{{admintag}}`: every keyword of the wiki with the contents that carry it, and what removes it from them. */
 class AdminTagAction extends YesWikiAction implements RegisteredAction, ProvidesComponents
 {
     /** What separates a keyword from its Content in a posted pair: the one character neither can hold. */
     public const PAIR_SEPARATOR = "\x1f";
 
-    /** `{{admintag}}` in page content -- stated, not inferred from the filename. */
     public static function performableName(): string
     {
         return 'admintag';
@@ -41,6 +41,7 @@ class AdminTagAction extends YesWikiAction implements RegisteredAction, Provides
         $isAdmin = $this->getService(AclService::class)->isAdmin();
         $tagsManager = $this->getService(TagsManager::class);
 
+        $notice = '';
         $request = $this->getRequest();
         if ($isAdmin && $request->isMethod('POST') && $request->request->getString('delete_tag') !== '') {
             if ($this->getService(HibernationService::class)->isWikiHibernated()) {
@@ -50,38 +51,23 @@ class AdminTagAction extends YesWikiAction implements RegisteredAction, Provides
                 $this->getService(CsrfTokenChecker::class)->checkToken('main', 'POST', 'csrf-token', false);
                 $tagsManager->remove(self::pairsPosted($request->request->getString('delete_tag')));
             } catch (\Throwable $error) {
-                return '<div class="alert alert-danger">' . htmlspecialchars($error->getMessage(), ENT_QUOTES) . '</div>';
+                $notice = $this->render('@core/alert-message.twig', ['type' => 'danger', 'message' => htmlspecialchars($error->getMessage())]);
             }
         }
 
-        $pairs = $tagsManager->pairs();
-
-        if (empty($pairs)) {
-            return '<div class="alert alert-info">' . _t('TAGS_NO_TAG') . '</div>';
-        }
-
         $tags = [];
-        foreach ($pairs as $pair) {
+        foreach ($tagsManager->pairs() as $pair) {
             $tags[stripslashes($pair['keyword'])][] = $pair;
         }
 
-        return $this->render('@core/admintag-action.twig', [
+        return $notice . $this->render('@core/admintag-action.twig', [
             'tags' => $tags,
             'isAdmin' => $isAdmin,
             'separator' => self::PAIR_SEPARATOR,
         ]);
     }
 
-    /**
-     * The pairs the form posted, as `keyword<US>tag` joined by newlines.
-     *
-     * The screen used to post triple ids, because that is what it was addressing. `search_keywords`
-     * is keyed by the pair itself and has no surrogate id, so the pair is what travels -- which is
-     * also what the button has always meant (ticket 62). The unit separator is the one character a
-     * keyword cannot contain, so nothing has to be escaped.
-     *
-     * @return list<array{keyword: string, tag: string}>
-     */
+    /** @return list<array{keyword: string, tag: string}> the posted `keyword<US>tag` lines */
     private static function pairsPosted(string $posted): array
     {
         $pairs = [];

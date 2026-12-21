@@ -1,0 +1,12 @@
+{% extends "@core/dashboard/layout.twig" %}
+
+{% block dashboard_content %}
+  {% if is_list %}
+    <h1>{{ _t('DASHBOARD_FORMS') }}</h1>
+  {% else %}
+    <p class="yw-dashboard__breadcrumb">
+      <a href="{{ url({ tag: 'dashboard/forms' }) }}">{{ icon('arrow-left') }} {{ _t('DASHBOARD_FORMS') }}</a>
+    </p>
+  {% endif %}
+  {{bazar showmenu="0"}}
+{% endblock %}

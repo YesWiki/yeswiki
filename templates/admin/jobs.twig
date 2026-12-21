@@ -1,9 +1,7 @@
 {% extends "@core/dashboard/layout.twig" %}
 
 {% block dashboard_content %}
-  <h1>{{ _t('ADMIN_JOBS_TITLE') }}</h1>
-
-  <p class="yw-dashboard__intro">{{ _t('ADMIN_JOBS_INTRO') }}</p>
+  {{ include('@core/admin/_head.twig', { title: _t('ADMIN_JOBS_TITLE'), intro: _t('ADMIN_JOBS_INTRO') }) }}
 
   {# The top (mode, alerts, tiles) is what every action answers with; the tabs reload themselves
      on the ywJobsChanged event those answers carry. #}

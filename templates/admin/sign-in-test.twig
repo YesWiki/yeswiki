@@ -1,7 +1,7 @@
 {% extends "@core/dashboard/layout.twig" %}
 
 {% block dashboard_content %}
-  <h1>{{ _t('SIGN_IN_TEST_TITLE', { name: label }) }}</h1>
+  {{ include('@core/admin/_head.twig', { title: _t('SIGN_IN_TEST_TITLE', { name: label }) }) }}
 
   {% if result %}
     <div class="yw-alert yw-alert--info yw-sign-in-test__banner" role="status">

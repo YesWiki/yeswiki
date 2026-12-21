@@ -6,38 +6,33 @@
      {% if state == 'autostart' %}hx-post="{{ url({ tag: 'api/admin/backups/start' }) }}" hx-vals='{{ { type: 'full', package: package }|json_encode }}' hx-trigger="load" hx-target="this" hx-swap="outerHTML"{% endif %}>
 
   {% if state == 'idle' and blocked|default(false) %}
-    <div class="alert alert-warning">{{ blocked|raw }}</div>
+    <div class="yw-alert yw-alert--warning">{{ blocked|raw }}</div>
   {% elseif state == 'idle' and package == '' %}
     <form hx-post="{{ url({ tag: 'api/admin/backups/start' }) }}" {{ swap|raw }}>
-      <fieldset>
-        <legend>{{ _t('ADMIN_BACKUPS_CREATE') }}</legend>
-        {% for value, label in { full: 'ADMIN_BACKUPS_ARCHIVE_TYPE_FULL', only_files: 'ADMIN_BACKUPS_ARCHIVE_TYPE_ONLY_FILES', only_db: 'ADMIN_BACKUPS_ARCHIVE_TYPE_ONLY_DATABASES' } %}
-          <div class="checkbox">
-            <label>
-              <input type="radio" name="type" value="{{ value }}" {{ type == value ? 'checked' : '' }}>
-              <span>{{ _t(label) }}</span>
-            </label>
-          </div>
-        {% endfor %}
-        <div class="archive-buttons">
-          <button type="submit" class="btn btn-primary" title="{{ _t('ADMIN_BACKUPS_CREATE') }}">{{ icon('player-play') }} {{ _t('ADMIN_BACKUPS_START') }}</button>
-        </div>
-      </fieldset>
+      {% for value, label in { full: 'ADMIN_BACKUPS_ARCHIVE_TYPE_FULL', only_files: 'ADMIN_BACKUPS_ARCHIVE_TYPE_ONLY_FILES', only_db: 'ADMIN_BACKUPS_ARCHIVE_TYPE_ONLY_DATABASES' } %}
+        <label class="admin-backups__choice">
+          <input type="radio" name="type" value="{{ value }}" {{ type == value ? 'checked' : '' }}>
+          <span>{{ _t(label) }}</span>
+        </label>
+      {% endfor %}
+      <div class="archive-buttons">
+        <button type="submit" class="yw-btn yw-btn--primary" title="{{ _t('ADMIN_BACKUPS_CREATE') }}">{{ icon('player-play') }} {{ _t('ADMIN_BACKUPS_START') }}</button>
+      </div>
     </form>
   {% elseif state == 'confirm' %}
-    <div class="alert alert-warning">{{ _t('ADMIN_BACKUPS_CONFIRMATION_TO_DELETE', { files: files|map(f => f|e)|join('<br>') })|replace({"\n": '<br>'})|raw }}</div>
+    <div class="yw-alert yw-alert--warning">{{ _t('ADMIN_BACKUPS_CONFIRMATION_TO_DELETE', { files: files|map(f => f|e)|join('<br>') })|replace({"\n": '<br>'})|raw }}</div>
     <form hx-post="{{ url({ tag: 'api/admin/backups/start' }) }}" {{ swap|raw }}>
       <input type="hidden" name="type" value="{{ type }}">
-      <label class="checkbox">
+      <label class="admin-backups__choice">
         <input type="checkbox" name="confirmDelete" value="1" required>
         <span>{{ _t('ADMIN_BACKUPS_CONFIRM_DELETE_FILES') }}</span>
       </label>
       <div class="archive-buttons">
-        <button type="submit" class="btn btn-primary">{{ icon('player-play') }} {{ _t('ADMIN_BACKUPS_START') }}</button>
+        <button type="submit" class="yw-btn yw-btn--primary">{{ icon('player-play') }} {{ _t('ADMIN_BACKUPS_START') }}</button>
       </div>
     </form>
   {% elseif state == 'autostart' %}
-    <div class="alert alert-info" role="status">{{ _t('ADMIN_BACKUPS_START_BACKUP') }}</div>
+    <div class="yw-alert yw-alert--info" role="status">{{ _t('ADMIN_BACKUPS_START_BACKUP') }}</div>
   {% endif %}
 
   {% if state != 'confirm' and state != 'autostart' %}
@@ -46,7 +41,7 @@
 
   {% if state == 'running' %}
     <div class="archive-buttons">
-      <button type="button" class="btn btn-danger" title="{{ _t('ADMIN_BACKUPS_STOP_BACKUP') }}"
+      <button type="button" class="yw-btn" title="{{ _t('ADMIN_BACKUPS_STOP_BACKUP') }}"
               hx-post="{{ url({ tag: 'api/admin/backups/archive/' ~ uid ~ '/stop' }) }}" hx-vals='{{ { package: package }|json_encode }}'
               {{ swap|raw }} {{ stopping|default(false) ? 'disabled' : '' }}>
         {{ icon('player-stop') }} {{ _t('ADMIN_BACKUPS_STOP') }}
@@ -57,13 +52,13 @@
   {% if package != '' and state != 'updating' %}
     <div class="archive-buttons">
       {% if canBypass and state in ['running', 'autostart'] %}
-        <button type="button" class="btn btn-sm btn-danger" hx-post="{{ url({ tag: 'api/admin/backups/update' }) }}" hx-vals='{{ { package: package, uid: uid|default('') }|json_encode }}' {{ swap|raw }}>{{ _t('ADMIN_BACKUPS_BY_PASS') }}</button>
+        <button type="button" class="yw-btn yw-btn--sm" hx-post="{{ url({ tag: 'api/admin/backups/update' }) }}" hx-vals='{{ { package: package, uid: uid|default('') }|json_encode }}' {{ swap|raw }}>{{ _t('ADMIN_BACKUPS_BY_PASS') }}</button>
       {% endif %}
       {% if canForceUpdate|default(false) %}
-        <button type="button" class="btn btn-sm btn-danger" hx-post="{{ url({ tag: 'api/admin/backups/update' }) }}" hx-vals='{{ { package: package }|json_encode }}' {{ swap|raw }}>{{ _t('ADMIN_BACKUPS_FORCE_UPDATE') }}</button>
+        <button type="button" class="yw-btn yw-btn--sm" hx-post="{{ url({ tag: 'api/admin/backups/update' }) }}" hx-vals='{{ { package: package }|json_encode }}' {{ swap|raw }}>{{ _t('ADMIN_BACKUPS_FORCE_UPDATE') }}</button>
       {% endif %}
       {% if state == 'idle' %}
-        <a href="{{ url({ params: {} }) }}" class="btn btn-sm btn-info">{{ _t('GO_BACK') }}</a>
+        <a href="{{ url({ params: {} }) }}" class="yw-btn yw-btn--sm">{{ _t('GO_BACK') }}</a>
       {% endif %}
     </div>
   {% endif %}
@@ -71,7 +66,7 @@
   {% if state == 'updating' %}
     <form method="post" action="{{ updateUrl }}" data-backups-autosubmit>
       <input type="hidden" name="csrf-token" value="{{ csrfToken({ id: 'main', refresh: false })|e('html_attr') }}">
-      <button type="submit" class="btn btn-sm btn-primary">{{ _t('ADMIN_BACKUPS_FORCE_UPDATE') }}</button>
+      <button type="submit" class="yw-btn yw-btn--sm yw-btn--primary">{{ _t('ADMIN_BACKUPS_FORCE_UPDATE') }}</button>
     </form>
   {% endif %}
 </div>

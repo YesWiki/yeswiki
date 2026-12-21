@@ -1,56 +1,52 @@
-<table class="yw-table" data-yw-datatable>
-  <thead>
-    <tr>
-      <th>Page</th>
-      <th>{{ _t('TAGS_PRESENT_IN') }}</th>
-      {% if isAdmin %}<th>Action</th>{% endif %}
-    </tr>
-  </thead>
-  <tbody>
-    {% for tagName, tagsForName in tags %}
-      {% for index,pair in tagsForName %}
+{% if tags is empty %}
+  <p class="yw-empty">{{ _t('TAGS_NO_TAG') }}</p>
+{% else %}
+  <table class="yw-table" data-yw-datatable>
+    <thead>
+      <tr>
+        <th>{{ _t('TAGS_KEYWORD') }}</th>
+        <th>{{ _t('TAGS_COUNT') }}</th>
+        <th>{{ _t('TAGS_CONTENTS') }}</th>
+        {% if isAdmin %}<th data-yw-no-sort></th>{% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for name, pairs in tags %}
         <tr>
-          <td{% if index == 0 %} class="taglistitem"{% endif %}>
-            {%- if index == 0 %}<span class="tag-label label label-primary">{{ tagName }}</span>{% endif -%}
-          </td>
-          <td class="pagewithtag">
-            {{ _t('TAGS_PRESENT_IN') }} : <a class="wikipagelink" href="{{ url({tag:pair.tag}) }}">{{ pair.tag }}</a>
+          <td><strong>{{ name }}</strong></td>
+          <td>{{ pairs|length }}</td>
+          <td>
+            {% if pairs|length > 5 %}<details><summary>{{ _t('TAGS_SEE_CONTENTS') }}</summary>{% endif %}
+            <ul class="yw-keyword-contents">
+              {% for pair in pairs %}
+                <li>
+                  <a href="{{ url({ tag: pair.tag }) }}">{{ pair.tag }}</a>
+                  {% if isAdmin and pairs|length > 1 %}
+                    {{ include('@core/admin/_row-delete.twig', {
+                      action: url({}),
+                      fields: { delete_tag: pair.keyword ~ separator ~ pair.tag },
+                      confirm: _t('TAGS_REMOVE_ONE_CONFIRM', { keyword: name, tag: pair.tag }),
+                      label: _t('TAGS_REMOVE_ONE', { tag: pair.tag }),
+                      icon: 'x',
+                    }) }}
+                  {% endif %}
+                </li>
+              {% endfor %}
+            </ul>
+            {% if pairs|length > 5 %}</details>{% endif %}
           </td>
           {% if isAdmin %}
-          <td class="delete_tag">
-            <form method="post" action="{{ url({}) }}" style="display: inline">
-              <input type="hidden" name="csrf-token" value="{{ csrfToken({id:'main',refresh:false})|e('html_attr') }}">
-              <input type="hidden" name="delete_tag" value="{{ (pair.keyword ~ separator ~ pair.tag)|e('html_attr') }}">
-              <button type="submit" class="yw-btn yw-btn--sm yw-btn--danger">
-                <i class="icon icon-trash icon-white"></i>
-                {{- ' ' ~ _t('TAGS_DELETE_MINUSCULE') }} {{ _t('TAGS_FROM_THIS_PAGE') -}}
-              </button>
-            </form>
-          </td>
-          {% endif %}
-				</tr>
-      {% endfor %}
-      {% if tagsForName|length > 1 %}
-        <tr>
-          <td></td>
-          <td></td>
-          {% if isAdmin %}
-          <td class="delete_all_tags">
-            <form method="post" action="{{ url({}) }}" style="display: inline">
-              <input type="hidden" name="csrf-token" value="{{ csrfToken({id:'main',refresh:false})|e('html_attr') }}">
-              <input type="hidden" name="delete_tag" value="{{ tagsForName|map(pair => pair.keyword ~ separator ~ pair.tag)|join("\n")|e('html_attr') }}">
-              <button type="submit" class="yw-btn yw-btn--sm yw-btn--danger">
-                <strong>
-                  <i class="icon icon-trash icon-white"></i>
-                    {{- _t('TAGS_DELETE_MINUSCULE') }}&nbsp;<span class="tag-label label label-primary">{{ tagName }}</span>
-                    {{ ' ' ~ _t('TAGS_FROM_ALL_PAGES') -}}
-                </strong>
-              </button>
-            </form>
-          </td>
+            <td>
+              {{ include('@core/admin/_row-delete.twig', {
+                action: url({}),
+                fields: { delete_tag: pairs|map(pair => pair.keyword ~ separator ~ pair.tag)|join("\n") },
+                confirm: _t('TAGS_REMOVE_ALL_CONFIRM', { keyword: name, count: pairs|length }),
+                label: _t('TAGS_REMOVE_ALL', { keyword: name }),
+              }) }}
+            </td>
           {% endif %}
         </tr>
-      {% endif %}
-    {% endfor %}
-  </tbody>
-</table>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endif %}

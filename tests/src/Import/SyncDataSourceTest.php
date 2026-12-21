@@ -38,6 +38,7 @@ use YesWiki\Test\Kernel\QueueTestKit;
 
 require_once 'tests/YesWikiTestCase.php';
 require_once 'tests/src/Kernel/QueueTestKit.php';
+require_once 'tests/src/Import/FixedDataSources.php';
 
 /**
  * The automatic import of data sources is a scheduled task, one per source flagged `syncOnMaintenance` (ADR-0030).
@@ -171,7 +172,7 @@ class SyncDataSourceTest extends YesWikiTestCase
         $this->assertInstanceOf(ScheduledTask::class, new SyncDataSource('feed_1'));
     }
 
-    public function testASuccessfulSyncIsRecordedForTheImportersPage(): void
+    public function testASuccessfulSyncIsRecordedForTheSourcesScreen(): void
     {
         $handler = $this->handler($this->importer(static function (): string {
             echo "Entrée \"Fête\" mise à jour.\n";
@@ -185,10 +186,11 @@ class SyncDataSourceTest extends YesWikiTestCase
         $this->assertNotNull($last);
         $this->assertStringContainsString('Fête', $last['output'], 'what the importer printed');
         $this->assertStringContainsString('synchronisée avec succès', $last['output']);
+        $this->assertFalse($last['failed']);
         $this->assertEqualsWithDelta(time(), $last['time'], 5);
     }
 
-    public function testAFailedSyncIsRecordedForTheImportersPageAndRethrown(): void
+    public function testAFailedSyncIsRecordedForTheSourcesScreenAndRethrown(): void
     {
         $handler = $this->handler($this->importer(static function (): string {
             echo "Lecture du flux\n";
@@ -206,7 +208,8 @@ class SyncDataSourceTest extends YesWikiTestCase
 
         $this->assertSame($level, ob_get_level(), 'the capture of what the importer prints is closed');
         $last = $this->syncLog()->getLastSync('every_time');
-        $this->assertNotNull($last, 'the importers page shows the failure');
+        $this->assertNotNull($last, 'the sources screen shows the failure');
+        $this->assertTrue($last['failed']);
         $this->assertStringContainsString('Lecture du flux', $last['output']);
         $this->assertStringContainsString('feed unreachable', $last['output']);
         $this->assertNull($this->syncLog()->getLastSync('once_a_day'), 'one log per source');
@@ -227,7 +230,7 @@ class SyncDataSourceTest extends YesWikiTestCase
         $this->assertNull($this->syncLog()->getLastSync('gone'), 'nothing was synced, nothing is recorded');
     }
 
-    /** A sync is idempotent, so the default retry applies: the first failure waits, the second attempt succeeds and the importers page shows the success. */
+    /** A sync is idempotent, so the default retry applies: the first failure waits, the second attempt succeeds and the sources screen shows the success. */
     public function testAFailedSyncIsRetriedThenSucceeds(): void
     {
         $attempts = 0;
@@ -391,7 +394,7 @@ class SyncDataSourceTest extends YesWikiTestCase
         $this->assertStringContainsString('Importing source "every_time"', $tester->getDisplay());
         $this->assertStringContainsString('reading the feed', $tester->getDisplay());
         $this->assertStringContainsString('feed unreachable', $tester->getDisplay());
-        $this->assertStringContainsString('feed unreachable', $this->syncLog()->getLastSync('every_time')['output'] ?? '', 'and the run is kept for the importers page');
+        $this->assertStringContainsString('feed unreachable', $this->syncLog()->getLastSync('every_time')['output'] ?? '', 'and the run is kept for the sources screen');
     }
 
     private function managerOfFailingImporter(): ImporterManager
@@ -457,7 +460,7 @@ class SyncDataSourceTest extends YesWikiTestCase
 
     private function handler(ImporterManager $importer): SyncDataSourceHandler
     {
-        return new SyncDataSourceHandler(new ParameterBag(['dataSources' => self::SOURCES]), $importer, $this->syncLog());
+        return new SyncDataSourceHandler(new FixedDataSources(self::SOURCES), $importer, $this->syncLog());
     }
 
     private function syncLog(): SyncLog

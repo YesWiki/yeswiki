@@ -1,0 +1,24 @@
+{% extends "@core/dashboard/layout.twig" %}
+
+{% block dashboard_content %}
+  {{ include('@core/admin/_head.twig', { title: _t('IMPORTER_ADD_SOURCE') }) }}
+
+  {% if address and found is empty %}
+    <div class="yw-alert yw-alert--warning">{{ _t('SOURCES_NOTHING_FOUND', { address: address }) }}</div>
+  {% endif %}
+  {% if found is not empty %}
+    <p class="yw-dashboard__intro">{{ _t('SOURCES_FOUND', { address: address }) }}</p>
+    {% for importer, offers in found %}
+      <article class="yw-dashboard__card yw-dashboard__card--wide">
+        <h2>{{ _t('IMPORTER_' ~ importer|upper) }}</h2>
+        <ul class="yw-source__offers">
+          {% for from, name in offers %}
+            <li><a href="{{ url({ tag: 'admin/sources/new', params: { importer: importer, url: from, name: name } }) }}">{{ name ?: from }}</a></li>
+          {% endfor %}
+        </ul>
+      </article>
+    {% endfor %}
+  {% endif %}
+
+  {{ include('@core/sources/_add.twig') }}
+{% endblock %}

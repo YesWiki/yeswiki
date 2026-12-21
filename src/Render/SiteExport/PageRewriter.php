@@ -14,7 +14,7 @@ final class PageRewriter
         . ' link[rel~="alternate"][hreflang], form noscript';
 
     /** Scripts that only write to the wiki, and look for the forms the export has not. */
-    private const WRITING_SCRIPTS = '~/(vendor/(vditor|altcha|sortablejs)/|(vditor-wiki|unsaved-changes|entry-form-upload|users-table|multidelete|publicationgenerator)\.js)~';
+    private const WRITING_SCRIPTS = '~/(vendor/(vditor|altcha|sortablejs)/|(vditor-wiki|unsaved-changes|entry-form-upload|multidelete|publicationgenerator)\.js)~';
 
     /** The forms entry-list-browser.js answers. */
     private const LIST_FORMS = 'form.yw-entry-list__toolbar, form.filters';

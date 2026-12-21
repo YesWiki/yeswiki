@@ -1,10 +1,7 @@
 {{ include_javascript('javascripts/list-import.js') }}
 
 {% if lists|length == 0 %}
-	<div class="yw-alert yw-alert--info">
-		<a data-yw-dismiss="alert" class="yw-close">&times;</a>
-		{{ _t('BAZ_INTRO_AJOUT_LISTE')|raw }}
-	</div>
+  <p class="yw-empty">{{ _t('BAZ_INTRO_AJOUT_LISTE')|raw }}</p>
 {% else %}
 
   {% set hasActions = lists|filter(list => (list.canDuplicate ?? false) or (list.canEdit ?? false) or (list.canDelete ?? false))|length > 0 %}
@@ -28,7 +25,7 @@
               <summary>{{ _t('LIST_USED_BY', {count: list.usedBy|length}) }}</summary>
               <ul>
                 {% for field in list.usedBy %}
-                  <li><a href="{{ url({ tag: 'dashboard', params: { view: 'formulaire', action: 'modif', formid: field.formId }}) }}">{{ field.formLabel ?: field.formId }}</a> : {{ field.fieldLabel ?: field.fieldName }}</li>
+                  <li><a href="{{ url({ tag: 'dashboard/forms', params: { view: 'formulaire', action: 'modif', formid: field.formId }}) }}">{{ field.formLabel ?: field.formId }}</a> : {{ field.fieldLabel ?: field.fieldName }}</li>
                 {% endfor %}
               </ul>
             </details>
@@ -58,13 +55,13 @@
           </a>
           {% endif %}
           {% if list.canDelete and list.usedBy|default([]) is not empty %}
-          <button type="button" class="yw-btn yw-btn--sm yw-btn--danger" disabled
+          <button type="button" class="yw-btn yw-btn--sm" disabled
                   title="{{ _t('LIST_IN_USE_CANNOT_DELETE', {count: list.usedBy|length}) }}" aria-label="{{ _t('LIST_IN_USE_CANNOT_DELETE', {count: list.usedBy|length}) }}">
             <svg class="yw-icon icon-white" aria-hidden="true"><use href="src/assets/icons.svg#trash"/></svg>
           </button>
           {% elseif list.canDelete %}
           <a
-            class="yw-btn yw-btn--sm yw-btn--danger"
+            class="yw-btn yw-btn--sm"
             href="{{ signedUrl(url({ tag: 'dashboard/lists', params: { view: 'listes', action: 'supprimer_liste', listid: key }})) }}"
             data-yw-confirm="{{ _t('BAZ_CONFIRM_SUPPRIMER_LISTE') }} ?" data-yw-confirm-destructive
           >
@@ -81,12 +78,6 @@
 {% endif %}
 
 {% if canCreate %}
-<a href="{{ url({ tag: 'dashboard/lists', params: { view: 'listes', action: 'saisir_liste'}})|raw }}" class="yw-btn yw-btn--primary">
-	<svg class="yw-icon icon-plus icon-white" aria-hidden="true"><use href="src/assets/icons.svg#plus"/></svg>
-	{{ _t('BAZ_NOUVELLE_LISTE') }}
-</a>
-
-<hr/>
 
 <strong>{{ _t('BAZ_IMPORT_LISTS_FROM_URL') }}</strong>
 <form action="javascript:undefined" class="">

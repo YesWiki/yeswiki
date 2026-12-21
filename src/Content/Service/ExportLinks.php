@@ -2,6 +2,7 @@
 
 namespace YesWiki\Content\Service;
 
+use YesWiki\Content\Field\MapField;
 use YesWiki\Kernel\Service\UrlFormatter;
 
 /** The download formats a list offers, each carrying the search it was made from. */
@@ -9,7 +10,7 @@ class ExportLinks
 {
     public function __construct(
         private readonly UrlFormatter $urlFormatter,
-        private readonly FormOverview $formOverview,
+        private readonly IcalFormatter $icalFormatter,
     ) {
     }
 
@@ -22,7 +23,6 @@ class ExportLinks
     public function forForm(array $form, array $params = []): array
     {
         $key = (string)$form['id'];
-        $facts = $this->formOverview->one($form);
         $params = array_filter($params, static fn (string $value): bool => $value !== '');
 
         $links = [
@@ -30,16 +30,16 @@ class ExportLinks
             $this->link('CSV', $this->urlFormatter->href('forms/' . $key . '/entries/csv', 'api', $params, false)),
             $this->link('JSON', $this->urlFormatter->href('forms/' . $key . '/entries', 'api', $params, false)),
         ];
-        if ($facts['isSemantic']) {
+        if (!empty($form['sem_template'])) {
             $links[] = $this->link('JSON-LD', $this->urlFormatter->href('forms/' . $key . '/entries/json-ld', 'api', $params, false));
         }
-        if ($facts['isGeo']) {
+        if (array_filter($form['prepared'], fn ($field) => $field instanceof MapField) !== []) {
             $links[] = $this->link('GeoJSON', $this->urlFormatter->href('forms/' . $key . '/entries/geojson', 'api', $params, false));
         }
-        if ($facts['isDate']) {
+        if ($this->icalFormatter->isICALForm($form)) {
             $links[] = $this->link('iCal', $this->urlFormatter->href('forms/' . $key . '/entries/ical', 'api', $params, false));
         }
-        if ($facts['isActivityPubEnabled']) {
+        if ($form['activitypub_enable'] === '1') {
             $links[] = $this->link('ActivityPub', '/actors/' . $key);
         }
 

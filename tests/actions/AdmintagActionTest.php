@@ -142,7 +142,11 @@ class AdmintagActionTest extends YesWikiTestCase
             $this->assertCount(2, $pairs, 'both fixture pages carry the keyword');
 
             $html = $this->runAdmintag();
-            $this->assertStringContainsString('delete_all_tags', $html, 'the bulk button is only drawn for a shared keyword');
+            $this->assertStringContainsString(
+                htmlspecialchars(implode("\n", array_map(fn (array $pair): string => implode(\YesWiki\Content\Action\AdminTagAction::PAIR_SEPARATOR, $pair), $pairs))),
+                $html,
+                'one button removes the keyword from both pages'
+            );
 
             $tagsManager->remove($pairs);
             foreach ([self::PAGE_TAG, $second] as $tag) {

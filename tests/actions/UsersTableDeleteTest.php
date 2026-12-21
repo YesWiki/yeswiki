@@ -72,4 +72,13 @@ class UsersTableDeleteTest extends YesWikiTestCase
             'the posted username was blanked before it reached the lookup'
         );
     }
+
+    public function testTheScreenOffersToCreateAndAsksBeforeDeleting(): void
+    {
+        $html = (string)self::getWiki()->services->get(Performer::class)->run('userstable', 'action', []);
+
+        $this->assertStringContainsString('id="users-create"', $html);
+        $this->assertMatchesRegularExpression('/<form method="post"[^>]*data-yw-confirm="[^"]*' . self::VICTIM . '/', $html);
+        $this->assertStringNotContainsString('<tfoot', $html);
+    }
 }

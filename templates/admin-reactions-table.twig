@@ -1,43 +1,34 @@
-
-<h2>{{ _t('REACTION_ADMINISTER_REACTIONS') }}</h2>
-{% for key, reaction in reactions %}
-  <h3>{{reaction.parameters.title}} <small>{{_t('REACTION_FROM_PAGE')}} <a href="{{ url({tag:reaction.parameters.pageTag}) }}">{{ reaction.parameters.pageTag }}</a></small></h3>
-  <div class="table-responsive">
-    <table id="admin-reactions-table" class="bazar-table yw-table" data-yw-datatable>
+{% for reaction in reactions %}
+  {% set asked = reaction.parameters %}
+  <section class="yw-dashboard__card yw-dashboard__card--wide">
+    <h2>{{ asked.title|default(_t('DASHBOARD_ADMIN_REACTIONS')) }} <small>{{ _t('REACTION_FROM_PAGE') }} <a href="{{ url({ tag: asked.pageTag }) }}">{{ asked.pageTag }}</a></small></h2>
+    <table class="yw-table" data-yw-datatable>
       <thead>
         <tr>
           <th>{{ _t('REACTION_USER') }}</th>
           <th>{{ _t('REACTION_VOTE') }}</th>
           <th>{{ _t('REACTION_DATE') }}</th>
-          <th>
-            <a href="#"
-              class="btn-delete-reaction btn-delete-all yw-btn yw-btn--sm yw-btn--danger"
-              title="{{  _t('REACTION_DELETE_ALL') }}" >
-              <svg class="yw-icon" aria-hidden="true"><use href="src/assets/icons.svg#trash"/></svg> {{  _t('REACTION_DELETE_ALL') }}
-            </a>
+          <th data-yw-no-sort>
+            <button type="button" class="btn-delete-reaction btn-delete-all yw-btn yw-btn--sm">{{ icon('trash') }} {{ _t('REACTION_DELETE_ALL') }}</button>
           </th>
         </tr>
       </thead>
       <tbody>
-        {% for key, react in reaction.reactions %}
-            <tr>
-              <td>{{ react.user }}</td>
-              <td><span class="mini-react">{{ reaction.parameters.images[react.id]|raw }} {{ reaction.parameters.labels[react.id] }}</span></td>
-              <td>{{ react.date }}</td>
-              <td>
-                <a hx-boost="false" href="{{ url({
-                    tag:'api',
-                    handler:"reactions/#{react.idReaction}/#{react.id}/#{react.pageTag}/#{react.user}/delete"
-                  }) }}"
-                  class="btn-delete-reaction yw-btn yw-btn--sm yw-btn--danger"
-                  title="{{  _t('REACTION_DELETE') }}">
-                  <svg class="yw-icon" aria-hidden="true"><use href="src/assets/icons.svg#trash"/></svg>
-                </a>
-              </td>
-            </tr>
+        {% for react in reaction.reactions %}
+          <tr>
+            <td>{{ react.user }}</td>
+            <td><span class="mini-react">{{ (asked.images[react.id] ?? '')|raw }} {{ asked.labels[react.id] ?? react.id }}</span></td>
+            <td data-yw-sort="{{ react.date }}">{{ react.date|localdate ?: react.date }}</td>
+            <td>
+              <a hx-boost="false" class="btn-delete-reaction yw-btn yw-btn--sm"
+                href="{{ url({ tag: 'api', handler: "reactions/#{react.idReaction}/#{react.id}/#{react.pageTag}/#{react.user}/delete" }) }}"
+                title="{{ _t('REACTION_DELETE') }}" aria-label="{{ _t('REACTION_DELETE') }} {{ react.user }}">{{ icon('trash') }}</a>
+            </td>
+          </tr>
         {% endfor %}
       </tbody>
     </table>
-  </div> <!-- /.table-responsive -->
-  <hr />
+  </section>
+{% else %}
+  <p class="yw-empty">{{ _t('REACTION_NONE') }}</p>
 {% endfor %}

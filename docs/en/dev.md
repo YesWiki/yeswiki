@@ -158,7 +158,7 @@ You can override any template used in yeswiki by mimicking the same folder struc
 | `tools/login/templates/user-signup-form.twig` | `custom/templates/login/user-signup-form.twig` |
 | `templates/notify-email-text.twig`            | `custom/templates/core/notify-email-text.twig` |
 
-An override saved from **Administration > Templates** or the form's entry template editor goes to the wiki's database, as a `template` Content with its own history (`/<tag>/revisions`, the tag being the path without `.twig`, slashes turned into dots: `core.comment`). The wiki reads the database first, then `custom/templates/`, then its own templates. So a file you put in `custom/templates/` is the layer under what admins save. It is how an operator ships templates, in git or in an image built `FROM` the published one, and on replicas it is the only way, since the screens never write files there.
+An override saved from **Appearance > Templates** or the form's entry template editor goes to the wiki's database, as a `template` Content with its own history (`/<tag>/revisions`, the tag being the path without `.twig`, slashes turned into dots: `core.comment`). The wiki reads the database first, then `custom/templates/`, then its own templates. So a file you put in `custom/templates/` is the layer under what admins save. It is how an operator ships templates, in git or in an image built `FROM` the published one, and on replicas it is the only way, since the screens never write files there.
 
 Two commands move templates between the two:
 

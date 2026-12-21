@@ -156,18 +156,18 @@ test('a menu reached by a link is reordered, indented, emptied and deleted', asy
   await page.goto('/?admin/menus')
   const line = page.locator('tr', { hasText: 'MenuAgenda' })
   const chrome = page.locator('tr', { hasText: 'MenuNavigation' })
-  await expect(chrome.locator('button[value="delete"]')).toHaveCount(0)
+  await expect(chrome.getByRole('button', { name: /Supprimer/ })).toHaveCount(0)
   const target = line.locator('input[name="menu"]')
   await target.evaluate((field) => {
     ;(field as HTMLInputElement).value = 'MenuNavigation'
   })
-  await line.locator('button[value="delete"]').click()
+  await line.getByRole('button', { name: /Supprimer/ }).click()
   await page.locator('dialog[open] [data-yw-dialog-confirm]').click()
   await page.waitForLoadState()
   await expect(chrome).toBeVisible()
   await expect(target).toHaveValue('MenuAgenda')
 
-  await line.locator('button[value="delete"]').click()
+  await line.getByRole('button', { name: /Supprimer/ }).click()
   await page.locator('dialog[open] [data-yw-dialog-confirm]').click()
   await expect(line).toHaveCount(0)
 })

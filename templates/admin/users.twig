@@ -1,6 +1,8 @@
 {% extends "@core/dashboard/layout.twig" %}
 
 {% block dashboard_content %}
-  <h1>{{ _t('DASHBOARD_ADMIN_USERS') }}</h1>
+  {% embed '@core/admin/_head.twig' with { title: _t('DASHBOARD_ADMIN_USERS'), intro: _t('ADMIN_USERS_INTRO') } %}
+    {% block action %}{{ include('@core/admin/_open.twig', { target: 'users-create', label: _t('USERSTABLE_CREATE_USER') }) }}{% endblock %}
+  {% endembed %}
   {{userstable /}}
 {% endblock %}

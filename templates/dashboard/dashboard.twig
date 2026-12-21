@@ -3,13 +3,14 @@
 
   {% if 'forms' in sections %}
     <section id="dashboard-forms" class="yw-dash__section">
-      {{ include('@core/forms/forms_list.twig', formOverview|merge({ message: null })) }}
+      {{ include('@core/forms/forms_list.twig', formOverview|merge({ message: null, heading: _t('DASHBOARD_FORMS') })) }}
     </section>
   {% endif %}
 
   {% if 'lists' in sections %}
     <section id="dashboard-lists" class="yw-dash__section">
       <h2 class="yw-dashboard__heading">{{ _t('DASHBOARD_ADMIN_LISTS') }}</h2>
+      {% if listOverview.canCreate %}<p><a href="{{ url({ tag: 'dashboard/lists', params: { view: 'listes', action: 'saisir_liste' } }) }}" class="yw-btn yw-btn--primary">{{ icon('plus') }} {{ _t('BAZ_NOUVELLE_LISTE') }}</a></p>{% endif %}
       {{ include('@core/lists/list_table.twig', listOverview) }}
     </section>
   {% endif %}

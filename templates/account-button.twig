@@ -1,8 +1,10 @@
 {% if class is empty %}
     {% block main %}
         {% set label = connected ? _t('LOGIN_CONNECTED_AS') ~ ' ' ~ user : _t('LOGIN_LOGIN') %}
+        {% if connected %}<div class="yw-dropdown">{% endif %}
         <a class="navbar-btn account-link {{ not nobtn ? 'yw-btn ' ~ btnclass : '' }}"
            href="{{ connected ? url({"tag": "user"}) : accounturl }}"
+           {% if connected %}data-yw-dropdown-toggle hx-boost="false" aria-haspopup="true" aria-expanded="false"{% endif %}
            title="{{ label }}"
            aria-label="{{ label }}">
             {%- if connected -%}
@@ -11,6 +13,19 @@
                 {{ icon("user") }}
             {%- endif -%}
         </a>
+        {% if connected %}
+            <ul class="yw-dropdown__menu yw-dropdown__menu--right">
+                <li><a href="{{ url({ tag: 'user' }) }}">{{ icon('user') }} {{ _t('ACCOUNT_TITLE') }}</a></li>
+                <li>
+                    <a href="{{ url({ tag: 'dashboard' }) }}">
+                        {{ icon('home') }} {{ _t('DASHBOARD_TITLE') }}
+                        {% if to_decide > 0 %}<span class="yw-dashboard__count" title="{{ _t('ACCOUNT_TO_DECIDE', { count: to_decide }) }}">{{ to_decide }}</span>{% endif %}
+                    </a>
+                </li>
+                <li><a href="{{ signedUrl(url({ tag: 'user/logout' })) }}">{{ icon('logout') }} {{ _t('LOGIN_LOGOUT') }}</a></li>
+            </ul>
+        </div>
+        {% endif %}
     {% endblock %}
 {% else %}
     <div class="{{ class }}">{{ block("main") }}</div>

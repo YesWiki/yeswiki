@@ -1,8 +1,7 @@
 {% extends "@core/dashboard/layout.twig" %}
 
 {% block dashboard_content %}
-  <h1>{{ _t('API_DOC_TITLE') }}</h1>
-  <p class="yw-dashboard__intro">{{ _t('API_DOC_INTRO') }}</p>
+  {{ include('@core/admin/_head.twig', { title: _t('API_DOC_TITLE'), intro: _t('API_DOC_INTRO') }) }}
 
   {% for segment, routes in groups %}
     <section class="yw-dashboard__card yw-dashboard__card--wide">

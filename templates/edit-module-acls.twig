@@ -1,0 +1,20 @@
+{# Who may run one action or one display mode: pick it, then its access list. kind (action or handler), names, chosen, acl, options, notice. #}
+{% set field = kind ~ 'name' %}
+{{ notice|raw }}
+<form method="get" action="{{ url({ tag: tag }) }}" class="yw-toolbar">
+  <input type="hidden" name="{{ tag }}" value="">
+  <label for="acl-{{ kind }}">{{ _t(kind == 'action' ? 'ACTION_RIGHTS' : 'HANDLER_RIGHTS') }}</label>
+  <select id="acl-{{ kind }}" name="{{ field }}" class="yw-input" onchange="this.form.requestSubmit()">
+    <option value="">{{ _t('ADMIN_PERMISSIONS_CHOOSE') }}</option>
+    {% for name in names %}<option value="{{ name }}"{{ name == chosen ? ' selected' }}>{{ name }}</option>{% endfor %}
+  </select>
+  <noscript><button type="submit" class="yw-btn">{{ _t('SEE') }}</button></noscript>
+</form>
+{% if chosen %}
+  <form method="post" action="{{ url({ tag: tag, params: { (field): chosen } }) }}" hx-boost="false">
+    <input type="hidden" name="csrf-token" value="{{ csrfToken({id: 'main', refresh: false}) }}">
+    <input type="hidden" name="{{ field }}" value="{{ chosen }}">
+    {{ include('@core/_acl-picker.twig', { name: 'acl', value: acl, options: options }) }}
+    <button type="submit" class="yw-btn yw-btn--primary">{{ _t('SAVE') }}</button>
+  </form>
+{% endif %}

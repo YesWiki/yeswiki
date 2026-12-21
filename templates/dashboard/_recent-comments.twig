@@ -5,7 +5,7 @@
     {% for comment in recentComments %}
       <li class="yw-feed__item">
         <span class="yw-feed__body">
-          <a class="yw-feed__title" href="{{ comment.url }}">{{ comment.parent }}</a>
+          <a class="yw-feed__title" href="{{ comment.url }}" title="{{ comment.parent }}">{{ comment.title }}</a>
           {% if comment.excerpt %}<span class="yw-feed__excerpt">{{ comment.excerpt }}</span>{% endif %}
           <span class="yw-feed__meta">
             {% set who %}

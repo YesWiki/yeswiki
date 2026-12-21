@@ -6,7 +6,7 @@ use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use YesWiki\Files\Service\Storage;
 
 /**
- * What the last sync of each data source did: the log under the cache directory that the importers page shows.
+ * What the last sync of each data source did: the log under the cache directory that the sources screen shows.
  * Whoever syncs a source records its outcome here; the schedule does not read it.
  */
 class SyncLog
@@ -27,7 +27,7 @@ class SyncLog
     }
 
     /** Record a source's sync outcome, well or badly: the log's modification time is when it last ran. */
-    public function recordRun(string $source, string $output): void
+    public function recordRun(string $source, string $output, bool $failed = false): void
     {
         $file = $this->stateFile($source);
         if ($file === null) {
@@ -36,13 +36,13 @@ class SyncLog
         if (strlen($output) > self::MAX_LOG_LENGTH) {
             $output = '[...]' . substr($output, -self::MAX_LOG_LENGTH);
         }
-        $this->storage->storeDerived($file, $output);
+        $this->storage->storeDerived($file, (string)json_encode(['failed' => $failed, 'output' => $output], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE));
     }
 
     /**
      * What the last sync of $source did, or null if it never ran.
      *
-     * @return array{time: int, output: string}|null
+     * @return array{time: int, output: string, failed: bool}|null
      */
     public function getLastSync(string $source): ?array
     {
@@ -51,10 +51,21 @@ class SyncLog
             return null;
         }
 
+        $log = $this->storage->read((string)$this->stateFile($source));
+        $run = json_decode($log, true);
+
         return [
             'time' => $time,
-            'output' => $this->storage->read((string)$this->stateFile($source)),
+            'output' => (string)($run['output'] ?? $log),
+            'failed' => !empty($run['failed']),
         ];
+    }
+
+    public function forget(string $source): void
+    {
+        if ($this->lastSyncTime($source) !== null) {
+            $this->storage->delete((string)$this->stateFile($source));
+        }
     }
 
     /** When $source last synced, as a Unix time, or null if it never ran. */

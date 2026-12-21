@@ -5,7 +5,7 @@
     {% for page in recentPages %}
       <li class="yw-feed__item">
         <span class="yw-feed__body">
-          <a class="yw-feed__title" href="{{ page.url }}">{{ page.tag }}</a>
+          <a class="yw-feed__title" href="{{ page.url }}" title="{{ page.tag }}">{{ page.title }}</a>
           <span class="yw-feed__meta">
             {% set who %}
               {{ include('@core/_avatar.twig', { avatar: page.avatar, class: 'yw-avatar--xs' }) }}

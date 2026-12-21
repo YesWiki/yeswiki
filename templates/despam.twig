@@ -1,0 +1,55 @@
+<section class="yw-dashboard__card yw-dashboard__card--wide" id="despam">
+  <h2>{{ _t('DESPAM_RECENT_CHANGES') }}</h2>
+  <form method="get" action="{{ url({ tag: tag }) }}" class="yw-toolbar">
+    <input type="hidden" name="{{ tag }}" value="">
+    <label for="despam-since">{{ _t('DESPAM_ALL_CHANGES_FROM') }}</label>
+    <select id="despam-since" name="since" class="yw-input" onchange="this.form.requestSubmit()">
+      {% for hours in periods %}
+        <option value="{{ hours }}"{{ hours == since ? ' selected' }}>
+          {{- { 1: _t('DESPAM_FOR_ONE_HOUR'), 168: _t('DESPAM_FOR_ONE_WEEK'), 336: _t('DESPAM_FOR_TWO_WEEKS'), 744: _t('DESPAM_FOR_ONE_MONTH') }[hours] ?? _t('DESPAM_FOR_X_HOURS', { x: hours }) -}}
+        </option>
+      {% endfor %}
+    </select>
+    <noscript><button type="submit" class="yw-btn">{{ _t('SEE') }}</button></noscript>
+  </form>
+
+  {% if changes is empty %}
+    <p class="yw-empty">{{ _t('DESPAM_NOTHING') }}</p>
+  {% else %}
+    <form method="post" action="{{ url({ tag: tag, params: { since: since } }) }}" hx-boost="false" data-yw-confirm="{{ _t('DESPAM_CONFIRM') }}" data-yw-confirm-destructive>
+      <input type="hidden" name="csrf-token" value="{{ csrfToken({id: 'main', refresh: false}) }}">
+      <div class="yw-table-scroll">
+        <table class="yw-table">
+          <thead>
+            <tr>
+              <th>{{ _t('DESPAM_CONTENT') }}</th>
+              <th>{{ _t('DESPAM_CHANGED') }}</th>
+              <th>{{ _t('DESPAM_DO') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for change in changes %}
+              <tr>
+                <td>
+                  <a href="{{ url({ tag: change.tag }) }}">{{ change.title }}</a>
+                  {% if change.excerpt %}<br><small class="yw-form-hint">{{ change.excerpt }}</small>{% endif %}
+                </td>
+                <td>{{ change.time|localdate('short') }}{{ change.user ? ', ' ~ change.user }}</td>
+                <td>
+                  <select name="spam[{{ change.tag }}]" class="yw-input" aria-label="{{ _t('DESPAM_DO') }} : {{ change.title }}">
+                    <option value="">{{ _t('DESPAM_KEEP') }}</option>
+                    <option value="delete">{{ _t('DESPAM_TRASH') }}</option>
+                    {% for version in change.versions %}
+                      <option value="{{ version.id }}">{{ _t('DESPAM_RESTORE_FROM', { time: version.time|localdate('short'), user: version.user ?: '?' }) }}</option>
+                    {% endfor %}
+                  </select>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <button type="submit" class="yw-btn yw-btn--primary">{{ _t('DESPAM_CLEAN') }}</button>
+    </form>
+  {% endif %}
+</section>

@@ -21,6 +21,7 @@ use YesWiki\Kernel\Service\CurrentRequest;
 use YesWiki\Kernel\Service\PageContext;
 use YesWiki\Kernel\Service\UrlFormatter;
 use YesWiki\Render\Service\MarkdownFormatterService;
+use YesWiki\Render\Service\TemplateEngine;
 use YesWiki\Test\Core\YesWikiTestCase;
 
 require_once 'tests/YesWikiTestCase.php';
@@ -149,12 +150,28 @@ class AccountFaceTest extends YesWikiTestCase
                 $this->renderedButtonFor($wiki, $user),
                 'and the button draws it instead of the initials'
             );
+            $menu = $this->renderedButtonFor($wiki, $user);
+            foreach (['?user"', '?dashboard"', '?user/logout&'] as $link) {
+                $this->assertStringContainsString($link, $menu, 'the menu of the button leads there');
+            }
         } finally {
             $probe = $userManager->getOneByName(self::PICTURED);
             if (!empty($probe)) {
                 $userManager->delete($probe);
             }
         }
+    }
+
+    #[Depends('testWikiExisting')]
+    public function testTheMenuCountsWhatWaitsForADecision(YesWikiRuntime $wiki): void
+    {
+        $draw = fn (int $waiting): string => $wiki->services->get(TemplateEngine::class)->render('@core/account-button.twig', [
+            'connected' => true, 'user' => self::PROBE, 'avatar' => $wiki->services->get(AvatarService::class)->forName(self::PROBE),
+            'class' => '', 'nobtn' => false, 'btnclass' => '', 'to_decide' => $waiting,
+        ]);
+
+        $this->assertMatchesRegularExpression('#yw-dashboard__count"[^>]*>2<#', $draw(2));
+        $this->assertStringNotContainsString('yw-dashboard__count', $draw(0));
     }
 
     /**

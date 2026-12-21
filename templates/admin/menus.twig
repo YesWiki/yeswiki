@@ -1,52 +1,11 @@
 {% extends "@core/dashboard/layout.twig" %}
 
 {% block dashboard_content %}
-  <h1>{{ _t('DASHBOARD_ADMIN_MENUS') }}</h1>
+  {% embed '@core/admin/_head.twig' with { title: _t('DASHBOARD_ADMIN_MENUS'), intro: _t('ADMIN_MENUS_INTRO') } %}
+    {% block action %}<a class="yw-btn yw-btn--primary" href="{{ url({ tag: 'admin/menus', params: { new: 1 } }) }}">{{ icon('plus') }} {{ _t('ADMIN_MENUS_CREATE') }}</a>{% endblock %}
+  {% endembed %}
 
-  <p class="yw-dashboard__intro">{{ _t('ADMIN_MENUS_INTRO') }}</p>
-
-  <section class="yw-dashboard__card">
-    <table class="yw-table">
-      <thead>
-        <tr>
-          <th>{{ _t('ADMIN_MENUS_TITLE') }}</th>
-          <th>{{ _t('ADMIN_MENUS_ENTRIES') }}</th>
-          <th>{{ _t('ADMIN_MENUS_USED_BY') }}</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for menu in menus %}
-          <tr>
-            <td><a href="{{ url({ tag: menu.tag }) }}">{{ menu.title }}</a>
-                <small class="yw-form-hint">{{ menu.tag }}</small></td>
-            <td>{{ menu.entries }}</td>
-            <td>{% if menu.chrome %}<span class="yw-badge">{{ _t('ADMIN_MENUS_CHROME') }}</span>{% endif %}</td>
-            <td>
-              {% if menu.editable %}
-                <a class="yw-btn yw-btn--sm" href="{{ url({ tag: 'admin/menus', params: { menu: menu.tag, editlang: editLanguage } }) }}">
-                  {{ icon('pencil') }} {{ _t('EDIT') }}
-                </a>
-              {% endif %}
-              {% if menu.editable and not menu.chrome %}
-                <form method="post" action="{{ url({ tag: 'admin/menus' }) }}" hx-boost="false" style="display: inline">
-                  <input type="hidden" name="csrf-token" value="{{ csrfToken({id: 'main', refresh: false}) }}">
-                  <input type="hidden" name="menu" value="{{ menu.tag }}">
-                  <button type="submit" name="do" value="delete" class="yw-btn yw-btn--sm yw-btn--danger"
-                          data-yw-confirm="{{ _t('ADMIN_MENUS_DELETE_CONFIRM', { title: menu.title }) }}" data-yw-confirm-destructive>
-                    {{ icon('trash') }} {{ _t('DELETE') }}
-                  </button>
-                </form>
-              {% endif %}
-            </td>
-          </tr>
-        {% else %}
-          <tr><td colspan="4">{{ _t('ADMIN_MENUS_NONE') }}</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </section>
-
+  {% if editing or creating %}
   <section class="yw-dashboard__card">
     <h2>{{ editing ? (editing.sourceTitle|default(editing.title)) : _t('ADMIN_MENUS_NEW') }}</h2>
     {% if editing and editing.chrome is defined and editing.chrome %}
@@ -82,6 +41,50 @@
         <button type="submit" class="yw-btn yw-btn--primary">{{ _t('SAVE') }}</button>
       </div>
     </form>
+  </section>
+  {% endif %}
+
+  <section class="yw-dashboard__card yw-dashboard__card--wide">
+    {% if menus is empty %}
+      <p class="yw-empty">{{ _t('ADMIN_MENUS_NONE') }}</p>
+    {% else %}
+      <div class="yw-table-scroll">
+        <table class="yw-table">
+          <thead>
+            <tr>
+              <th>{{ _t('ADMIN_MENUS_TITLE') }}</th>
+              <th>{{ _t('ADMIN_MENUS_ENTRIES') }}</th>
+              <th>{{ _t('ADMIN_MENUS_USED_BY') }}</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for menu in menus %}
+              <tr>
+                <td><a href="{{ url({ tag: menu.tag }) }}">{{ menu.title }}</a> <small class="yw-form-hint">{{ menu.tag }}</small></td>
+                <td>{{ menu.entries }}</td>
+                <td>{% if menu.chrome %}<span class="yw-badge">{{ _t('ADMIN_MENUS_CHROME') }}</span>{% endif %}</td>
+                <td>
+                  <div class="yw-table__actions">
+                    {% if menu.editable %}
+                      <a class="yw-btn yw-btn--sm" href="{{ url({ tag: 'admin/menus', params: { menu: menu.tag, editlang: editLanguage } }) }}">{{ icon('pencil') }} {{ _t('MODIFY') }}</a>
+                      {% if not menu.chrome %}
+                        {{ include('@core/admin/_row-delete.twig', {
+                          action: url({ tag: 'admin/menus' }),
+                          fields: { menu: menu.tag, do: 'delete' },
+                          confirm: _t('ADMIN_MENUS_DELETE_CONFIRM', { title: menu.title }),
+                          label: _t('DELETE') ~ ' ' ~ menu.title,
+                        }) }}
+                      {% endif %}
+                    {% endif %}
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
   </section>
 
   {{ include_css('styles/yw-admin.css') }}

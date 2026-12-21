@@ -1,38 +1,34 @@
 {% import "@core/multidelete-macro.twig" as multidelete %}
+{% set here = url({ tag: tag }) %}
 
-{{ include_javascript('javascripts/users-table.js') }}
+{{ notice|raw }}
 
-{{ postActionMessages|raw }}
-
-<div id='users-table-action'>
+<div id="users-table-action">
   {% if isAdmin %}
-    <form class="form-inline pull-left" method="post" action="#">
-      <div class="form-row">
+    {% if tag != 'admin/users' %}
+      <p>{{ include('@core/admin/_open.twig', { target: 'users-create', label: _t('USERSTABLE_CREATE_USER') }) }}</p>
+    {% endif %}
+    <form id="users-create" class="yw-collapse yw-dashboard__card" method="post" action="{{ here }}" hx-boost="false">
+      <input type="hidden" name="csrf-token" value="{{ csrfToken({id: 'main', refresh: false}) }}">
+      <div class="yw-form-row">
         <div class="yw-form-group">
-          <label for="newUserName" class="sr-only">{{ _t('NAME') }}</label>
-          <input id="newUserName" class="yw-input" name="name" size="10" value="" placeholder="{{ _t('NAME') }}"
-            pattern="[^!#@\\\/]{1}[^\\\/]{2,}"/>
+          <label for="newUserName">{{ _t('NAME') }}</label>
+          <input id="newUserName" class="yw-input" name="username" autocomplete="off" required
+            pattern="[^!#@\\\/]{1}[^\\\/]{2,}">
         </div>
         <div class="yw-form-group">
-          <label for="newUserEmail" class="sr-only">{{ _t('EMAIL') }}</label>
-          <input id="newUserEmail" class="yw-input" name="email" size="15" value="" placeholder="{{ _t('EMAIL') }}"
-            pattern="[!#-'*+/-9=?A-Za-z^-~-]+(?:\.[!#-'*+/-9=?A-Z^-~-]+)*@(?:[!#-'*+/-9=?A-Z^-~-]+\.[!#-'*+/-9=?A-Z^-~-]+)*"/>
-
-        </div>
-        <div class="yw-form-group">
-          <button class="yw-btn yw-btn--sm yw-btn--primary create-user" title="{{ _t('USERSTABLE_CREATE_USER_HINT') }}" data-toggle="tooltip" data-placement="bottom"><svg class="yw-icon" aria-hidden="true"><use href="src/assets/icons.svg#user-plus"/></svg>&nbsp;{{ _t('USERSTABLE_CREATE_USER') }}</button>
+          <label for="newUserEmail">{{ _t('EMAIL') }}</label>
+          <input id="newUserEmail" class="yw-input" type="email" name="email" autocomplete="off" required>
         </div>
       </div>
+      <p class="yw-form-hint">{{ _t('USERSTABLE_CREATE_USER_HINT') }}</p>
+      <button type="submit" class="yw-btn yw-btn--primary" name="userstable_action" value="createUser">{{ _t('USERSTABLE_CREATE_USER') }}</button>
     </form>
-  <div class="clearfix"></div>
-  <div id='users-table-link-change-password' class="form-row"></div>
   {% endif %}
   <table class="yw-table" data-yw-datatable data-yw-datatable-sort="{{ isAdmin ? 5 : 2 }},desc">
     <thead>
       <tr>
-        {% if isAdmin %}
-          {{ multidelete.insertSelectAll('users-table-action','top') }}
-        {% endif %}
+        {% if isAdmin %}{{ multidelete.insertSelectAll('users-table-action', 'top') }}{% endif %}
         <th>{{ _t('NAME') }}</th>
         <th>{{ _t('GROUP_S') }}</th>
         {% if isAdmin %}
@@ -40,106 +36,52 @@
           <th>{{ _t('SIGN_IN_ADMIN_PROVIDER_COLUMN') }}</th>
         {% endif %}
         <th>{{ _t('SUBSCRIPTION') }}</th>
-        <th></th>
+        <th data-yw-no-sort></th>
       </tr>
     </thead>
     <tbody>
       {% for user in users %}
-        {% set userIsTheOneConnected = (connectedUserName is not empty and connectedUserName == user.name)%}
+        {% set isMe = connectedUserName is not empty and connectedUserName == user.name %}
         <tr>
-          {% if isAdmin %}
-            {{ multidelete.insertSelectLine(
-                  'users-table-action',
-                  user.name,
-                  not(isAdmin and not userIsTheOneConnected),
-                  'users') }}
-          {% endif %}
+          {% if isAdmin %}{{ multidelete.insertSelectLine('users-table-action', user.name, isMe, 'users') }}{% endif %}
           <td data-yw-sort="{{ user.name }}">
-            <span class="yw-who">
-              {{ include('@core/_avatar.twig', { avatar: avatars[user.name], class: 'yw-avatar--xs' }) }}
-              {{ user.name }}
-            </span>
+            <span class="yw-who">{{ include('@core/_avatar.twig', { avatar: user.avatar, class: 'yw-avatar--xs' }) }} {{ user.name }}</span>
+            {% if withActivation and not user.activated %}<span class="yw-badge yw-badge--warning">{{ _t('USERSTABLE_NOT_ACTIVATED') }}</span>{% endif %}
           </td>
-          <td class="users-table-break-word">{{ (isAdmin or userIsTheOneConnected) ? user.groups|join(', ') : ((user.groups is not empty) ? '***' : '') }}</td>
-          {% if isAdmin %} 
+          <td class="users-table-break-word">{{ isAdmin or isMe ? user.groups|join(', ') : (user.groups ? '***') }}</td>
+          {% if isAdmin %}
             <td>{{ user.email }}</td>
             <td>{{ user.provider ?: _t('SIGN_IN_LOCAL_LABEL') }}</td>
           {% endif %}
-          <td>{{ user.signuptime }}</td>
+          <td data-yw-sort="{{ user.signuptime }}">{{ user.signuptime|localdate }}</td>
           <td>
-            {% if userIsTheOneConnected %} 
-              <a href="{{ url({tag:'user'}) }}"
-                class="yw-btn yw-btn--sm btn-icon yw-btn--primary" role="button" title="{{ _t('MODIFY') }}">
-                <svg class="yw-icon" aria-hidden="true"><use href="src/assets/icons.svg#pencil"/></svg>
-              </a>
-            {% elseif isAdmin %}
-
-              <a href="{{ url({tag:'user',params:{user:user.name,from:tag}}) }}"
-                class="yw-btn yw-btn--sm btn-icon yw-btn--warning" role="button" title="{{ _t('MODIFY') }}">
-                <svg class="yw-icon" aria-hidden="true"><use href="src/assets/icons.svg#pencil"/></svg>
-              </a>
-            {% endif %}
-            {% if isAdmin and not userIsTheOneConnected %}
-              <a 
-                data-toggle="modal"
-                role="button"
-                href="#userTableDeleteModal"
-                class="yw-btn yw-btn--sm btn-icon yw-btn--danger" 
-                data-name="{{ user.name }}"
-                title="{{ _t('USER_DELETE') }}">
-                <svg class="yw-icon" aria-hidden="true"><use href="src/assets/icons.svg#trash"/></svg>
-              </a>
-            {% endif %}
+            <div class="yw-table__actions">
+              {% if isMe or isAdmin %}
+                <a class="yw-btn yw-btn--sm" href="{{ url({ tag: 'user', params: isMe ? {} : { user: user.name, from: tag } }) }}"
+                  title="{{ _t('MODIFY') }}" aria-label="{{ _t('MODIFY') }} {{ user.name }}">{{ icon('pencil') }}</a>
+              {% endif %}
+              {% if isAdmin and not isMe %}
+                {% if withActivation %}
+                  <form method="post" action="{{ here }}" hx-boost="false" class="yw-inline-form">
+                    <input type="hidden" name="csrf-token" value="{{ csrfToken({id: 'main', refresh: false}) }}">
+                    <input type="hidden" name="username" value="{{ user.name }}">
+                    <button type="submit" class="yw-btn yw-btn--sm" name="userstable_action" value="{{ user.activated ? 'inactivate' : 'activate' }}">
+                      {{- _t(user.activated ? 'USERSTABLE_INACTIVATE' : 'USERSTABLE_ACTIVATE') -}}
+                    </button>
+                  </form>
+                {% endif %}
+                {{ include('@core/admin/_row-delete.twig', {
+                  action: here,
+                  fields: { userstable_action: 'deleteUser', username: user.name },
+                  confirm: _t('USERSTABLE_DELETE_CONFIRM', { username: user.name }),
+                  label: _t('USER_DELETE') ~ ' ' ~ user.name,
+                }) }}
+              {% endif %}
+            </div>
           </td>
+        </tr>
       {% endfor %}
-      {% if isAdmin %}
-        <tfoot>
-          <tr>
-            {{ multidelete.insertSelectAll('users-table-action','bottom') }}
-            <th></th>
-            <th></th>
-            {% if isAdmin %}
-              <th></th>
-              <th></th>
-            {% endif %}
-            <th></th>
-            <th></th>
-          </tr>
-        </tfoot>
-      {% endif %}
     </tbody>
   </table>
-  {% if isAdmin %}
-    {{ multidelete.insertButton('users-table-action','users') }}
-    <div class="yw-modal"
-      id="userTableDeleteModal"
-      tabindex="-1"
-      role="dialog"
-      aria-labelledby="userTableDeleteModalLabel">
-      <div class="yw-modal__dialog yw-modal__dialog--lg">
-        <div class="yw-modal__content">
-          <div class="yw-modal__header">
-            <h3 class="yw-modal__title" id="userTableDeleteModalLabel">{{ _t('USER_DELETE') }} :<span id="userNameToDelete"></span></h3>
-            <button type="button" class="yw-close" data-yw-dismiss="modal" aria-label="close">&times;</button>
-          </div>
-          <div class="yw-modal__body">
-            <div class="yw-alert yw-alert--warning">
-              {{ _t('USER_CONFIRM_DELETE') }}
-            </div>
-            <button class="yw-btn yw-btn--sm yw-btn--warning start-btn-delete-user">{{ _t('DELETE') }}</button>
-            <br/><br/>
-            <div class="multi-delete-results"></div>
-          </div>
-          <div class="yw-modal__footer">
-            <div class="yw-progressbar">
-              <div class="yw-progressbar__bar" role="progressbar"
-                style="width: 0%;"
-                aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  {% endif %}
+  {% if isAdmin and users|length > 1 %}{{ multidelete.insertButton('users-table-action', 'users') }}{% endif %}
 </div>

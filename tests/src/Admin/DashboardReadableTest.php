@@ -44,7 +44,7 @@ class DashboardReadableTest extends YesWikiTestCase
     {
         $data = $this->getWiki()->services->get(DashboardData::class);
         $indexed = array_column(array_merge(...array_values($data->pageIndex()['letters'])), 'tag');
-        $sources = array_column($data->sources(), 'entries', 'origin');
+        $sources = array_column(DashboardData::byOrigin($data->imported()), 'entries', 'origin');
 
         $this->assertContains(self::OPEN, $indexed);
         $this->assertNotContains(self::SECRET, $indexed);

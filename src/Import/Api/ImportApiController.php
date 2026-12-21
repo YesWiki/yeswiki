@@ -4,10 +4,8 @@ namespace YesWiki\Import\Api;
 
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\Routing\Attribute\Route;
-use YesWiki\Content\Service\FormManager;
 use YesWiki\Core\ApiResponse;
 use YesWiki\Core\YesWikiController;
-use YesWiki\Identity\Service\AclService;
 use YesWiki\Import\Service\ImporterManager;
 
 class ImportApiController extends YesWikiController
@@ -31,37 +29,5 @@ class ImportApiController extends YesWikiController
         }
 
         return new ApiResponse($results);
-    }
-
-    /**
-     * Admin-only endpoint backing the live field-mapping table on `{{adminimporters}}`: given the in-progress add/edit form fields (posted with the same "{key}{importer}" convention the page saves with) and a local formId, returns the remote/local field lists needed to build the mapping table without a full page submit and reload.
-     */
-    #[Route('/api/import/mapping-fields', methods: ['POST'], options: ['acl' => ['public']])]
-    public function mappingFields(): ApiResponse
-    {
-        if (!$this->getService(AclService::class)->isAdmin()) {
-            return new ApiResponse(['error' => 'Unauthorized'], 403);
-        }
-
-        $request = $this->getRequest();
-        $importer = (string)$request->request->get('importer', '');
-        $formId = (string)$request->request->get('formId', '');
-
-        if (empty($importer) || empty($formId) || $formId === 'new') {
-            return new ApiResponse(['fieldMapping' => null]);
-        }
-
-        $importerManager = $this->getService(ImporterManager::class);
-        if (empty($importerManager->getAvailableImporters()[$importer])) {
-            return new ApiResponse(['fieldMapping' => null]);
-        }
-
-        $importerFields = [$importer => $importerManager->getAdminFieldsFor($importer)];
-        $sourceOptions = $importerManager->collectSourceOptionsFromInput($importer, $importerFields, $request->request->all());
-
-        $localForm = $this->getService(FormManager::class)->getOne($formId);
-        $fieldMapping = $localForm ? $importerManager->getFieldMapping($importer, $sourceOptions, $localForm) : null;
-
-        return new ApiResponse(['fieldMapping' => $fieldMapping]);
     }
 }

@@ -1,0 +1,23 @@
+<div class="yw-shortcuts">
+  {% if can_create_page %}
+    <form class="yw-shortcuts__page" method="get" action="{{ url({ tag: 'dashboard/new-page' }) }}" hx-boost="false">
+      {% if '?' in url({ tag: 'dashboard/new-page' }) %}<input type="hidden" name="wiki" value="dashboard/new-page">{% endif %}
+      <input class="yw-input" name="title" required maxlength="100" autocomplete="off"
+             placeholder="{{ _t('SHORTCUT_PAGE_TITLE') }}" aria-label="{{ _t('SHORTCUT_PAGE_TITLE') }}">
+      <button type="submit" class="yw-btn">{{ icon('plus') }} {{ _t('ACEDITOR_NEWPAGE') }}</button>
+    </form>
+  {% endif %}
+  {% if open_forms is not empty %}
+    <div class="yw-dropdown">
+      <button type="button" class="yw-btn" data-yw-dropdown-toggle aria-haspopup="true" aria-expanded="false">{{ icon('plus') }} {{ _t('FORMS_ADD_ENTRY') }}</button>
+      <ul class="yw-dropdown__menu">
+        {% for id, form in open_forms %}
+          <li><a href="{{ url({ tag: form.tag, params: { view: 'saisir', action: 'saisir_fiche', id: id } }) }}">{{ form.title }}</a></li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% endif %}
+  {% if is_admin %}
+    <a class="yw-btn" href="{{ url({ tag: 'dashboard/forms', params: { view: 'formulaire', action: 'new' } }) }}">{{ icon('plus') }} {{ _t('BAZ_NOUVEAU_FORMULAIRE') }}</a>
+  {% endif %}
+</div>

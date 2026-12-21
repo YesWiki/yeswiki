@@ -1,16 +1,6 @@
 {% extends "@core/dashboard/layout.twig" %}
 
 {% block dashboard_content %}
-  <h1>{{ _t('DASHBOARD_ADMIN_CONTENT') }}</h1>
+  {{ include('@core/admin/_head.twig', { title: _t('DASHBOARD_ADMIN_PAGES'), intro: _t('ADMIN_CONTENT_INTRO') }) }}
   {{admincontent /}}
-
-  <section class="yw-dashboard__card yw-dashboard__card--wide">
-    <h2>{{ _t('ADMIN_PERMISSIONS_ACTIONS') }}</h2>
-    {{editactionsacls /}}
-  </section>
-
-  <section class="yw-dashboard__card yw-dashboard__card--wide">
-    <h2>{{ _t('ADMIN_PERMISSIONS_HANDLERS') }}</h2>
-    {{edithandlersacls /}}
-  </section>
 {% endblock %}

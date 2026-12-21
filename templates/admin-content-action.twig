@@ -105,7 +105,7 @@
                 </select>
             </div>
 
-            <input type="hidden" id="acf-sort" name="sort" value="tag">
+            <input type="hidden" id="acf-sort" name="sort" value="title">
             <input type="hidden" id="acf-dir"  name="dir"  value="asc">
             <input type="hidden" id="acf-page" name="page" value="1">
             <div class="yw-form-group">
@@ -169,7 +169,7 @@
             </button>
         {% endif %}
         <button type="button"
-                class="yw-btn yw-btn--danger yw-btn--sm"
+                class="yw-btn yw-btn--sm"
                 data-yw-modal-target="#modal-delete"
                 id="btn-bulk-delete"
                 onclick="adminContent.populateModal('delete')">
@@ -570,7 +570,7 @@
         };
     }
 
-    var DEFAULTS = { search: '', type: 'all', owner: '', tag_filter: '', acl_filter: '', theme_filter: '', perpage: '50', sort: 'tag', dir: 'asc', page: '1' };
+    var DEFAULTS = { search: '', type: 'all', owner: '', tag_filter: '', acl_filter: '', theme_filter: '', perpage: '50', sort: 'title', dir: 'asc', page: '1' };
 
     var PAGE_TAG_SEGMENT = (function () {
         var raw = location.search.slice(1);
@@ -625,7 +625,7 @@
 
     document.getElementById('acf-reset').addEventListener('click', function () {
         filterForm.reset();
-        document.getElementById('acf-sort').value = 'tag';
+        document.getElementById('acf-sort').value = 'title';
         document.getElementById('acf-dir').value  = 'asc';
         document.getElementById('acf-page').value = '1';
         pushState();
@@ -648,7 +648,7 @@
     var tableContainer = document.getElementById('admin-content-table-container');
 
     tableContainer.addEventListener('click', function (e) {
-        if (e.target.closest('a')) return;
+        if (e.target.closest('a, details')) return;
 
         var row = e.target.closest('tbody tr');
         if (!row) return;

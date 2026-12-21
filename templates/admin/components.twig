@@ -11,8 +11,7 @@
 {% endmacro %}
 
 {% block dashboard_content %}
-  <h1>{{ _t('DASHBOARD_ADMIN_COMPONENTS') }}</h1>
-  <p class="yw-dashboard__intro">{{ _t('ADMIN_COMPONENTS_INTRO') }}</p>
+  {{ include('@core/admin/_head.twig', { title: _t('DASHBOARD_ADMIN_COMPONENTS'), intro: _t('ADMIN_COMPONENTS_INTRO') }) }}
 
   <form method="post" action="{{ url({ tag: 'admin/components' }) }}" hx-boost="false" class="yw-components-admin" data-yw-unsaved-guard>
     <input type="hidden" name="csrf-token" value="{{ csrfToken({id: 'main', refresh: false}) }}">

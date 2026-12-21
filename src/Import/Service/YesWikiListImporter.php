@@ -2,39 +2,11 @@
 
 namespace YesWiki\Import\Service;
 
-use Psr\Container\ContainerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autoconfigure;
-use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
-use YesWiki\Content\Service\EntryManager;
-use YesWiki\Content\Service\FormManager;
-use YesWiki\Content\Service\ListManager;
 
 #[Autoconfigure(autowire: false)]
 class YesWikiListImporter extends Importer
 {
-    protected string $source;
-
-    public function __construct(
-        string $source,
-        ParameterBagInterface $params,
-        ContainerInterface $services,
-        EntryManager $entryManager,
-        ImporterManager $importerManager,
-        FormManager $formManager,
-        ListManager $listManager
-    ) {
-        $this->source = $source;
-        $this->params = $params;
-        $this->services = $services;
-        $this->entryManager = $entryManager;
-        $this->importerManager = $importerManager;
-        $this->formManager = $formManager;
-        $this->listManager = $listManager;
-        $dataSources = $params->has('dataSources') ? $params->get('dataSources') : [];
-        $sourceOptions = is_array($dataSources) ? ($dataSources[$this->source] ?? []) : [];
-        $this->config = $this->checkConfig(is_array($sourceOptions) ? $sourceOptions : []);
-    }
-
     /**
      * Check if config input is good enough to be used by Importer.
      *

@@ -122,7 +122,7 @@ class TagsManager
     }
 
     /**
-     * The keywords used most.
+     * The keywords used most, counted over what the reader may read.
      *
      * @return list<array{value: string, total: int}>
      */
@@ -132,10 +132,12 @@ class TagsManager
             return [];
         }
 
+        $readable = $this->container->get(AclService::class)->readableTagFilter('tag');
         $rows = $this->dbService->loadAll(
             "SELECT keyword, COUNT(*) AS total FROM {$this->schema->keywordsTable()}"
+            . ($readable->isEmpty() ? '' : ' WHERE ' . $readable->sql)
             . ' GROUP BY keyword ORDER BY total DESC, keyword ASC LIMIT ?',
-            [max(1, $limit)]
+            [...$readable->params, max(1, $limit)]
         );
 
         return array_map(

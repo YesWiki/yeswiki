@@ -31,10 +31,7 @@ return [
     'LIST_UPDATED' => 'பட்டியல் வெற்றிகரமாக புதுப்பிக்கப்பட்டுள்ளது',
     'MULTIDELETE_END' => 'நீக்குதல்கள் செய்யப்பட்டன',
     'MULTIDELETE_ERROR' => '{itemId} உறுப்பு நீக்கப்படவில்லை! {error}',
-    'USERSTABLE_USER_CREATED' => "பயனர் '{name}' உருவாக்கப்பட்டது",
-    'USERSTABLE_USER_NOT_CREATED' => "பயனர் '{name}' உருவாக்கப்படவில்லை: {error}",
     'USERSTABLE_USER_DELETED' => 'பயனர் "{பயனர்பெயர்}" நீக்கப்பட்டது.',
-    'USERSTABLE_USER_NOT_DELETED' => 'பயனர் "{பயனர்பெயர்}" நீக்கப்படவில்லை.',
     'DELETE_COMMENT_AND_ANSWERS' => 'இந்த கருத்தையும் அதனுடன் தொடர்புடைய பதில்களையும் நீக்கவா?',
     'NAVBAR_EDIT_MESSAGE' => 'கிடைமட்ட மெனுவின் பகுதியைத் திருத்தவும்',
     'YESWIKIMODAL_EDIT_MSG' => 'பக்கத்தை வெளியிடுங்கள்',
@@ -45,7 +42,6 @@ return [
     'REACTION_NOT_POSSIBLE_TO_DELETE_REACTION' => 'பின்வரும் பிழை காரணமாக எதிர்வினையை நீக்க இயலாது: {error}!',
     'REACTION_CONFIRM_DELETE' => 'இந்த எதிர்வினையை நீக்க விரும்புகிறீர்களா?',
     'REACTION_CONFIRM_DELETE_ALL' => 'இந்த வாக்குகளிலிருந்து அனைத்து எதிர்வினைகளையும் அகற்ற விரும்புகிறீர்களா?',
-    'LINK_TO_CHANGE_PASSWORD' => 'கடவுச்சொல்லை மாற்றுவதற்கான இணைப்பு',
 
     'CONTACT_REQUIRED_FIELD' => 'இந்தப் புலத்தின் நுழைவு கட்டாயமாகும்.',
     'CONTACT_EMAIL_NOT_VALID' => 'உள்ளிட்ட மின்னஞ்சல் செல்லுபடியாகாது.',

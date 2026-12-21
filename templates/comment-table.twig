@@ -23,7 +23,7 @@
                 com.tag,
                 not hasAcl(com.owner),
                 'comments') }}
-          <td>{{ com.time }}</td>
+          <td data-yw-sort="{{ com.time }}">{{ com.time|localdate('short') }}</td>
           <td>{{ format(com.body)|raw  }}</td>
           <td>{{ com.owner }}</td>
           <td>{{ com.tag }}</td>
@@ -32,7 +32,7 @@
 
             {% if hasAcl(com.owner) %}
               <a href="{{ url({tag:com.tag,handler:'edit'}) }}"
-                class="yw-btn yw-btn--sm yw-btn--warning new-window" role="button"
+                class="yw-btn yw-btn--sm new-window" role="button"
                 title="{{ _t('MODIFY') }} {{ com.tag }}">
                 {{ _t('MODIFY') }}
               </a>
@@ -44,7 +44,7 @@
                 data-toggle="modal"
                 role="button"
                 href="#commentsTableDeleteModal"
-                class="yw-btn yw-btn--sm yw-btn--danger"
+                class="yw-btn yw-btn--sm"
                 data-name="{{ com.tag }}"
                 title="{{ _t('COMMENT_DELETE') }}">
                 {{ _t('DELETE') }}
@@ -83,7 +83,7 @@
         <div class="yw-alert yw-alert--warning">
           {{ _t('COMMENT_CONFIRM_DELETE') }}
         </div>
-        <button class="yw-btn yw-btn--sm yw-btn--warning start-btn-delete-comment">{{ _t('DELETE') }}</button>
+        <button class="yw-btn yw-btn--sm yw-btn--danger start-btn-delete-comment">{{ _t('DELETE') }}</button>
         <br/><br/>
         <div class="multi-delete-results"></div>
       </div>

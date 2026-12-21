@@ -5,7 +5,7 @@
   <link rel="stylesheet" data-yw-preset-faces
         href="{{ url({ tag: 'api/presets/fonts.css' }) }}">
 
-  <div class="yw-preset-head">
+  <div class="yw-screen-head yw-preset-head">
     <h1>{{ _t('DASHBOARD_ADMIN_PRESET') }}</h1>
 
     <button type="button" class="yw-btn yw-preset-head__open" data-yw-preset-open>
@@ -132,7 +132,7 @@
                 <input type="hidden" name="csrf-token" value="{{ csrfToken({id: 'main', refresh: false}) }}">
                 <input type="hidden" name="preset_action" value="delete">
                 <input type="hidden" name="preset" value="{{ preset.id }}">
-                <button type="submit" class="yw-btn yw-btn--sm yw-btn--danger"
+                <button type="submit" class="yw-btn yw-btn--sm"
                         title="{{ _t('ADMIN_PRESET_DELETE') }}">{{ icon('trash') }}</button>
               </form>
             {% else %}

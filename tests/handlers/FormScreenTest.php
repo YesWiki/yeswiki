@@ -174,7 +174,7 @@ class FormScreenTest extends YesWikiTestCase
 
         $this->assertStringContainsString(_t('BAZ_FORMULAIRE_MODIFIE'), $output);
         $this->assertStringContainsString('yw-list-toolbar', $output, 'view=formulaire on a form tag showed something other than its list');
-        $this->assertStringNotContainsString('forms-cards', $output, 'view=formulaire on a form tag listed every form');
+        $this->assertStringNotContainsString('forms-table', $output, 'view=formulaire on a form tag listed every form');
     }
 
     public function testTheOldSearchViewOverOneFormLandsOnItsScreen(): void

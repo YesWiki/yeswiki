@@ -1,18 +1,16 @@
 {% extends "@core/dashboard/layout.twig" %}
 
 {% block dashboard_content %}
-  <div class="yw-files__head">
-    <h1>{{ _t('DASHBOARD_ADMIN_FILES') }}</h1>
-
+  {% embed '@core/admin/_head.twig' with { title: _t('DASHBOARD_ADMIN_FILES'), intro: _t('ADMIN_FILES_INTRO') } %}
+    {% block action %}
     <button type="button" class="yw-btn yw-btn--primary" data-yw-files-add>
       {{ icon('plus') }} {{ _t('ADMIN_FILES_ADD') }}
     </button>
 
     <input type="file" name="upFile" multiple hidden data-yw-files-input
            aria-hidden="true" tabindex="-1">
-  </div>
-
-  <p class="yw-dashboard__intro">{{ _t('ADMIN_FILES_INTRO') }}</p>
+    {% endblock %}
+  {% endembed %}
 
   <div class="yw-files" id="yw-files"
        data-yw-files-url="{{ url({ tag: 'api/admin/files' }) }}">
@@ -47,7 +45,7 @@
 
     <ul class="yw-files__grid" data-yw-files-grid></ul>
 
-    <p class="yw-files__empty" data-yw-files-empty hidden>{{ _t('ADMIN_FILES_NONE') }}</p>
+    <p class="yw-empty" data-yw-files-empty hidden>{{ _t('ADMIN_FILES_NONE') }}</p>
 
     <div class="yw-files__pager" data-yw-files-pager hidden>
       <button type="button" class="yw-btn yw-btn--sm" data-yw-files-prev>

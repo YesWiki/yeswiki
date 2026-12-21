@@ -105,15 +105,19 @@ class MenuScreensTest extends YesWikiTestCase
         }
     }
 
-    /** Appearance > Menus lists what the wiki has and offers the editor. */
+    /** Appearance > Menus lists what the wiki has, and opens the editor for a new one. */
     public function testTheMenusScreenRenders(): void
     {
         $this->asAdmin();
 
+        $this->request([]);
         $html = (string)$this->getWiki()->services->get(MenuController::class)->menus()->getContent();
-
-        $this->assertStringContainsString('data-yw-menu-rows="entries"', $html, 'the shared editor is not on the screen');
         $this->assertStringContainsString('MenuNavigation', $html, 'the chrome menus are listed');
+        $this->assertStringNotContainsString('data-yw-menu-rows="entries"', $html, 'the list is not pushed down by an editor nobody opened');
+
+        $this->request(['new' => '1']);
+        $html = (string)$this->getWiki()->services->get(MenuController::class)->menus()->getContent();
+        $this->assertStringContainsString('data-yw-menu-rows="entries"', $html, 'the shared editor is not on the screen');
     }
 
     /** An admin gets the lists with the buttons to edit and delete them. */

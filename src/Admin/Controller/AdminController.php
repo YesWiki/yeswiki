@@ -54,12 +54,6 @@ class AdminController extends YesWikiController
         return $this->page('@core/admin/content.twig', 'admin/content');
     }
 
-    #[Route('/admin/imports', options: ['acl' => self::ADMIN_ACL])]
-    public function imports(): Response
-    {
-        return $this->page('@core/admin/imports.twig', 'admin/imports');
-    }
-
     /** The Journal: what happened, and what broke (ticket 51). */
     #[Route('/admin/logs', options: ['acl' => self::ADMIN_ACL])]
     public function logs(): Response
@@ -643,13 +637,13 @@ class AdminController extends YesWikiController
         return new RedirectResponse($this->getService(UrlFormatter::class)->href('', $onboarding->rootPage()));
     }
 
-    /** The rights are set on the content screen; menus and pages may still link here. */
+    /** Who may run each action and each handler; menus and pages may still link to the longer addresses. */
     #[Route('/admin/rights', options: ['acl' => self::ADMIN_ACL])]
     #[Route('/admin/rights/actions', options: ['acl' => self::ADMIN_ACL])]
     #[Route('/admin/rights/handlers', options: ['acl' => self::ADMIN_ACL])]
     public function rights(): Response
     {
-        return new RedirectResponse($this->getService(UrlFormatter::class)->href('', 'admin/content'));
+        return $this->page('@core/admin/rights.twig', 'admin/rights');
     }
 
     #[Route('/admin/reactions', options: ['acl' => self::ADMIN_ACL])]

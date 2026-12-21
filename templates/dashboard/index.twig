@@ -1,5 +1,39 @@
 {% extends "@core/dashboard/layout.twig" %}
 
 {% block dashboard_content %}
-  {{dashboard /}}
+  {{ include('@core/admin/_head.twig', { title: _t('DASHBOARD_TITLE') }) }}
+
+  {{ include('@core/dashboard/_todo.twig') }}
+  {% if can_write %}{{ include('@core/dashboard/_shortcuts.twig') }}{% endif %}
+
+  <ul class="yw-figures">
+    {% for figure in [
+      { total: figures.pages, label: _t('PAGES'), route: is_admin ? 'admin/content' : 'dashboard/index', params: is_admin ? { type: 'pages' } : {} },
+      { total: figures.entries, label: _t('BAZ_ACTIONS_FICHES'), route: is_admin ? 'admin/content' : 'dashboard/forms', params: is_admin ? { type: 'bazar' } : {} },
+      { total: figures.accounts, label: _t('DASHBOARD_ADMIN_USERS'), route: is_admin ? 'admin/users' : '' },
+      { total: figures.files, label: _t('DASHBOARD_ADMIN_FILES'), route: is_admin ? 'admin/files' : '' }
+    ] %}
+      <li>
+        {% set tag = figure.route ? 'a' : 'span' %}
+        <{{ tag }} class="yw-figure"{% if figure.route %} href="{{ url({ tag: figure.route, params: figure.params ?? {} }) }}"{% endif %}>
+          <strong>{{ figure.total }}</strong> {{ figure.label }}
+        </{{ tag }}>
+      </li>
+    {% endfor %}
+  </ul>
+
+  <div class="yw-dashboard__grid yw-dashboard__grid--thirds">
+    <section class="yw-dashboard__card">
+      <h2>{{ _t('DASHBOARD_ACTIVITY_PAGES') }}</h2>
+      {{ include('@core/dashboard/_recent-pages.twig') }}
+    </section>
+    <section class="yw-dashboard__card">
+      <h2>{{ _t('DASHBOARD_ACTIVITY_COMMENTS') }}</h2>
+      {{ include('@core/dashboard/_recent-comments.twig') }}
+    </section>
+    <section class="yw-dashboard__card">
+      <h2>{{ _t('DASHBOARD_ACTIVITY_USERS') }}</h2>
+      {{ include('@core/dashboard/_newest-accounts.twig') }}
+    </section>
+  </div>
 {% endblock %}

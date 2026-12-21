@@ -1,7 +1,7 @@
 {% extends "@core/dashboard/layout.twig" %}
 
 {% block dashboard_content %}
-  <h1>{{ _t('DASHBOARD_ADMIN_LOGS') }}</h1>
+  {{ include('@core/admin/_head.twig', { title: _t('DASHBOARD_ADMIN_LOGS') }) }}
 
   {# Said once, at the boundary. Without it, an audit trail that goes back a year beside errors
      that go back a fortnight reads as errors having been hidden. #}

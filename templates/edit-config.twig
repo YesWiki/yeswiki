@@ -1,18 +1,16 @@
-<h3>{{ _t('EDIT_CONFIG_TITLE') }}</h3>
-
 <form action="" method="post" name="edit-config" id="edit-config" class="">
   <div class="yw-accordion" id="accordion">
     {% for group, data in keysList %}
       <details class="yw-accordion__item" id="{{ group }}" name="edit-config-group">
         <summary class="yw-accordion__summary" id="head_{{ group }}">
-          <h4 class="yw-panel__title">
+          <strong>
             {% set groupTitle = 'EDIT_CONFIG_GROUP_' ~ group|upper %}
             {{ (_t(groupTitle) == groupTitle) ? group|upper : _t(groupTitle) }}
-          </h4>
+          </strong>
         </summary>
         <div class="yw-accordion__body">
             {% for key,value in data %}
-              <div class="field-container">
+              <div class="yw-form-group">
                 <label for="{{ key }}">{{ help[key] ?? key }}</label>
                 {% if help[key] %}<span> - {{ key }}</span>{% endif %}
 
@@ -67,18 +65,9 @@
   </div>
 
   <input type="hidden" name="{{ SAVE_NAME }}" value="1">
-  <div class="yw-form-group">
-    <div class="col-sm-9 col-sm-offset-3">
-      <button type="submit" name="valider" class="yw-btn yw-btn--primary">
-        {{ _t('BAZ_VALIDER') }}
-      </button>
-    </div>
-  </div>
+  <button type="submit" name="valider" class="yw-btn yw-btn--primary">
+    {{ _t('SAVE') }}
+  </button>
 </form>
 
 {{ include_javascript('javascripts/admin-config-languages.js') }}
-
-<style>
-  #edit-config { margin-top: 2rem; }
-  .field-container { margin: 1rem 0; }
-</style>

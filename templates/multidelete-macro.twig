@@ -2,7 +2,7 @@
   {{ include_javascript('javascripts/multidelete.js') }}
   {% set modalId = modalId is not empty ? modalId : 'MultiDeleteModal' ~ targetId %}
   <a 
-    class="yw-btn yw-btn--sm yw-btn--danger" 
+    class="yw-btn yw-btn--sm"
     title="{{ _t('DELETE_ALL_SELECTED_ITEMS')|e('html_attr') }}"
     data-toggle="modal"
     role="button"
@@ -27,7 +27,7 @@
             <b>{{ _t('NUMBER_OF_ELEMENTS') }}&nbsp;:</b>
             <span class="nb-elem-selected"></span>
           </div>
-          <button class="yw-btn yw-btn--sm yw-btn--warning start-btn-delete-all" data-target="{{ targetId }}" data-type="{{ type }}">{{ _t('DELETE') }}</button>
+          <button class="yw-btn yw-btn--sm yw-btn--danger start-btn-delete-all" data-target="{{ targetId }}" data-type="{{ type }}">{{ _t('DELETE') }}</button>
           <br/><br/>
           <div class="multi-delete-results"></div>
         </div>

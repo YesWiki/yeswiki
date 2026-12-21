@@ -18,8 +18,7 @@ use YesWiki\Admin\Api\JobsApiController;
 use YesWiki\Admin\Controller\JobsController;
 use YesWiki\Admin\Message\CreateArchive;
 use YesWiki\Admin\Service\JobsOverview;
-use YesWiki\Content\Service\ProposedEntries;
-use YesWiki\Content\Service\Suggestions;
+use YesWiki\Content\Service\PendingDecisions;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\AuthenticationService;
 use YesWiki\Identity\Service\RequestGuard;
@@ -995,8 +994,7 @@ class JobsControllerTest extends YesWikiTestCase
             PageContext::class => static fn (): PageContext => $wiki->get(PageContext::class),
             CurrentRequest::class => static fn (): CurrentRequest => $currentRequest,
             HealthService::class => static fn (): HealthService => $health,
-            Suggestions::class => static fn (): Suggestions => $wiki->get(Suggestions::class),
-            ProposedEntries::class => static fn (): ProposedEntries => $wiki->get(ProposedEntries::class),
+            PendingDecisions::class => static fn (): PendingDecisions => $wiki->get(PendingDecisions::class),
             JobsOverview::class => static fn (): JobsOverview => $overview,
             QueueSettings::class => static fn (): QueueSettings => $settings,
             QueueStatistics::class => static fn (): QueueStatistics => $kit->statistics,

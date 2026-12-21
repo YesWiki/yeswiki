@@ -21,12 +21,7 @@ use YesWiki\Render\Service\LanguageSwitch;
 use YesWiki\Render\Service\LayoutService;
 use YesWiki\Render\Service\TemplateEngine;
 
-/**
- * `/admin/menus` -- the wiki's navigation, edited where the rest of its chrome is (ticket 64).
- *
- * Beside Layout rather than beside the value lists, because a menu is chrome: it is what the site
- * looks like, and the two menus configuration names are edited on the Layout screen itself.
- */
+/** `/admin/menus`: the wiki's menus, listed, created and edited beside the rest of its chrome. */
 class MenuController extends YesWikiController
 {
     use DashboardShell;
@@ -82,6 +77,7 @@ class MenuController extends YesWikiController
         return $this->page('@core/admin/menus.twig', 'admin/menus', [
             'menus' => $rows,
             'editing' => $open,
+            'creating' => $request->query->has('new'),
             'editLanguage' => $writing,
             'editingTranslation' => $open !== null && $writing !== $source,
         ]);

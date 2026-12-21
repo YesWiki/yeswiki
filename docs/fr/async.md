@@ -17,13 +17,13 @@ l'administration existe : elle dit ce qui attend, ce qui a échoué, si quelque
 chose traite la file, et elle allume une pastille rouge dès qu'un problème
 demande votre attention.
 
-Pour l'ouvrir, allez dans la gestion du site, menu **Système**, entrée
+Pour l'ouvrir, allez dans la gestion du site, menu **État du wiki**, entrée
 **Traitements** (adresse `?admin/jobs`). Il faut être identifié comme
 administrateurice. Le chiffre rouge à côté de l'entrée compte les problèmes qui
 demandent votre attention ; le même problème apparaît aussi sur la page
 **Santé**.
 
-![Le menu Système de la gestion du site, avec l'entrée Traitements et sa pastille rouge](images/async-menu.png)
+![Le menu État du wiki, avec l'entrée Traitements et sa pastille rouge](images/async-menu.png)
 
 **Vous n'avez rien à régler pour que ça marche.** Le mode par défaut convient à
 la plupart des wikis. Le reste de cette page sert à choisir mieux si votre wiki
@@ -65,7 +65,8 @@ passage en retard décale d'autant les suivants. Les heures fixes, comme les 7 h
 des récapitulatifs, suivent le fuseau du wiki et ne bougent pas. Une tâche que
 le wiki découvre (une source qu'on vient d'activer, un premier abonné aux
 récapitulatifs, une extension installée) attend sa première échéance au lieu de
-tourner tout de suite.
+tourner tout de suite. Une source ajoutée ou modifiée depuis l'écran Sources fait
+exception : sa première synchronisation part dès l'enregistrement.
 
 Une tâche en retard (parce que rien n'a traité la file pendant un moment) ne
 tourne qu'**une fois** au passage suivant, pas autant de fois qu'elle a été
@@ -73,8 +74,7 @@ manquée.
 
 **Ce qui reste immédiat**, sans passer par la file : les e-mails de
 notification (commentaires, inscriptions, mot de passe oublié...), les imports
-CSV lancés depuis le navigateur, le bouton « synchroniser » d'une source de
-données et l'action `{{sync}}`.
+CSV lancés depuis le navigateur et l'action `{{sync}}`.
 
 ## Choisir le mode de traitement
 
@@ -177,7 +177,7 @@ YESWIKI_QUEUE_CONSUMER=worker
 ```
 
 Il peut aussi se lire dans l'environnement du serveur. Il ne se règle pas
-depuis la page « Fichier de configuration » de la gestion du site. S'il est
+depuis la page « Configuration » de la gestion du site. S'il est
 indiqué aux deux endroits, l'environnement du serveur l'emporte sur
 `private/.env`. La
 page Traitements indique le mode en vigueur, mais pas d'où vient le réglage : si
@@ -616,7 +616,7 @@ Les autres problèmes de sauvegarde (dossier non accessible en écriture,
 Les tables du wiki qui contiennent la file n'existent pas, ou la base n'a pas
 répondu. Tant que c'est le cas, rien de ce qui se fait en arrière-plan n'est
 enregistré. La mise à jour du wiki crée ces tables : lancez-la depuis la page
-**Mises à jour et extensions** (ou `./yeswicli migrate` si vous avez un
+**Extensions et mises à jour** (ou `./yeswicli migrate` si vous avez un
 terminal). Si la base elle-même ne répond pas, contactez votre hébergeur.
 
 ### Traitements en arrière-plan : mode de secours (rouge)

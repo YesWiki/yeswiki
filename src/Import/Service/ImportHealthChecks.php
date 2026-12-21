@@ -23,7 +23,7 @@ class ImportHealthChecks implements ProvidesHealthChecks
                 ->label(_t('HEALTH_EXT_IMAP'))
                 ->degraded()
                 ->says($this->manifest->suggestedExtensions()['imap'] ?? '')
-                ->linkedTo('admin/imports')
+                ->linkedTo('dashboard/sources')
                 ->runs(static function (): ?string {
                     return extension_loaded('imap')
                         ? null

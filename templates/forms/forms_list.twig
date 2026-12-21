@@ -1,5 +1,3 @@
-{% set tooltipMessage =  isWikiHibernated ? _t('WIKI_IN_HIBERNATION') : _t('BAZ_NEED_ADMIN_RIGHTS') %}
-
 {% if message %}
 <div class="yw-alert yw-alert--success">
   <a data-yw-dismiss="alert" class="yw-close" type="button">&times;</a>
@@ -7,50 +5,119 @@
 </div>
 {% endif %}
 
-{% macro formsCards(forms, tooltipMessage, userIsAdmin) %}
-  <div class="forms-cards">
-    {% for key, form in forms %}
-      {{ include('@core/forms/form_card.twig', { key: key, form: form, tooltipMessage: tooltipMessage, userIsAdmin: userIsAdmin }) }}
-    {% endfor %}
-  </div>
+{% macro action(view, action, key) %}
+  {{- url({ tag: 'dashboard/forms', params: { view: view, action: action, formid: key } }) -}}
 {% endmacro %}
 
-{% if systemForms|length > 0 %}
-  <section class="forms-list__section">
-    <h2 class="forms-list__heading">{{ _t('BAZ_SYSTEM_FORMS') }}</h2>
-    <p class="forms-list__hint">{{ _t('BAZ_SYSTEM_FORMS_HINT') }}</p>
-    {{ _self.formsCards(systemForms, tooltipMessage, userIsAdmin) }}
-  </section>
-{% endif %}
+{% macro table(forms, userIsAdmin) %}
+  <table class="yw-table forms-table">
+    <thead>
+      <tr>
+        <th scope="col">{{ _t('BAZ_TITLE') }}</th>
+        <th scope="col" class="forms-table__count">{{ _t('BAZ_ACTIONS_FICHES') }}</th>
+        <th scope="col">{{ _t('LAST_CHANGE')|capitalize }}</th>
+        <th scope="col"><span class="sr-only">{{ _t('BAZ_ACTIONS') }}</span></th>
+      </tr>
+    </thead>
+    {% for key, form in forms %}
+      <tbody data-yw-card-filter-item="{{ (form.title ~ ' ' ~ (form.description ?? '') ~ ' ' ~ key)|lower }}">
+        <tr>
+          <th scope="row" class="forms-table__title">
+            <a href="{{ url({ tag: form.tag }) }}">{{ form.title }}</a>
+            {% if form.description %}<small class="forms-table__description" title="{{ form.description }}">{{ form.description }}</small>{% endif %}
+          </th>
+          <td class="forms-table__count" data-label="{{ _t('BAZ_ACTIONS_FICHES') }}">
+            {%- if form.stats.count is null -%}
+              <span title="{{ _t('BAZ_FORM_ENTRY_COUNT_UNKNOWN_HINT') }}">?</span>
+            {%- else -%}
+              {{ form.stats.count }}
+            {%- endif -%}
+          </td>
+          <td class="forms-table__last">{{ form.stats.last ? form.stats.last|localdate }}</td>
+          <td>
+            <div class="yw-table__actions forms-table__actions">
+              <a class="yw-btn yw-btn--sm" href="{{ url({ tag: form.tag }) }}">
+                {{ icon('loupe') }} {{ form.isSystem ? _t('SEE') : _t('FORMS_SEE_ENTRIES') }}
+              </a>
+              {% if form.canCreateContent or form.canProposeContent %}
+                <a class="yw-btn yw-btn--sm" href="{{ url({ tag: form.tag, params: { view: 'saisir', action: 'saisir_fiche', id: key } }) }}">
+                  {{ icon('plus') }} {{ form.canCreateContent ? form.createLabel : _t('ENTRY_PROPOSE') }}
+                </a>
+              {% endif %}
+              <div class="yw-dropdown">
+                <button type="button" class="yw-btn yw-btn--sm" data-yw-dropdown-toggle aria-haspopup="true" aria-expanded="false"
+                        title="{{ _t('FORMS_MORE') }}" aria-label="{{ _t('FORMS_MORE') }} : {{ form.title }}">{{ icon('menu-2') }}</button>
+                <ul class="yw-dropdown__menu yw-dropdown__menu--right">
+                  {% if form.canEdit %}
+                    <li><a href="{{ _self.action('formulaire', 'modif', key) }}">{{ icon('pencil') }} {{ _t('BAZ_MODIFIER_FORMULAIRE') }}</a></li>
+                    {% if not form.isSystem %}
+                      <li><a href="{{ signedUrl(_self.action('formulaire', 'clone', key)) }}">{{ icon('copy') }} {{ _t('BAZ_CLONE_FORM') }}</a></li>
+                    {% endif %}
+                  {% endif %}
+                  {% if userIsAdmin and form.isActivityPubEnabled %}
+                    <li><a href="{{ _self.action('abonnements', 'list', key) }}">{{ icon('rss') }} {{ _t('BAZ_GESTION_ABONNEMENTS') }}</a></li>
+                  {% endif %}
+                  {% if form.bookmarklet %}
+                    <li><a href="#bookmarklet-{{ key }}" data-yw-collapse-toggle="#bookmarklet-{{ key }}">{{ icon('bookmark') }} {{ _t('FORM_EDIT_BOOKMARKLET') }}</a></li>
+                  {% endif %}
+                  {% if userIsAdmin and not form.isSystem %}
+                    <li><a href="{{ url({ tag: 'dashboard/forms', params: { view: 'importer', id: key } }) }}">{{ icon('upload') }} {{ _t('BAZ_IMPORT_CSV_FORM') }}</a></li>
+                  {% endif %}
+                  <li class="yw-dropdown__heading">{{ _t('BAZ_EXPORTER') }}</li>
+                  <li class="forms-table__exports">
+                    {% for export in form.exports %}
+                      <a href="{{ export.href }}" target="_blank" rel="noopener">{{ export.label }}</a>
+                    {% endfor %}
+                  </li>
+                  {% if form.canDelete and not form.isSystem %}
+                    <li class="yw-dropdown__divider"></li>
+                    <li><a class="modalbox forms-table__destructive" data-yw-modal-fragment="#forms-confirm" href="{{ _self.action('formulaire', 'confirm_empty', key) }}&amp;showmenu=0" title="{{ _t('BAZ_VIDER_FORMULAIRE') }}">{{ icon('eraser') }} {{ _t('BAZ_VIDER_FORMULAIRE') }}</a></li>
+                    <li><a class="modalbox forms-table__destructive" data-yw-modal-fragment="#forms-confirm" href="{{ _self.action('formulaire', 'confirm_delete', key) }}&amp;showmenu=0" title="{{ _t('BAZ_SUPPRIMER_FORMULAIRE') }}">{{ icon('trash') }} {{ _t('BAZ_SUPPRIMER_FORMULAIRE') }}</a></li>
+                  {% endif %}
+                  <li class="yw-dropdown__heading">{{ _t('FORMS_ID', { id: key }) }}</li>
+                </ul>
+              </div>
+            </div>
+          </td>
+        </tr>
+        {% if form.bookmarklet %}
+          <tr id="bookmarklet-{{ key }}" class="yw-collapse">
+            <td colspan="4">
+              {{ include('@core/forms/bookmarklet-widget.twig', {
+                formId: key,
+                urlField: form.bookmarklet.url_field ?? 'bf_url',
+                descriptionField: form.bookmarklet.description_field ?? 'bf_description',
+                text: form.bookmarklet.text_field ?? '',
+              }) }}
+            </td>
+          </tr>
+        {% endif %}
+      </tbody>
+    {% endfor %}
+  </table>
+{% endmacro %}
 
 <section class="forms-list__section" data-yw-card-filter-scope>
   <div class="forms-list__section-header">
-    {% if systemForms|length > 0 %}
-      <h2 class="forms-list__heading">{{ _t('BAZ_USER_FORMS') }}</h2>
-    {% endif %}
+    {% if heading|default('') %}<h2 class="forms-list__heading">{{ heading }}</h2>{% endif %}
     <div class="forms-list__section-actions">
       {% if forms|length > 6 %}
         <input type="search" class="yw-input forms-list__filter" data-yw-card-filter
                autocomplete="off" placeholder="{{ _t('BAZ_FORMS_FILTER') }}"
                aria-label="{{ _t('BAZ_FORMS_FILTER') }}">
       {% endif %}
-      {% if userIsAdmin and not isWikiHibernated %}
-        <a class="yw-btn yw-btn--primary" href="{{ url({ params: { view: 'formulaire', action: 'new' }}) }}">
-          {% block createformbutton %}
-            <svg class="yw-icon icon-plus icon-white" aria-hidden="true"><use href="src/assets/icons.svg#plus"/></svg>
-            {{ _t('BAZ_NOUVEAU_FORMULAIRE') }}
-          {% endblock createformbutton %}
+      {% if isWikiHibernated %}
+        <span class="yw-text-muted">{{ _t('WIKI_IN_HIBERNATION') }}</span>
+      {% elseif userIsAdmin %}
+        <a class="yw-btn yw-btn--primary" href="{{ url({ tag: 'dashboard/forms', params: { view: 'formulaire', action: 'new' } }) }}">
+          {{ icon('plus') }} {{ _t('BAZ_NOUVEAU_FORMULAIRE') }}
         </a>
-      {% else %}
-        <button type="button" class="yw-btn yw-btn--primary" disabled="disabled" data-toggle="tooltip" data-placement="bottom" title="{{ tooltipMessage  }}">
-          {{ block('createformbutton') }}
-        </button>
       {% endif %}
     </div>
   </div>
 
   {% if forms|length > 0 %}
-    {{ _self.formsCards(forms, tooltipMessage, userIsAdmin) }}
+    {{ _self.table(forms, userIsAdmin) }}
     <p class="forms-list__empty" data-yw-card-filter-empty hidden>{{ _t('BAZ_FORMS_FILTER_NO_RESULT') }}</p>
   {% else %}
     <div class="yw-alert yw-alert--info">
@@ -58,5 +125,13 @@
     </div>
   {% endif %}
 </section>
+
+{% if systemForms|length > 0 %}
+  <section class="forms-list__section">
+    <h2 class="forms-list__heading">{{ _t('BAZ_SYSTEM_FORMS') }}</h2>
+    <p class="forms-list__hint">{{ _t('BAZ_SYSTEM_FORMS_HINT') }}</p>
+    {{ _self.table(systemForms, userIsAdmin) }}
+  </section>
+{% endif %}
 
 {{ include_javascript('javascripts/card-filter.js') }}

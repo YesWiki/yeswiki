@@ -1,0 +1,22 @@
+{# One setting of an importer, as getAdminFields() declares it. #}
+{% set input = 'source-' ~ key %}
+{% set name = 'options[' ~ key ~ ']' %}
+<div class="yw-form-group">
+  {% if field.type == 'checkbox' %}
+    <label class="yw-checkbox"><input type="checkbox" name="{{ name }}" value="1"{{ field.value ? ' checked' : '' }}> {{ _t(field.label) }}</label>
+  {% else %}
+    <label class="yw-form-label" for="{{ input }}">{{ _t(field.label) }}</label>
+    {% if field.type == 'select' %}
+      <select class="yw-input" id="{{ input }}" name="{{ name }}">
+        {% for value, label in field.options %}
+          <option value="{{ value }}"{{ value == field.value ? ' selected' : '' }}>{{ _t(label) }}</option>
+        {% endfor %}
+      </select>
+    {% else %}
+      <input class="yw-input" id="{{ input }}" name="{{ name }}" type="{{ field.type }}" value="{{ field.value }}"
+             {{- field.required|default(false) and not field.kept ? ' required' : '' }}
+             {%- if field.type == 'password' %} autocomplete="new-password" placeholder="{{ field.kept ? _t('SIGN_IN_ADMIN_SECRET_KEPT') : '' }}"{% endif %}>
+    {% endif %}
+  {% endif %}
+  {% if field.help %}<small class="yw-form-help">{{ _t(field.help) }}</small>{% endif %}
+</div>

@@ -16,9 +16,10 @@ test('a database backup is followed until it is listed, then deleted', async ({
   test.slow()
   const watcher = watchConsole(page)
   await page.goto('/?admin/backups')
+  await page.getByRole('button', { name: 'Créer une sauvegarde' }).click()
   const archive = page.locator('#backups-archive')
   const list = page.locator('#backups-list')
-  await expect(list).toContainText("Pas d'archives de backup trouvées")
+  await expect(list).toContainText("Aucune sauvegarde pour l'instant")
   await page.evaluate(() => {
     ;(window as unknown as { __stillHere: boolean }).__stillHere = true
   })
@@ -47,12 +48,13 @@ test('a database backup is followed until it is listed, then deleted', async ({
   await row.check()
   await list.getByRole('button', { name: 'Supprimer la sélection' }).click()
   await page.locator('[data-yw-dialog-confirm]').click()
-  await expect(list).toContainText("Pas d'archives de backup trouvées")
+  await expect(list).toContainText("Aucune sauvegarde pour l'instant")
   expect(watcher.errors(), 'the browser reported errors').toEqual([])
 })
 
 test('fetching from a wiki that does not answer says why', async ({ page }) => {
   await page.goto('/?admin/backups')
+  await page.getByText("Récupérer la sauvegarde d'un autre wiki").click()
   const remote = page.locator('#backups-remote')
   await remote.getByLabel('Adresse du wiki distant').fill('http://127.0.0.1:9/')
   await remote
@@ -60,7 +62,9 @@ test('fetching from a wiki that does not answer says why', async ({ page }) => {
     .fill('admin')
   await remote.getByLabel('Mot de passe', { exact: true }).fill('secret')
   await remote.getByRole('button', { name: 'Récupérer' }).click()
-  await expect(remote.locator('.alert-danger')).toBeVisible({ timeout: 30000 })
+  await expect(remote.locator('.yw-alert--danger')).toBeVisible({
+    timeout: 30000,
+  })
   await expect(remote.getByLabel('Adresse du wiki distant')).toHaveValue(
     'http://127.0.0.1:9/',
   )

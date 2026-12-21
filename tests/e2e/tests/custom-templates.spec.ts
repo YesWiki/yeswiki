@@ -34,20 +34,17 @@ test('an admin copies a template, edits it, and the wiki renders the edit', asyn
     'Apparence',
   )
   await expect(page.locator('.yw-dashboard__link--current')).toContainText(
-    'Gabarits',
+    "Modèles d'affichage",
   )
-  // The list renders a table or an empty-state paragraph, never both, and a wiki with no
-  // override at all gets the paragraph -- so asserting on the table alone fails on a clean
-  // wiki with "element(s) not found" rather than on the thing it means to check.
   await expect(
-    page.locator('.yw-templates__table, .yw-templates__empty'),
+    page.locator('.yw-templates__table, .yw-dashboard__card > .yw-empty'),
   ).not.toContainText('core/admin/keywords.twig')
 
   await page
     .locator('.yw-templates__start select')
     .selectOption('admin/keywords.twig')
   await page.locator('button[name="create"]').click()
-  await expect(page.locator(FLASH)).toContainText(/gabarit/i)
+  await expect(page.locator(FLASH)).toContainText(/modèle d'affichage/i)
 
   const textarea = page.locator('#yw-template-source')
   await expect(page.locator('.yw-templates__ace')).toBeVisible()
@@ -171,7 +168,7 @@ test('reverting puts the shipped template back', async ({ page }) => {
   await page.locator('button[name="revert"]').click()
 
   await expect(
-    page.locator('.yw-templates__table, .yw-templates__empty'),
+    page.locator('.yw-templates__table, .yw-dashboard__card > .yw-empty'),
   ).not.toContainText('core/admin/keywords.twig')
   await page.goto('/?admin/keywords')
   await expect(page.locator('.yw-dashboard__canvas')).toBeVisible()

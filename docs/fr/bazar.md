@@ -395,7 +395,7 @@ de paramétrer des comportements spécifiquement liés à ce type de données.
   à YesWiki d'envoyer le contenu de la fiche à l'adresse saisie. Cet envoi se
   fera lorsque la personne aura validé la saisie de la fiche. **Astuce** : Il
   est possible d'ajouter un contenu personnalisé dans le corps du mail via la
-  page Fichier de configuration dans Gestion du site. Pour cela : insérer votre
+  page Configuration, dans les Réglages. Pour cela : insérer votre
   contenu (avec mise en forme possible en HTML) au niveau du paramètre
   `Message personnalisé des mails envoyés depuis l'action contact - mail_custom_message`
   **Pour aller plus loin dans la personnalisation des mails envoyés** : pour les
@@ -1231,7 +1231,7 @@ formulaire distant 1
 1. dupliquer le formulaire distant sur le YesWiki local en utilisant la
    fonctionnalité d'importation disponible en bas de la page BazaR
 2. recopier le gabarit de fiche du formulaire x dans celui du formulaire y,
-   depuis l'écran du formulaire y (ou Administration > Gabarits, sous le nom
+   depuis l'écran du formulaire y (ou Apparence > Modèles d'affichage, sous le nom
    //core/fiche-y.twig//), y étant le numéro du formulaire dupliqué en local
 3. modifier le formulaire y en local en mode code en remplaçant, //z étant le
    numéro du formulaire distant//
@@ -1383,3 +1383,35 @@ Astuces :
 **Quoi faire avec mon fichier CSV ?** Un CSV peut s'ouvrir avec Excel, Open
 Office, Google Doc ... en précisant simplement que le caractère d'espacement est
 une virgule.
+
+### 4.3. Suivre un site, un flux RSS ou un autre YesWiki
+
+L'écran **Contenus > Sources** du tableau de bord importe des fiches depuis
+l'extérieur et les tient à jour. Il faut être administrateur pour ajouter une
+source.
+
+1. Collez l'adresse d'un site, d'un flux RSS ou d'un autre YesWiki, puis cliquez
+   sur **Continuer**. Le wiki cherche ce que cette adresse propose : le flux
+   annoncé par le site, ou les formulaires du YesWiki.
+2. Choisissez ce qu'il faut importer. Un aperçu montre les premiers titres, sans
+   rien enregistrer.
+3. Choisissez le formulaire à remplir, ou laissez le wiki en créer un, et la
+   fréquence de synchronisation. Les autres réglages sont sous **Réglages
+   avancés**.
+4. Cliquez sur **Importer**. La source apparaît dans la liste et sa première
+   synchronisation démarre.
+
+Pour une boîte mail ou une liste, qui n'ont pas d'adresse à reconnaître, ouvrez
+**Choisir le type de source soi-même**.
+
+Chaque source indique sa dernière synchronisation, la prochaine et le nombre de
+fiches importées dans son formulaire. Si le site distant ne répond pas, elle
+affiche « En échec » avec la raison, et les fiches déjà importées restent en
+place. Supprimer une source ne supprime pas ses fiches.
+
+Pour les fiches d'un autre YesWiki, deux modes existent :
+
+- **Synchronisation souple** : vos fiches et vos modifications sont conservées.
+  C'est le mode proposé au départ.
+- **Miroir complet** : le formulaire local devient la copie du formulaire
+  distant. Les fiches absentes de l'autre wiki sont supprimées.

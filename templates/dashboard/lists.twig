@@ -1,8 +1,9 @@
 {% extends "@core/dashboard/layout.twig" %}
 
 {% block dashboard_content %}
-  <h1>{{ _t('DASHBOARD_LISTS') }}</h1>
-  <p class="yw-dashboard__intro">{{ _t('DASHBOARD_LISTS_INTRO') }}</p>
+  {% embed '@core/admin/_head.twig' with { title: _t('DASHBOARD_LISTS'), intro: _t('DASHBOARD_LISTS_INTRO') } %}
+    {% block action %}{% if overview.canCreate %}<a href="{{ url({ tag: 'dashboard/lists', params: { view: 'listes', action: 'saisir_liste' } }) }}" class="yw-btn yw-btn--primary">{{ icon('plus') }} {{ _t('BAZ_NOUVELLE_LISTE') }}</a>{% endif %}{% endblock %}
+  {% endembed %}
 
   {% set imported = is_admin ? overview.lists|filter(list => list.origin ?? '') : [] %}
   {% if imported|length %}
