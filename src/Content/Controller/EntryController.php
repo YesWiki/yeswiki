@@ -20,7 +20,6 @@ use YesWiki\Content\Service\EntryCreation;
 use YesWiki\Content\Service\EntryLimit;
 use YesWiki\Content\Service\EntryManager;
 use YesWiki\Content\Service\EntrySuggestions;
-use YesWiki\Content\Service\FavoritesManager;
 use YesWiki\Content\Service\FieldRoleResolver;
 use YesWiki\Content\Service\FormManager;
 use YesWiki\Content\Service\FormPropertiesService;
@@ -39,12 +38,12 @@ use YesWiki\Identity\Service\CsrfTokenChecker;
 use YesWiki\Identity\Service\ShareLinks;
 use YesWiki\Kernel\Service\EventDispatcher;
 use YesWiki\Kernel\Service\Flash;
-use YesWiki\Kernel\Service\HibernationService;
 use YesWiki\Kernel\Service\PageContext;
 use YesWiki\Kernel\Service\Redirector;
 use YesWiki\Kernel\Service\UrlFormatter;
 use YesWiki\Kernel\Service\WikiUrls;
 use YesWiki\Render\Service\ActionRunner;
+use YesWiki\Render\Service\ContentInfo;
 use YesWiki\Render\Service\LanguageSwitch;
 use YesWiki\Render\Service\MarkdownFormatterService;
 use YesWiki\Render\Service\TemplateEngine;
@@ -60,9 +59,7 @@ class EntryController extends YesWikiController
 
     protected EntryManager $entryManager;
     protected EventDispatcher $eventDispatcher;
-    protected FavoritesManager $favoritesManager;
     protected FormManager $formManager;
-    protected HibernationService $hibernationService;
     protected PageManager $pageManager;
     protected SemanticTransformer $semanticTransformer;
 
@@ -74,9 +71,7 @@ class EntryController extends YesWikiController
         AuthenticationService $authenticationService,
         EntryManager $entryManager,
         EventDispatcher $eventDispatcher,
-        FavoritesManager $favoritesManager,
         FormManager $formManager,
-        HibernationService $hibernationService,
         PageManager $pageManager,
         ParameterBagInterface $config,
         SemanticTransformer $semanticTransformer,
@@ -86,9 +81,7 @@ class EntryController extends YesWikiController
         $this->config = $config->all();
         $this->entryManager = $entryManager;
         $this->eventDispatcher = $eventDispatcher;
-        $this->favoritesManager = $favoritesManager;
         $this->formManager = $formManager;
-        $this->hibernationService = $hibernationService;
         $this->pageManager = $pageManager;
         $this->parentsEntries = [];
         $this->semanticTransformer = $semanticTransformer;
@@ -230,47 +223,46 @@ class EntryController extends YesWikiController
             array_shift($this->parentsEntries);
         }
 
-        $owner = $this->getService(PageManager::class)->getOwner($entryId) ?? $this->getService(AuthenticationService::class)->getLoggedUserName();
-        $isOwnerIpAddress = preg_replace('/([0-9]|\.)/', '', $owner) == '';
-        if ($isOwnerIpAddress || !$owner) {
-            $owner = _t('BAZ_UNKNOWN_USER');
-        }
-        if (!empty($this->config['sso_config']) && isset($this->config['sso_config']['bazar_user_entry_id']) && $this->pageManager->getOne($owner)) {
-            $owner = $this->getService(MarkdownFormatterService::class)->format('[[' . $this->getService(PageManager::class)->getOwner($entryId) . ' ' . $this->getService(PageManager::class)->getOwner($entryId) . ']]');
-        }
-
         if ($isUpdatingEntry) {
             $_GET['view'] = 'consulter';
         }
 
-        $user = $this->authenticationService->getLoggedUser();
-        if (!empty($user) && $this->favoritesManager->areFavoritesActivated() && (WikiUrls::iframeSuffixFor() == 'iframe')) {
-            $currentuser = $user['name'];
-            $isUserFavorite = $this->favoritesManager->isUserFavorite($currentuser, $entryId);
-        }
-
-        $origin = $this->getService(EntryOrigin::class)->describe($entry);
-
         return $this->render('@core/entries/view.twig', [
             'form' => $pLocalForm,
-            'externalForm' => $pExternalForm,
             'entry' => $entry,
             'entryId' => $entryId,
-            'owner' => $owner,
-            'showFooter' => $showFooter,
-            'currentuser' => $currentuser ?? null,
-            'isUserFavorite' => $isUserFavorite ?? false,
-            'canShow' => $this->getService(PageContext::class)->getTag() != $entry['tag'],
-            'canEdit' => !$this->hibernationService->isWikiHibernated() && $this->aclService->mayEditContent((string)$entryId) && !isset($entry['read-only']),
-            'canSuggest' => !$this->hibernationService->isWikiHibernated() && !isset($entry['read-only']) && $this->getService(Suggestions::class)->offeredOn((string)$entryId),
-            'canDelete' => !$this->hibernationService->isWikiHibernated() && ($this->getService(AclService::class)->isAdmin($userNameForRendering) || $this->getService(AclService::class)->isOwner($entryId)) && !isset($entry['read-only']),
-            'canDuplicate' => $this->getService(AclService::class)->isAdmin($userNameForRendering) && !isset($entry['read-only']),
-            'isAdmin' => $this->getService(AclService::class)->isAdmin($userNameForRendering),
             'renderedEntry' => $renderedEntry,
-            'origin' => $origin,
-            'incomingUrl' => $this->getRequest()->query->get('incomingurl', WikiUrls::absoluteUrl()),
-            'editContextUrl' => $this->getEditContextUrl($entryId),
+            'info' => $showFooter && $oldPageTag !== $entry['tag'] ? $this->infoUnder($entry, $pLocalForm, $pExternalForm, $userNameForRendering !== null) : null,
         ]);
+    }
+
+    /**
+     * What stands under an entry shown inside another page: who made it, and what this visitor may do with it, unless it is drawn for somebody else.
+     *
+     * @param array<string, mixed>      $entry
+     * @param array<string, mixed>|null $form
+     * @param array<string, mixed>|null $externalForm
+     *
+     * @return array<string, mixed>
+     */
+    private function infoUnder(array $entry, ?array $form, ?array $externalForm, bool $forSomebodyElse): array
+    {
+        $tag = (string)$entry['tag'];
+        $info = $this->getService(ContentInfo::class);
+        $urls = $this->getService(UrlFormatter::class);
+        $external = !empty($entry['external-data']);
+        $links = $forSomebodyElse || $external || isset($entry['read-only']) ? [] : $info->links($tag, true, $this->getEditContextUrl($tag));
+        if (isset($links['linkdeletepage'])) {
+            $links['linkdeletepage'] = $urls->href('deletepage', $tag, ['incomingurl' => $this->getRequest()->query->get('incomingurl', WikiUrls::absoluteUrl())], false);
+        }
+
+        return $links + $info->facts((string)$this->pageManager->getOwner($tag), $form, $entry['updated_at'] ?? $this->pageManager->getOne($tag)['time'] ?? null) + [
+            'page' => $tag,
+            'linksee' => $external ? (string)($entry['url'] ?? '') : $urls->href('', $tag, [], false),
+            'origin' => $this->getService(EntryOrigin::class)->describe($entry),
+            'externalForm' => $externalForm,
+            'inCorner' => false,
+        ];
     }
 
     /** Shows the saved-entry message on the next page, with a link to carry on. */

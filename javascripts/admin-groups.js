@@ -1,40 +1,26 @@
-/** The groups rail, re-bound on every htmx swap -- see the note in admin-files.js. */
-ywInitEach('#yw-groups-rail', (rail) => {
-  const screens = [...rail.querySelectorAll('[data-yw-groups-screen]')]
+/* Who belongs to a group: the filter over the names and the count of those checked. */
+ywInitEach('[data-yw-group-members]', (form) => {
+  const filter = form.querySelector('[data-yw-group-filter]')
+  const names = [...form.querySelectorAll('.yw-groups__choice')]
 
-  /** Which face of the drawer is showing. The other is `hidden`, and that is the whole state. */
-  function showScreen(name) {
-    for (const screen of screens) {
-      screen.hidden = screen.dataset.ywGroupsScreen !== name
-    }
-  }
-
-  rail.querySelector('[data-yw-groups-new]')?.addEventListener('click', () => {
-    showScreen('new')
-    rail.querySelector('#yw-groups-new-name')?.focus()
+  filter.addEventListener('input', () => {
+    const asked = filter.value.trim().toLowerCase()
+    names.forEach((name) => {
+      name.hidden = !name.textContent.toLowerCase().includes(asked)
+    })
+    form.querySelectorAll('fieldset').forEach((set) => {
+      set.hidden = !set.querySelector('.yw-groups__choice:not([hidden])')
+    })
+    form.querySelector('[data-yw-group-no-match]').hidden = names.some(
+      (name) => !name.hidden,
+    )
+  })
+  filter.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') event.preventDefault()
   })
 
-  rail
-    .querySelector('[data-yw-groups-back]')
-    ?.addEventListener('click', () => showScreen('list'))
-
-  rail
-    .querySelector('[data-yw-groups-close]')
-    ?.addEventListener('click', () => {
-      showScreen('list')
-      rail.hidden = true
-    })
-
-  document.querySelectorAll('[data-yw-groups-open]').forEach((button) => {
-    button.addEventListener('click', () => {
-      rail.hidden = false
-    })
-  })
-
-  rail.querySelectorAll('[data-yw-groups-form]').forEach((form) => {
-    form.addEventListener('submit', (event) => {
-      if (!event.submitter?.hasAttribute('data-yw-groups-delete')) return
-      window.ywConfirmSubmit(event, form.dataset.confirm, { destructive: true })
-    })
+  form.addEventListener('change', () => {
+    form.querySelector('[data-yw-group-count]').textContent =
+      form.querySelectorAll('.yw-groups__choice :checked').length
   })
 })

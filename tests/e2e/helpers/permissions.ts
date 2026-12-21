@@ -1,21 +1,18 @@
-import { Page } from '@playwright/test'
-import { errorShouldBe } from './alert'
+import { expect, Page } from '@playwright/test'
 
-export const setPagePermission = async (
+/** Saves who may write a page, from the advanced mode of its rights screen. */
+export const setWritePermission = async (
   page: Page,
   tag: string,
-  newReadPermissions: string = null,
-  newWritePermissions: string = null,
+  acl: string,
 ) => {
   await page.goto(`/?${tag}/acls`)
-  if (newReadPermissions !== null) {
-    await page.locator('[name="read_acl"]').fill(newReadPermissions)
-  }
-
-  if (newWritePermissions !== null) {
-    await page.locator('[name="write_acl"]').fill(newWritePermissions)
-  }
-
+  const list = page.locator('[name="write_acl"]')
+  await page
+    .locator('#yw-main [data-yw-acl]', { has: list })
+    .locator('[data-yw-acl-toggle]')
+    .click()
+  await list.fill(acl)
   await page.getByRole('button', { name: 'Enregistrer' }).click()
-  await errorShouldBe(page, "Droits d'accès mis à jour")
+  await expect(page).not.toHaveURL(/\/acls/)
 }

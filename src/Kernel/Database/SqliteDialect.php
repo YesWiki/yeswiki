@@ -10,21 +10,6 @@ class SqliteDialect implements SqlDialect
         return 'sqlite';
     }
 
-    public function now(): string
-    {
-        return "datetime('now')";
-    }
-
-    public function dateSubDays(int $days): string
-    {
-        return "datetime('now', '-" . intval($days) . " days')";
-    }
-
-    public function dateSubHours(int $hours): string
-    {
-        return "datetime('now', '-" . intval($hours) . " hours')";
-    }
-
     /** TEXT, and it means it. */
     public function jsonColumnType(): string
     {

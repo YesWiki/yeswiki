@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test'
+import { createEntry } from '../helpers/bazar'
 import { resetEnv } from '../helpers/db'
 import { openEditorWith, saveEditor } from '../helpers/editor'
 import { ADMIN_PASSWORD, ADMIN_USERNAME, logout } from '../helpers/login'
+import { setWritePermission } from '../helpers/permissions'
 
 test.describe('the edit bar', () => {
   test.beforeAll(() => resetEnv())
@@ -101,5 +103,61 @@ test.describe('the edit bar', () => {
     await cluster.hover()
     await expect(cluster.locator('.link-cancel')).toBeVisible()
     await expect(cluster.locator('.link-cancel')).toHaveAttribute('href', /./)
+  })
+
+  test('a visitor who cannot edit still reads who made it, with what form and when', async ({
+    page,
+  }) => {
+    await openEditorWith(page, 'une page a lire', 'PageALire')
+    await saveEditor(page)
+    await setWritePermission(page, 'PageALire', '@admins')
+    await logout(page)
+    await page.goto('/?PageALire')
+
+    const facts = page.locator('.yw-page-info')
+    await expect(facts.locator('.yw-page-info__author')).toContainText(
+      `Écrite par ${ADMIN_USERNAME}`,
+    )
+    await expect(facts.locator('.link-revisions')).toBeVisible()
+    await expect(facts.locator('.date_creation')).toBeVisible()
+    await expect(page.locator('.link-edit, .link-deletepage')).toHaveCount(0)
+    await facts.locator('.yw-page-info__type a').click()
+    await expect(page.locator('h1').first()).toBeVisible()
+    await expect(page).not.toHaveURL(/PageALire/)
+  })
+
+  test('an entry shown in another page wears the same line, and editing it leads back there', async ({
+    page,
+  }) => {
+    await createEntry(page, 4, {
+      bf_titre: 'Framasoft',
+      bf_url: 'https://framasoft.org',
+      bf_type: '3',
+    })
+    await openEditorWith(page, '{{entrylist id="4"}}', 'ListeDeFiches')
+    await saveEditor(page)
+    await page.goto('/?ListeDeFiches')
+    await page.getByText('Framasoft').first().click()
+
+    const facts = page
+      .locator('.yw-entry-list .yw-page-info, .BAZ_cadre_fiche .yw-page-info')
+      .first()
+    await expect(facts).toContainText(`Écrite par ${ADMIN_USERNAME}`)
+    await expect(facts.locator('.date_creation')).toHaveCount(0)
+    await expect(facts.locator('.link-see')).toBeVisible()
+    await expect(facts.locator('.link-deletepage')).toHaveAttribute(
+      'href',
+      /incomingurl=.*ListeDeFiches/,
+    )
+    await facts.locator('.link-edit').click()
+    await expect(page.locator('input[name="incomingurl"]').first()).toHaveValue(
+      /ListeDeFiches/,
+    )
+
+    await logout(page)
+    await page.goto('/?ListeDeFiches')
+    await page.getByText('Framasoft').first().click()
+    await expect(facts).toContainText(`Écrite par ${ADMIN_USERNAME}`)
+    await expect(facts.locator('.link-deletepage')).toHaveCount(0)
   })
 })

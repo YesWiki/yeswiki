@@ -10,21 +10,6 @@ class MySqlDialect implements SqlDialect
         return 'mysql';
     }
 
-    public function now(): string
-    {
-        return 'NOW()';
-    }
-
-    public function dateSubDays(int $days): string
-    {
-        return 'DATE_SUB(NOW(), INTERVAL ' . intval($days) . ' DAY)';
-    }
-
-    public function dateSubHours(int $hours): string
-    {
-        return 'DATE_SUB(NOW(), INTERVAL ' . intval($hours) . ' HOUR)';
-    }
-
     public function jsonColumnType(): string
     {
         return 'JSON';

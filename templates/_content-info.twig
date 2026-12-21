@@ -1,0 +1,93 @@
+{# Who made a Content and when, then the links this visitor may follow; `linksee` when it stands inside another page, `inCorner` when sharing and favourites float beside the page. #}
+<div class="yw-page-info">
+  {% if author is defined %}
+    <div class="yw-page-info__line">
+      <span class="yw-page-info__author">
+        {{ _t("BAZ_ECRITE") }}
+        {% if origin.author.url|default('') %}<a class="entry-author" href="{{ origin.author.url }}" title="{{ origin.author.handle }}" rel="nofollow noopener">{{ origin.author.name }}</a>{% else %}{{ author }}{% endif %}
+        {% if contentLabel is not empty %}<span class="yw-page-info__type">({% if contentUrl is not empty %}<a href="{{ contentUrl }}">{{ contentLabel }}</a>{% else %}{{ contentLabel }}{% endif %}{{ externalForm is not empty ? ' <- ' ~ externalForm.external_url ~ externalForm.label }})</span>{% endif %}
+      </span>
+      {% if linkrevisions is defined and updatedAt is not empty %}
+        <a title="{{ _t("TEMPLATE_CLICK_TO_SEE_REVISIONS") ~ ' ' ~ page }}"
+          href="{{ linkrevisions }}"
+          class="link-revisions">
+          {{ icon('history') }}
+          <span>{{ _t("TEMPLATE_LAST_UPDATE") }} {{ updatedAt }}</span>
+        </a>
+      {% elseif updatedAt is not empty %}
+        <span class="date_mise_a_jour">{{ _t("TEMPLATE_LAST_UPDATE") }} {{ updatedAt }}</span>
+      {% endif %}
+      {% if createdAt is not empty %}
+        <span class="date_creation">{{ _t("BAZ_DATE_CREATION")|capitalize }} {{ createdAt }}</span>
+      {% endif %}
+      {% if origin.sourceUrl|default('') %}
+        <a href="{{ origin.sourceUrl }}" target="_blank" rel="noopener">{{ _t('BAZ_ORIGINAL_POST') }}</a>
+      {% endif %}
+    </div>
+  {% endif %}
+  <div class="yw-page-info__line">
+    {% if linksee is defined %}
+      <a class="link-see" href="{{ linksee }}">{{ icon('eye') }} <span>{{ _t('BAZ_SEE_ENTRY') }}</span></a>
+    {% endif %}
+    {% if linkedit is defined %}
+      <a class="link-edit"
+        href="{{ linkedit }}"
+        title="{{ editLabel ~ ' ' ~ page }}">
+        {{ icon('pencil') }}
+        <span>{{ suggests|default(false) ? editLabel : _t("TEMPLATE_EDIT") }}</span>
+      </a>
+    {% endif %}
+    {% if linkduplicate is defined %}
+      <a class="link-duplicate"
+        href="{{ linkduplicate }}"
+        title="{{ _t("TEMPLATE_DUPLICATE_PAGE") ~ ' ' ~ page }}">
+        {{ icon('copy') }}
+        <span>{{ _t("TEMPLATE_DUPLICATE") }}</span>
+      </a>
+    {% endif %}
+    {% if linkdeletepage is defined %}
+      <a class="link-deletepage yw-page-info__danger modalbox"
+        href="{{ linkdeletepage }}"
+        title="{{ _t("TEMPLATE_DELETE_PAGE") ~ ' ' ~ page }}">
+        {{ icon('trash') }}
+        <span>{{ _t("TEMPLATE_DELETE") }}</span>
+      </a>
+    {% endif %}
+    {% if linkacls is defined %}
+      <a class="link-acls modalbox"
+        href="{{ linkacls }}" data-size="modal-xl"
+        title="{{ _t("TEMPLATE_CLICK_TO_CHANGE_PERMISSIONS") ~ ' ' ~ page }}">
+        {{ icon('lock-open') }}
+        <span>{{ owner ?? '' }}</span>
+      </a>
+    {% elseif linkclaim is defined %}
+      <button type="button" class="link-claim" hx-post="{{ linkclaim }}" hx-swap="none">
+        {{ icon('user') }}
+        <span>{{ _t('TEMPLATE_NO_OWNER') }} - {{ _t('TEMPLATE_CLAIM') }}</span>
+      </button>
+    {% endif %}
+    {% if not inCorner %}
+      {% if linkshare is defined %}
+        <a title="{{ _t("TEMPLATE_SEE_SHARING_OPTIONS") ~ ' ' ~ page }}"
+          href="{{ linkshare }}"
+          class="link-share modalbox">
+          {{ icon('share') }}
+          <span>{{ _t("TEMPLATE_SHARE") }}</span>
+        </a>
+      {% endif %}
+      {% if currentuser is not empty %}
+        {{ include_javascript("javascripts/favorites.js") }}
+        <a href="#"
+          title="{{ (isUserFavorite) ? _t("FAVORITES_REMOVE") : _t('FAVORITES_ADD') }}"
+          data-resource="{{ page }}"
+          data-user="{{ currentuser }}"
+          data-toggle="tooltip"
+          data-placement="top"
+          class="btn-icon favorites{{ (isUserFavorite) ? ' user-favorite' : '' }}">
+          {{ (isUserFavorite) ? icon("star-filled") : icon('star') }}
+          <span class="sr-only sr-only-focusable">{{ (isUserFavorite) ? _t("FAVORITES_REMOVE") : _t('FAVORITES_ADD') }}</span>
+        </a>
+      {% endif %}
+    {% endif %}
+  </div>
+</div>

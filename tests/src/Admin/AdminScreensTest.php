@@ -35,7 +35,7 @@ class AdminScreensTest extends YesWikiTestCase
             'files' => [AdminController::class, 'files', true],
             'backups' => [AdminController::class, 'backups', true],
             'menus' => [MenuController::class, 'menus', true],
-            'groups' => [AdminController::class, 'groups', false],
+            'groups' => [AdminController::class, 'groups', true],
             'keywords' => [AdminController::class, 'keywords', false],
             'reactions' => [AdminController::class, 'reactions', false],
             'spam' => [AdminController::class, 'spam', false],

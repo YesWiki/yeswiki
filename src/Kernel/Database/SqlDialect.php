@@ -8,15 +8,6 @@ interface SqlDialect
     /** The PDO driver name this dialect serves. */
     public function driverName(): string;
 
-    /** SQL expression for the current timestamp. */
-    public function now(): string;
-
-    /** SQL expression for "current timestamp minus $days days". */
-    public function dateSubDays(int $days): string;
-
-    /** SQL expression for "current timestamp minus $hours hours". */
-    public function dateSubHours(int $hours): string;
-
     /** The column type a JSON document is declared as: native where the dialect has one. */
     public function jsonColumnType(): string;
 

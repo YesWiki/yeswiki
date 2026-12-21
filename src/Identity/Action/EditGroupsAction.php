@@ -2,8 +2,8 @@
 
 namespace YesWiki\Identity\Action;
 
+use Symfony\Component\HttpFoundation\InputBag;
 use YesWiki\Core\YesWikiAction;
-use YesWiki\Identity\Entity\Avatar;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\AvatarService;
 use YesWiki\Identity\Service\CsrfTokenChecker;
@@ -13,6 +13,7 @@ use YesWiki\Kernel\Component\Category;
 use YesWiki\Kernel\Component\Component;
 use YesWiki\Kernel\Component\ProvidesComponents;
 use YesWiki\Kernel\Performable\RegisteredAction;
+use YesWiki\Kernel\Service\PageContext;
 
 class EditGroupsAction extends YesWikiAction implements RegisteredAction, ProvidesComponents
 {
@@ -36,9 +37,6 @@ class EditGroupsAction extends YesWikiAction implements RegisteredAction, Provid
 
     public function run(): string
     {
-        $groupOperationsService = $this->getService(GroupOperationsService::class);
-        $userManager = $this->getService(UserManager::class);
-
         if (!$this->getService(AclService::class)->isAdmin()) {
             return $this->render('@core/alert-message.twig', [
                 'type' => 'danger',
@@ -46,102 +44,91 @@ class EditGroupsAction extends YesWikiAction implements RegisteredAction, Provid
             ]);
         }
 
-        $message = '';
-        $type = 'danger';
-        $currentGroupAcl = '';
-        $selectedGroupName = '';
-        $action = '';
-        $error_message = '';
+        $operations = $this->getService(GroupOperationsService::class);
         $post = $this->getRequest()->request;
+        $name = $post->getString('groupname') ?: $this->getRequest()->query->getString('group');
+        $notice = $this->runPosted($post, $name);
 
-        if ($post->count() === 0) {
-        } else {
-            if (empty($post->get('groupname'))) {
-                $type = 'danger';
-                $message = _t('NO_VAR_GROUP');
-            } elseif (!is_string($post->get('groupname'))) {
-                $type = 'danger';
-                $message = 'Invalid ' . _t('GROUP_NOT_STRING');
-            } else {
-                $selectedGroupName = strval($post->get('groupname'));
-                try {
-                    $this->confirmToken();
-                    if (!empty($post->get('action-view'))) {
-                        $currentGroupAcl = $groupOperationsService->getMembers($selectedGroupName);
-                    } elseif (!empty($post->get('action-create'))) {
-                        $groupOperationsService->create($selectedGroupName, []);
-                        $type = 'success';
-                        $message = str_replace('{group}', $selectedGroupName, _t('GROUP_CREATED'));
-                    } elseif (!empty($post->get('action-update'))) {
-                        $members = array_map('trim', $post->all('members'));
-                        $groupOperationsService->update($selectedGroupName, $members);
-                        $message = str_replace('{group}', $selectedGroupName, _t('GROUP_SAVED'));
-                        $type = 'success';
-                    } elseif (!empty($post->get('action-delete'))) {
-                        $groupOperationsService->delete($selectedGroupName);
-                        $message = str_replace('{group}', $selectedGroupName, _t('GROUP_DELETED'));
-                        $type = 'success';
-                        $selectedGroupName = '';
-                    }
-                } catch (\Throwable $th) {
-                    $type = 'danger';
-                    $message = _t('ERROR_WHILE_EDITING_GROUP') . '"' . $selectedGroupName . '" :<br/>' . $th->getMessage();
-                }
-            }
+        $groups = [];
+        foreach ($operations->getAll() as $group) {
+            $groups[$group] = $operations->getMembers($group);
+        }
+        ksort($groups, SORT_NATURAL | SORT_FLAG_CASE);
+        $members = $groups[$name] ?? null;
+        if ($members !== null && $notice !== null && $notice['type'] === 'danger' && $post->has('action-update')) {
+            $members = array_filter($post->all('members'), is_string(...));
         }
 
-        if ($groupOperationsService->groupExists($selectedGroupName)) {
-            $currentGroupAcl = $groupOperationsService->getMembers($selectedGroupName);
-        }
+        $choices = $members === null ? ['groups' => [], 'accounts' => []] : $this->choices($name, $members, array_keys($groups));
 
-        if (!empty($message)) {
-            $error_message = ['type' => $type, 'message' => $message];
-        }
-
-        $list = $groupOperationsService->getAll();
-        sort($list);
-        $users = array_map(function ($user) { return $user['name']; }, $userManager->getAll());
-        sort($users);
-        $merged_list = array_merge(array_map(function ($el) { return '@' . $el; }, $list), $users);
-        $ownEntry = array_search('@' . $selectedGroupName, $merged_list);
-        if ($ownEntry !== false) {
-            unset($merged_list[$ownEntry]);
-        }
-
-        $groups = array_map(function ($name) use ($groupOperationsService) {
-            return ['name' => $name, 'members' => count($groupOperationsService->getMembers($name))];
-        }, $list);
-
-        $field = ['name' => '', 'propertyName' => '', 'required' => false, 'label' => $selectedGroupName];
-
-        return $this->render(
-            '@core/actions/edit-group-action.twig',
-            ['error_message' => $error_message, 'list' => $list, 'groups' => $groups, 'selectedGroupName' => $selectedGroupName, 'field' => $field, 'options' => $merged_list, 'selectedOptionsId' => $currentGroupAcl, 'avatars' => $this->avatarsFor($merged_list), 'formName' => _t('USERS_GROUPS_LIST'), 'name' => _t('GROUP_SELECTION')]
-        );
+        return $this->render('@core/actions/edit-group-action.twig', [
+            'tag' => $this->getService(PageContext::class)->getTag(),
+            'notice' => $notice,
+            'groups' => $groups,
+            'name' => $members === null ? '' : $name,
+            'members' => $members ?? [],
+            'choices' => $choices,
+            'avatars' => array_map($this->getService(AvatarService::class)->forName(...), array_combine($choices['accounts'], $choices['accounts'])),
+        ]);
     }
 
     /**
-     * A face for every member that is an account.
+     * Creates, saves or deletes the group a form named, and says how it went.
      *
-     * @param array<int|string, string> $members
+     * @param InputBag<bool|float|int|string> $post
      *
-     * @return array<string, Avatar>
+     * @return array{type: string, message: string}|null
      */
-    private function avatarsFor(array $members): array
+    private function runPosted(InputBag $post, string $name): ?array
     {
-        $avatarService = $this->getService(AvatarService::class);
-        $avatars = [];
-        foreach ($members as $member) {
-            if (!str_starts_with($member, '@')) {
-                $avatars[$member] = $avatarService->forName($member);
-            }
+        if ($post->count() === 0) {
+            return null;
         }
+        if ($name === '') {
+            return ['type' => 'danger', 'message' => _t('NO_VAR_GROUP')];
+        }
+        $operations = $this->getService(GroupOperationsService::class);
+        try {
+            $this->getService(CsrfTokenChecker::class)->checkToken('main', 'POST', 'csrf-token', false);
+            $done = null;
+            if ($post->has('action-create')) {
+                $operations->create($name, []);
+                $done = 'GROUP_CREATED';
+            } elseif ($post->has('action-update')) {
+                $operations->update($name, array_map('trim', $post->all('members')));
+                $done = 'GROUP_SAVED';
+            } elseif ($post->has('action-delete')) {
+                $operations->delete($name);
+                $done = 'GROUP_DELETED';
+            }
 
-        return $avatars;
+            return $done === null ? null : ['type' => 'success', 'message' => str_replace('{group}', $name, _t($done))];
+        } catch (\Throwable $refused) {
+            return ['type' => 'danger', 'message' => _t('ERROR_WHILE_EDITING_GROUP') . '"' . $name . '" : ' . $refused->getMessage()];
+        }
     }
 
-    protected function confirmToken(): void
+    /**
+     * Who can belong to the group, its members first: the other groups, then the accounts and whatever else it already holds.
+     *
+     * @param array<string>    $members
+     * @param list<int|string> $groups
+     *
+     * @return array{groups: list<string>, accounts: list<string>}
+     */
+    private function choices(string $name, array $members, array $groups): array
     {
-        $this->getService(CsrfTokenChecker::class)->checkToken('main', 'POST', 'confirmToken', false);
+        $others = array_map(static fn (int|string $group): string => '@' . $group, array_diff($groups, [$name]));
+        $accounts = array_map(static fn ($user): string => $user['name'], $this->getService(UserManager::class)->getAll());
+        $membersFirst = static function (array $names) use ($members): array {
+            natcasesort($names);
+
+            return array_values([...array_intersect($names, $members), ...array_diff($names, $members)]);
+        };
+
+        return [
+            'groups' => $membersFirst($others),
+            'accounts' => $membersFirst(array_unique([...$accounts, ...array_diff($members, $others)])),
+        ];
     }
 }

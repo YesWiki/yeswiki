@@ -10,21 +10,6 @@ class PostgreSqlDialect implements SqlDialect
         return 'pgsql';
     }
 
-    public function now(): string
-    {
-        return 'NOW()';
-    }
-
-    public function dateSubDays(int $days): string
-    {
-        return "NOW() - INTERVAL '" . intval($days) . " days'";
-    }
-
-    public function dateSubHours(int $hours): string
-    {
-        return "NOW() - INTERVAL '" . intval($hours) . " hours'";
-    }
-
     public function jsonColumnType(): string
     {
         return 'JSONB';

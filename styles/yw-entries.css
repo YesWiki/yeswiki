@@ -1757,17 +1757,22 @@ div.tableau-thumbnail > img {
   }
 }
 
-.list-group-item {
+.yeswiki-checkbox .list-group-item {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
+  gap: var(--yw-space-sm-x);
+  padding: var(--yw-space-sm-y) var(--yw-space-sm-x);
 }
 
-.list-group-item .select-page-item,
-.list-group-item .remove-page-item {
-  flex-grow: 0;
-  flex-shrink: 0;
-  justify-content: flex-end;
-  display: block;
+.yeswiki-checkbox .list-group-item .btn {
+  flex: none;
+  width: auto;
+}
+
+.yeswiki-checkbox :is(h4, h5) {
+  margin: 0 0 var(--yw-space-sm-y);
+  font-size: 1rem;
+  color: inherit;
 }
 
 .list-item-text {
@@ -2747,18 +2752,6 @@ label input.filter-checkbox:focus ~ span {
   margin: 0 0 var(--yw-space-md-y);
 }
 
-.BAZ_fiche_info {
-  font-size: 0.9rem;
-  display: flex;
-  flex-direction: row;
-}
-
-.BAZ_fiche_info .BAZ_actions_fiche {
-  align-self: center;
-  text-align: right;
-  flex: 1 auto;
-}
-
 /* The photobox gallery list template. */
 
 .pbgallery li {
@@ -2853,10 +2846,6 @@ label input.filter-checkbox:focus ~ span {
   padding-right: var(--yw-space-md-x);
   display: block;
   text-align: left;
-}
-
-.leaflet-popup .BAZ_fiche_info {
-  font-size: 12px;
 }
 
 .leaflet-container a.btn:not(.btn-popup-map) {

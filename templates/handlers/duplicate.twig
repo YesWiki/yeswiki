@@ -45,6 +45,9 @@
     {% endif %}
     <div class="duplication-fields hide">
     {% endif %}
+  {% if not toExternalWiki %}
+    <p><a href="{{ url({ handler: 'duplicate', params: { toUrl: 1 } }) }}">{{ icon('external-link') }} {{ _t('TEMPLATE_DUPLICATE_IN_ANOTHER_WIKI') }}</a></p>
+  {% endif %}
   <form id="form-duplication" method="post" action="{{ url({handler: 'duplicate'})}}">
     {% if pageTitle %}
     <div class="yw-form-group">

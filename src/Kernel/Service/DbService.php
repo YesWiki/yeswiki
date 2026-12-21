@@ -675,40 +675,27 @@ class DbService
         }
     }
 
-    /**
-     * Returns a SQL expression for the current timestamp.
-     *
-     * @return string SQL expression
-     */
+    /** The current time as a SQL literal, on the wiki's clock: the server's may run in another timezone. */
     public function now(): string
     {
-        return $this->dialect->now();
+        return $this->moment('now');
     }
 
-    /**
-     * Returns a SQL expression for "current timestamp minus X days"
-     * This is database-driver agnostic.
-     *
-     * @param int $days Number of days to subtract
-     *
-     * @return string SQL expression
-     */
+    /** The time it was $days days ago, as a SQL literal. */
     public function dateSubDays(int $days): string
     {
-        return $this->dialect->dateSubDays($days);
+        return $this->moment("-{$days} days");
     }
 
-    /**
-     * Returns a SQL expression for "current timestamp minus X hours"
-     * This is database-driver agnostic.
-     *
-     * @param int $hours Number of hours to subtract
-     *
-     * @return string SQL expression
-     */
+    /** The time it was $hours hours ago, as a SQL literal. */
     public function dateSubHours(int $hours): string
     {
-        return $this->dialect->dateSubHours($hours);
+        return $this->moment("-{$hours} hours");
+    }
+
+    private function moment(string $relative): string
+    {
+        return "'" . (new \DateTimeImmutable($relative))->format('Y-m-d H:i:s') . "'";
     }
 
     /** The column type a JSON document is declared as on this driver (ADR-0018). */
@@ -1243,49 +1230,6 @@ class DbService
     public function dumper(): SqlDumper
     {
         return $this->sqlDumper ??= new SqlDumper($this);
-    }
-
-    public function getDbTimeZone(): ?string
-    {
-        switch ($this->driver) {
-            case 'sqlite':
-                return ini_get('date.timezone') ?: null;
-
-            case 'pgsql':
-                $result = $this->loadSingle('SHOW timezone');
-
-                return $result['TimeZone'] ?? (ini_get('date.timezone') ?: null);
-
-            case 'mysql':
-            default:
-                $query = 'SELECT @@SESSION.time_zone as timezone;';
-                $result = $this->loadSingle($query);
-                $tz = (!empty($result['timezone']))
-                    ? $result['timezone']
-                    : null;
-                if ($tz === 'SYSTEM') {
-                    $tz = ini_get('date.timezone') ?: null;
-                }
-                if (empty($tz)) {
-                    $queryBis = 'SELECT NOW() as time;';
-                    $result = $this->loadSingle($queryBis);
-                    if (empty($result['time'])) {
-                        $tz = null;
-                    } else {
-                        $diff = (new \DateTime())->diff(new \DateTime($result['time']));
-                        $diffInMinutes = ($diff->invert ? -1 : 1) * ($diff->i + 60 * $diff->h);
-                        $diffInMinutes += intval(floor((new \DateTime())->getOffset() / 60));
-                        $diff = new \DateInterval('PT0S');
-                        $diff->invert = ($diffInMinutes >= 0) ? 0 : 1;
-                        $diff->i = abs($diffInMinutes) % 60;
-                        $diff->h = intdiv(abs($diffInMinutes) - $diff->i, 60);
-
-                        $tz = $diff->format('%R%H:%I');
-                    }
-                }
-
-                return $tz;
-        }
     }
 
     // ========================================================================

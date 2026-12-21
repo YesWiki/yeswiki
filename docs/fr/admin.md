@@ -227,29 +227,17 @@ plus pouvoir modifier les pages auxquelles il avait accès en écriture, il ne
 faut pas repasser sur chaque page concernée mais il suffira de l'enlever du
 groupe @coq.
 
-Pour gérer les groupes (et les utilisateurs inclus), cela se passe sur la page
-"utilisateurs et groupes" accessible via la roue crantée / gestion du site
-(attention, il faut faire partie des administrateurs du wiki pour pouvoir
-modifier, créer, supprimer des groupes)
+Les groupes se gèrent dans le tableau de bord, sous **Communauté > Groupes**. Il
+faut faire partie du groupe @admins pour y accéder.
 
-**Voici à quoi ressemble la page :**
-
-- pour voir le contenu des groupes : je choisis dans la liste et clique sur
-  "voir/éditer"
-- pour créer un nouveau groupe : j'indique son nom et clique sur "définir"
-- pour supprimer un groupe (attention) : je choisis et clique sur "supprimer"
-
-Pour info : en bas de cette page, vous découvrez et gérez (si vous êtes dans le
-groupe @admins) les utilisateurs connus du wiki.
-
-![image EditerPermissions.png (14.2kB)](images/M22GererLesDroitsDAccesEnMasse_Gerergroupe_20220223095430_20220223095106.png)
-
-**Pour ajouter ou retirer un utilisateur d'un groupe** Lorsque j'ai cliqué sur
-"voir/éditer" le groupe concerné, il me suffit dans la case qui apparaît
-d'indiquer (ou de retirer) le nomwiki de l'utilisateur sur une ligne (sans
-virgule) et d'enregistrer.
-
-![image EditerPermissions.png (14.2kB)](images/M22GererLesDroitsDAccesEnMasse_ajoutgroupe_20220223095430_20220223095137.png)
+- **Voir les groupes** : la page liste chaque groupe et ses membres.
+- **Créer un groupe** : cliquez sur "Nouveau groupe" et donnez-lui un nom, en
+  lettres et chiffres uniquement. L'écran des membres s'ouvre ensuite.
+- **Ajouter ou retirer des membres** : cliquez sur le nom du groupe, cochez ou
+  décochez les comptes, puis enregistrez. Le champ "Filtrer par nom" aide à
+  retrouver quelqu'un. Un groupe peut aussi contenir d'autres groupes.
+- **Supprimer un groupe** : cliquez sur la corbeille de sa ligne. Le groupe
+  @admins ne peut pas être supprimé.
 
 ### Gestion des droits des pages en masse
 

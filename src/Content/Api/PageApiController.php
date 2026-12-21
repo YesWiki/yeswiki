@@ -265,7 +265,7 @@ class PageApiController extends YesWikiController
         return new ApiResponse([
             'success' => _t('YW_YOU_ARE_NOW_OWNER_OF_PAGE'),
             'owner' => (string)$user['name'],
-        ]);
+        ], Response::HTTP_OK, ['HX-Refresh' => 'true']);
     }
 
     /** Open or close comments on a page (ticket 35, was `/PageName/claim&action=opencomments`). */

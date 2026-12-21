@@ -9,7 +9,7 @@
                 <span>{{ editLabel }}</span>
             </a>
             <div class="yw-page-actions__more">
-                {% if userIsAdmin %}
+                {% if linkduplicate is defined %}
                     <a title="{{ _t("TEMPLATE_DUPLICATE_PAGE") ~ ' ' ~ page }}"
                        href="{{ linkduplicate }}"
                        class="yw-btn yw-btn--sm link-duplicate">
@@ -17,12 +17,14 @@
                         <span>{{ _t("TEMPLATE_DUPLICATE") }}</span>
                     </a>
                 {% endif %}
-                <a title="{{ _t("TEMPLATE_SEE_SHARING_OPTIONS") ~ ' ' ~ page }}"
-                   href="{{ linkshare }}"
-                   class="yw-btn yw-btn--sm link-share modalbox">
-                    {{ icon('share') }}
-                    <span>{{ _t("TEMPLATE_SHARE") }}</span>
-                </a>
+                {% if linkshare is defined %}
+                    <a title="{{ _t("TEMPLATE_SEE_SHARING_OPTIONS") ~ ' ' ~ page }}"
+                       href="{{ linkshare }}"
+                       class="yw-btn yw-btn--sm link-share modalbox">
+                        {{ icon('share') }}
+                        <span>{{ _t("TEMPLATE_SHARE") }}</span>
+                    </a>
+                {% endif %}
                 {% if currentuser is not empty %}
                     {{ include_javascript("javascripts/favorites.js") }}
                     <a href="#"
@@ -53,95 +55,5 @@
         </p>
     {% endif %}
 
-    <div class="yw-page-info">
-        <div class="yw-page-info__facts">
-
-            {% set showAuthor = userIsAdmin and author is not empty %}
-            {% if showAuthor or createdAt is not empty or updatedAt is not empty or time is defined %}
-                <div class="yw-page-info__line yw-page-info__line--about">
-                    {% if showAuthor %}
-                        <span class="yw-page-info__author">
-                            {{ _t("BAZ_ECRITE") }} {{ author }}{% if contentLabel is not empty %} <span class="yw-page-info__type">({% if contentUrl is defined and contentUrl is not empty %}<a href="{{ contentUrl }}">{{ contentLabel }}</a>{% else %}{{ contentLabel }}{% endif %})</span>{% endif %}
-                        </span>
-                    {% endif %}
-                    {% if time is defined %}
-                        <a title="{{ _t("TEMPLATE_CLICK_TO_SEE_REVISIONS") ~ ' ' ~ page }}"
-                           href="{{ linkrevisions }}"
-                           class="link-revisions">
-                            {{ icon('history') }}
-                            <span>{{ _t("TEMPLATE_LAST_UPDATE") }} {{ updatedAt is not empty ? updatedAt : time }}</span>
-                        </a>
-                    {% elseif updatedAt is not empty %}
-                        <span class="date_mise_a_jour">{{ _t("BAZ_DATE_MAJ")|capitalize }} {{ updatedAt }}</span>
-                    {% endif %}
-
-                    {% if createdAt is not empty %}
-                        <span class="date_creation">{{ _t("BAZ_DATE_CREATION")|capitalize }} {{ createdAt }}</span>
-                    {% endif %}
-                </div>
-            {% endif %}
-            {% if linkedit is defined or linkacls is defined or linkdeletepage is defined or (userIsAdmin and linkduplicate is defined) %}
-                <div class="yw-page-info__line">
-
-                    {% if linkedit is defined %}
-                        <a class="link-edit"
-                           href="{{ linkedit }}"
-                           title="{{ editLabel ~ ' ' ~ page }}">
-                            {{ icon('pencil') }}
-                            <span>{{ suggests|default(false) ? editLabel : _t("TEMPLATE_EDIT") }}</span>
-                        </a>
-                    {% endif %}
-                    {% if userIsAdmin and linkduplicate is defined %}
-                        <a class="link-duplicate"
-                           href="{{ linkduplicate }}"
-                           title="{{ _t("TEMPLATE_DUPLICATE_PAGE") ~ ' ' ~ page }}">
-                            {{ icon('copy') }}
-                            <span>{{ _t("TEMPLATE_DUPLICATE") }}</span>
-                        </a>
-                    {% endif %}
-
-                    {% if linkdeletepage is defined %}
-                        <a class="link-deletepage yw-page-info__danger modalbox"
-                           href="{{ linkdeletepage }}"
-                           title="{{ _t("TEMPLATE_DELETE_PAGE") ~ ' ' ~ page }}">
-                            {{ icon('trash') }}
-                            <span>{{ _t("TEMPLATE_DELETE") }}</span>
-                        </a>
-                    {% endif %}
-                    {% if linkacls is defined %}
-                        <a class="link-acls{{ linkacls|slice(-4) == 'acls' ? ' modalbox': '' }}"
-                           href="{{ linkacls }}" data-size="modal-xl"
-                           title="{{ _t("TEMPLATE_CLICK_TO_CHANGE_PERMISSIONS") ~ ' ' ~ page }}">
-                            {{ icon('lock-open') }}
-                            <span>{{ owner ?? '' }}</span>
-                        </a>
-                    {% endif %}
-                </div>
-            {% endif %}
-        </div>
-
-        {% if linkedit is not defined %}
-        <div class="yw-page-info__actions">
-            <a title="{{ _t("TEMPLATE_SEE_SHARING_OPTIONS") ~ ' ' ~ page }}"
-               href="{{ linkshare }}"
-               class="link-share modalbox">
-                {{ icon('share') }}
-                <span>{{ _t("TEMPLATE_SHARE") }}</span>
-            </a>
-            {% if currentuser is not empty %}
-                {{ include_javascript("javascripts/favorites.js") }}
-                <a href="#"
-                   title="{{ (isUserFavorite) ? _t("FAVORITES_REMOVE") : _t('FAVORITES_ADD') }}"
-                   data-resource="{{ page }}"
-                   data-user="{{ currentuser }}"
-                   data-toggle="tooltip"
-                   data-placement="top"
-                   class="btn-icon favorites{{ (isUserFavorite) ? ' user-favorite' : '' }}">
-                    {{ (isUserFavorite) ? icon("star-filled") : icon('star') }}
-                    <span class="sr-only sr-only-focusable">{{ (isUserFavorite) ? _t("FAVORITES_REMOVE") : _t('FAVORITES_ADD') }}</span>
-                </a>
-            {% endif %}
-        </div>
-        {% endif %}
-    </div>
+    {{ include('@core/_content-info.twig', { inCorner: linkedit is defined }) }}
 </div>

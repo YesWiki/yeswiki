@@ -9,7 +9,6 @@ use YesWiki\Content\Entity\PageBody;
 use YesWiki\Files\Service\AttachedFilePaths;
 use YesWiki\Files\Service\Storage;
 use YesWiki\Kernel\Service\AssetRegistry;
-use YesWiki\Kernel\Service\DbService;
 use YesWiki\Kernel\Service\HtmlPurifierService;
 use YesWiki\Kernel\Service\LanguageService;
 use YesWiki\Kernel\Service\PageContext;
@@ -322,17 +321,7 @@ class TextareaField extends BazarField
      */
     private function getEntryCreationTime(?array $entry): string
     {
-        $dbTz = $this->getService(DbService::class)->getDbTimeZone();
-        $sqlTimeFormat = 'Y-m-d H:i:s';
-        $entryCreationTime = !empty($entry['updated_at'])
-            ? $entry['created_at']
-            : (
-                !empty($dbTz)
-                ? (new \DateTime())->setTimezone(new \DateTimeZone($dbTz))->format($sqlTimeFormat)
-                : date($sqlTimeFormat)
-            );
-
-        return $entryCreationTime;
+        return !empty($entry['updated_at']) ? $entry['created_at'] : date('Y-m-d H:i:s');
     }
 
     /**

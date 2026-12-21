@@ -43,9 +43,6 @@ class SqlDialectTest extends TestCase
     public function testMySqlFragments(): void
     {
         $d = new MySqlDialect();
-        $this->assertSame('NOW()', $d->now());
-        $this->assertSame('DATE_SUB(NOW(), INTERVAL 7 DAY)', $d->dateSubDays(7));
-        $this->assertSame('DATE_SUB(NOW(), INTERVAL 3 HOUR)', $d->dateSubHours(3));
         $this->assertSame('`user`', $d->quoteIdentifier('user'));
         $this->assertSame(' COLLATE utf8mb4_unicode_ci', $d->collateClause());
         $this->assertSame('REGEXP', $d->regexpOperator());
@@ -58,8 +55,6 @@ class SqlDialectTest extends TestCase
     public function testSqliteFragments(): void
     {
         $d = new SqliteDialect();
-        $this->assertSame("datetime('now')", $d->now());
-        $this->assertSame("datetime('now', '-7 days')", $d->dateSubDays(7));
         $this->assertSame('"user"', $d->quoteIdentifier('user'));
         $this->assertSame(' COLLATE NOCASE', $d->collateClause());
 
@@ -93,7 +88,6 @@ class SqlDialectTest extends TestCase
     public function testPostgreSqlFragments(): void
     {
         $d = new PostgreSqlDialect();
-        $this->assertSame("NOW() - INTERVAL '7 days'", $d->dateSubDays(7));
         $this->assertSame('"user"', $d->quoteIdentifier('user'));
         $this->assertSame('', $d->collateClause(), 'pgsql uses ILIKE rather than COLLATE');
         $this->assertSame('~', $d->regexpOperator());

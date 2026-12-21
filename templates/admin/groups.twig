@@ -1,6 +1,8 @@
 {% extends "@core/dashboard/layout.twig" %}
 
 {% block dashboard_content %}
-  {{ include('@core/admin/_head.twig', { title: _t('DASHBOARD_ADMIN_GROUPS'), intro: _t('ADMIN_GROUPS_INTRO') }) }}
+  {% embed '@core/admin/_head.twig' with { title: _t('DASHBOARD_ADMIN_GROUPS'), intro: _t('ADMIN_GROUPS_INTRO') } %}
+    {% block action %}{{ include('@core/admin/_open.twig', { target: 'groups-create', label: _t('ADMIN_GROUPS_NEW') }) }}{% endblock %}
+  {% endembed %}
   {{editgroups /}}
 {% endblock %}

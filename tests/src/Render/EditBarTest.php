@@ -3,16 +3,21 @@
 namespace YesWiki\Test\Render;
 
 use Carbon\Carbon;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Depends;
 use YesWiki\Content\Controller\EntryController;
 use YesWiki\Content\Entity\PageBody;
 use YesWiki\Content\Service\PageManager;
 use YesWiki\Core\YesWikiRuntime;
+use YesWiki\Identity\Service\AclOptions;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\AuthenticationService;
+use YesWiki\Identity\Service\GroupManager;
 use YesWiki\Identity\Service\UserManager;
+use YesWiki\Kernel\Service\DbService;
 use YesWiki\Kernel\Service\LanguageService;
 use YesWiki\Kernel\Service\PageContext;
+use YesWiki\Kernel\Service\RequestScope;
 use YesWiki\Kernel\Service\RuntimeConfig;
 use YesWiki\Render\Service\Performer;
 use YesWiki\Render\Service\TemplateEngine;
@@ -58,7 +63,7 @@ class EditBarTest extends YesWikiTestCase
             $this->assertStringContainsString('yw-page-info', $writable, 'and the facts at the bottom');
 
             $this->assertStringContainsString('yw-page-actions__more', $writable);
-            $this->assertStringNotContainsString('yw-page-info__actions', $writable);
+            $this->assertSame(1, substr_count($writable, 'link-share'), 'sharing is in the cluster, not twice');
 
             $wiki->services->get(AclService::class)->save(self::CLUSTER_PAGE, 'write', '@admins');
             $authentication->logout();
@@ -99,7 +104,6 @@ class EditBarTest extends YesWikiTestCase
 
             $this->assertStringNotContainsString('yw-page-actions', $rendered, 'nothing to edit, nothing floating');
             $this->assertStringContainsString('link-share', $rendered, 'sharing is not an editor-only verb');
-            $this->assertStringContainsString('yw-page-info__actions', $rendered);
         } finally {
             $authentication->logout();
             $pageManager->deleteOrphaned(self::READER_PAGE);
@@ -141,9 +145,8 @@ class EditBarTest extends YesWikiTestCase
 
             $pageContext->setTag('SomeOtherPage');
             $embedded = (string)$wiki->services->get(EntryController::class)->view(self::DATES_PAGE);
-            $this->assertStringContainsString('BAZ_fiche_info', $embedded, 'the premise: this footer renders here');
-            $this->assertStringNotContainsString('date_creation', $embedded);
-            $this->assertStringNotContainsString('date_mise_a_jour', $embedded);
+            $this->assertStringContainsString('yw-page-info__author', $embedded, 'the premise: this footer renders here');
+            $this->assertStringNotContainsString('date_creation', $embedded, 'inside another page, the last change is enough');
         } finally {
             $pageContext->setTag($previousTag);
             $pageManager->deleteOrphaned(self::DATES_PAGE);
@@ -276,7 +279,7 @@ class EditBarTest extends YesWikiTestCase
             $pageContext->setTag(self::FOOTER_PAGE);
             $onItsOwnPage = (string)$entryController->view(self::FOOTER_PAGE);
             $this->assertStringNotContainsString(
-                'BAZ_actions_fiche',
+                'yw-page-info',
                 $onItsOwnPage,
                 'the edit bar is already showing these actions on this page'
             );
@@ -284,13 +287,107 @@ class EditBarTest extends YesWikiTestCase
             $pageContext->setTag('SomeOtherPage');
             $embedded = (string)$entryController->view(self::FOOTER_PAGE);
             $this->assertStringContainsString(
-                'BAZ_actions_fiche',
+                'yw-page-info',
                 $embedded,
                 'embedded in another page, this footer is the only way to act on the entry'
             );
         } finally {
             $pageContext->setTag($previousTag);
             $pageManager->deleteOrphaned(self::FOOTER_PAGE);
+        }
+    }
+
+    /**
+     * Each link follows its own right, and the line on who made the page is there for every reader.
+     *
+     * @return array<string, array{string, string, list<string>}>
+     */
+    public static function whoSeesWhat(): array
+    {
+        return [
+            'a visitor who only reads' => ['', self::READER, ['link-revisions', 'link-share']],
+            'an account that only reads' => [self::READER, '@admin', ['link-revisions', 'link-share', 'favorites']],
+            'the owner' => [self::READER, self::READER, ['link-revisions', 'link-share', 'favorites', 'link-deletepage', 'link-acls', 'link-edit']],
+            'an administrator' => ['@admin', self::READER, ['link-revisions', 'link-share', 'favorites', 'link-deletepage', 'link-acls', 'link-edit', 'link-duplicate']],
+            'an account on a page of nobody' => [self::READER, '', ['link-revisions', 'link-share', 'favorites', 'link-edit', 'link-claim']],
+        ];
+    }
+
+    /** @param list<string> $expected the only links offered */
+    #[DataProvider('whoSeesWhat')]
+    public function testEachLinkFollowsItsOwnRight(string $who, string $owner, array $expected): void
+    {
+        $services = $this->getWiki()->services;
+        $pages = $services->get(PageManager::class);
+        $users = $services->get(UserManager::class);
+        $authentication = $services->get(AuthenticationService::class);
+        $favorites = $services->get(RuntimeConfig::class);
+        $favoritesBefore = $favorites['favorites_activated'] ?? null;
+        $previousTag = $services->get(PageContext::class)->getTag();
+        $admin = (string)$services->get(GroupManager::class)->firstAdmin();
+        [$who, $owner] = str_replace('@admin', $admin, [$who, $owner]);
+        $tag = 'EditBarRights' . substr(md5($who . $owner), 0, 8);
+        if (!$users->getOneByName(self::READER)) {
+            $users->create(self::READER, 'editbar-reader@example.tld', 'Aa1!aaaaProbe');
+        }
+
+        try {
+            $pages->save($tag, [PageBody::CONTENT => 'contenu'], '', true);
+            $services->get(DbService::class)->query('UPDATE ' . $services->get(DbService::class)->prefixTable('pages') . 'SET owner = ? WHERE tag = ?', [$owner, $tag]);
+            $services->get(RequestScope::class)->startNewRequest();
+            $services->get(AclService::class)->save($tag, 'write', $owner === '' ? '+' : '@admins');
+            $services->get(AclService::class)->save($tag, AclOptions::SUGGEST, AclOptions::SUGGESTIONS_CLOSED);
+            $favorites['favorites_activated'] = true;
+            $authentication->logout();
+            if ($who !== '') {
+                $authentication->login($users->getOneByName($who) ?? $this->fail('no account ' . $who));
+            }
+            $bar = $this->renderBar($services->get(YesWikiRuntime::class), $tag);
+
+            foreach (['link-revisions', 'link-share', 'favorites', 'link-deletepage', 'link-acls', 'link-edit', 'link-duplicate', 'link-claim'] as $link) {
+                $this->assertSame(in_array($link, $expected, true), preg_match('/class="[^"]*\b' . $link . '\b/', $bar) === 1, $link);
+            }
+            $this->assertMatchesRegularExpression('/' . _t('BAZ_ECRITE') . '\s+' . ($owner ?: _t('BAZ_ANONYME')) . '\b/', $bar);
+            $this->assertStringContainsString('date_creation', $bar);
+            $this->assertMatchesRegularExpression('/yw-page-info__type">\(<a href="[^"]+">[^<]+</', $bar);
+
+            $services->get(PageContext::class)->setTag('SomeOtherPage');
+            $embedded = (string)$services->get(EntryController::class)->view($tag);
+            foreach (['link-see', ...$expected] as $link) {
+                $this->assertSame(1, preg_match_all('/class="[^"]*\b' . $link . '\b/', $embedded), $link . ' under the Content shown in another page');
+            }
+            $this->assertSame(in_array('link-deletepage', $expected, true), str_contains($embedded, 'link-deletepage'));
+            $this->assertStringContainsString('yw-page-info__author', $embedded);
+
+            $forAnother = (string)$services->get(EntryController::class)->view($tag, '', true, self::READER);
+            $this->assertStringContainsString('link-see', $forAnother);
+            $this->assertDoesNotMatchRegularExpression('/link-(edit|deletepage|acls|duplicate|claim|share)/', $forAnother, 'drawn for somebody else, it carries no right of the visitor');
+        } finally {
+            $favorites['favorites_activated'] = $favoritesBefore;
+            $services->get(PageContext::class)->setTag($previousTag);
+            $authentication->logout();
+            $pages->deleteOrphaned($tag);
+            $reader = $users->getOneByName(self::READER);
+            if ($reader !== null) {
+                $users->delete($reader);
+            }
+        }
+    }
+
+    /** Whoever may not read the page learns nothing of it from the bar. */
+    #[Depends('testWikiExisting')]
+    public function testAPageOneMayNotReadHasNoBar(YesWikiRuntime $wiki): void
+    {
+        $pages = $wiki->services->get(PageManager::class);
+        $pages->save('EditBarSecretPage', [PageBody::CONTENT => 'contenu'], '', true);
+        $wiki->services->get(AclService::class)->save('EditBarSecretPage', 'read', '@admins');
+        $wiki->services->get(AclService::class)->save('EditBarSecretPage', 'write', '@admins');
+        $wiki->services->get(AuthenticationService::class)->logout();
+
+        try {
+            $this->assertSame('', $this->renderBar($wiki, 'EditBarSecretPage'));
+        } finally {
+            $pages->deleteOrphaned('EditBarSecretPage');
         }
     }
 
