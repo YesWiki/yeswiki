@@ -165,7 +165,7 @@ main() {
             exit 1
         fi
         printf 'build attempt %s of %s failed; retrying in the same container, which keeps its downloads\n' "$attempt" "$attempts" >&2
-        sleep 15
+        sleep $((attempt * 120))
     done
 
     mkdir -p "$OUTPUT"
