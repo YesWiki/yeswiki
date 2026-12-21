@@ -264,20 +264,22 @@ class ImporterManager
      *
      * @param array<string, mixed> $sourceOptions
      *
-     * @return array{result: string, log: string}
+     * @return array{result: string, log: string, failed: bool}
      */
     public function syncByHand(string $source, array $sourceOptions, bool $wipe = false): array
     {
+        $failed = false;
         ob_start();
         try {
             $result = $this->syncSource($source, $sourceOptions, $wipe);
-        } catch (\Throwable $failed) {
-            $result = $failed->getMessage();
+        } catch (\Throwable $error) {
+            $failed = true;
+            $result = $error->getMessage();
         }
         $log = trim(ob_get_clean() . "\n" . $result);
         $this->services->get(SyncLog::class)->recordRun($source, $log);
 
-        return ['result' => $result, 'log' => $log];
+        return ['result' => $result, 'log' => $log, 'failed' => $failed];
     }
 
     /**

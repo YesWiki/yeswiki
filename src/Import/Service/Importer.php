@@ -62,6 +62,12 @@ abstract class Importer
         return null;
     }
 
+    /** The failure of a source that could not be read, thrown before anything is written here. */
+    protected function unreadable(string $reason = ''): \RuntimeException
+    {
+        return new \RuntimeException(trim(_t('IMPORTER_SOURCE_UNREADABLE', ['url' => $this->config['url'] ?? '']) . ' ' . $reason));
+    }
+
     /** Whether getData() brought something back, which a wipe waits for. */
     public function sourceAnswered(mixed $data): bool
     {

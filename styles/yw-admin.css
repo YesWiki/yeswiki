@@ -1,5 +1,6 @@
 .yw-dashboard {
   --yw-dashboard-rail-width: 220px;
+  --yw-corner-tools-clearance: 4.5rem;
 }
 
 .yw-dashboard__sidebar {
@@ -8,7 +9,10 @@
   top: var(--yw-docked-top, var(--yw-sticky-toolbar-top));
   z-index: 9;
   width: var(--yw-dashboard-rail-width);
-  max-height: calc(100vh - var(--yw-docked-top, var(--yw-sticky-toolbar-top)));
+  max-height: calc(
+    100vh - var(--yw-docked-top, var(--yw-sticky-toolbar-top)) -
+      var(--yw-corner-tools-clearance)
+  );
   overflow-y: auto;
   padding: var(--yw-space-md-y) var(--yw-space-md-x) var(--yw-space-md-y)
     var(--yw-space-md-x);
@@ -724,12 +728,15 @@ body:has(#yw-preset-rail:not([hidden])) .yw-preset-head__open {
 }
 
 @media (min-width: 1280px) {
-  body:has(.yw-preset-head) .yw-dashboard > .yw-dashboard__canvas {
-    margin-left: 0;
+  body:has(:is(.yw-preset-head, .yw-groups))
+    .yw-dashboard
+    > .yw-dashboard__canvas {
     margin-right: calc(50% - 50vw + var(--yw-space-lg-x));
   }
 
-  body:has(.yw-preset-head):has(#yw-preset-rail:not([hidden]))
+  body:has(:is(.yw-preset-head, .yw-groups)):has(
+      :is(#yw-preset-rail, #yw-groups-rail):not([hidden])
+    )
     .yw-dashboard
     > .yw-dashboard__canvas {
     margin-right: calc(
@@ -777,21 +784,6 @@ body:has(#yw-groups-rail:not([hidden])) .yw-groups__open {
 
 .yw-groups__save {
   margin: var(--yw-space-md-y) 0;
-}
-
-@media (min-width: 1280px) {
-  body:has(.yw-groups) .yw-dashboard > .yw-dashboard__canvas {
-    margin-left: 0;
-    margin-right: calc(50% - 50vw + var(--yw-space-lg-x));
-  }
-
-  body:has(.yw-groups):has(#yw-groups-rail:not([hidden]))
-    .yw-dashboard
-    > .yw-dashboard__canvas {
-    margin-right: calc(
-      50% - 50vw + var(--yw-rail-width) + var(--yw-space-lg-x)
-    );
-  }
 }
 
 .yw-rail__back {

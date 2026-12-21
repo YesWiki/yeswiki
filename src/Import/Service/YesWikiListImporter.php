@@ -77,6 +77,8 @@ class YesWikiListImporter extends Importer
 
     /**
      * @return array<mixed>
+     *
+     * @throws \RuntimeException when the remote wiki does not answer with a list
      */
     public function getData(): array
     {
@@ -89,7 +91,7 @@ class YesWikiListImporter extends Importer
         );
         $data = json_decode((string)$response, true);
 
-        return is_array($data) ? $data : [];
+        return is_array($data) ? $data : throw $this->unreadable();
     }
 
     /**

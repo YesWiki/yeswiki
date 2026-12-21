@@ -98,6 +98,8 @@ EOT,
 
     /**
      * @return list<array<string, mixed>>
+     *
+     * @throws \RuntimeException when the feed cannot be read
      */
     public function getData(): array
     {
@@ -105,12 +107,9 @@ EOT,
             (string)$this->config['url'],
             function (\SimplePie\SimplePie $feed): array {
                 $data = [];
-                if ($feed->error()) {
-                    $errors = $feed->error();
-                    echo 'Erreur lors de la récupération du flux RSS "' . $this->config['url'] . '" : '
-                        . (is_array($errors) ? implode(', ', $errors) : $errors) . "\n";
-
-                    return $data;
+                $errors = $feed->error();
+                if ($errors) {
+                    throw $this->unreadable(implode(', ', (array)$errors));
                 }
                 $rssItems = $feed->get_items();
                 echo count($rssItems) . ' article(s) trouvé(s) dans le flux.' . "\n";
@@ -156,7 +155,7 @@ EOT,
             }
         );
 
-        return $data ?? [];
+        return $data ?? throw $this->unreadable();
     }
 
     /**

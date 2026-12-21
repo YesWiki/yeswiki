@@ -263,6 +263,8 @@ class YesWikiToYesWikiImporter extends Importer
 
     /**
      * @return array{form: array<string, mixed>, entries: array<mixed>}
+     *
+     * @throws \RuntimeException when the remote form or its entries cannot be read
      */
     public function getData(): array
     {
@@ -278,10 +280,11 @@ class YesWikiToYesWikiImporter extends Importer
         $form = $this->remoteGet('api/forms/' . $this->config['remoteFormId']);
         $entries = $this->remoteGet($entriesPath);
 
-        return [
-            'form' => is_array($form) ? $form : [],
-            'entries' => is_array($entries) ? $entries : [],
-        ];
+        if (!is_array($form) || $form === [] || !is_array($entries)) {
+            throw $this->unreadable();
+        }
+
+        return ['form' => $form, 'entries' => $entries];
     }
 
     public function sourceAnswered(mixed $data): bool

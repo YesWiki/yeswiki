@@ -67,6 +67,7 @@ class AdminImportersAction extends YesWikiAction implements RegisteredAction
 
         $message = null;
         $syncOutput = null;
+        $syncFailed = false;
         $syncedSourceId = null;
 
         $delete = (string)$request->request->get('delete', '');
@@ -83,7 +84,7 @@ class AdminImportersAction extends YesWikiAction implements RegisteredAction
             $syncedSourceId = $syncSource;
 
             set_time_limit(0);
-            $syncOutput = $importerManager->syncByHand($syncedSourceId, $dataSources[$syncedSourceId])['log'];
+            ['log' => $syncOutput, 'failed' => $syncFailed] = $importerManager->syncByHand($syncedSourceId, $dataSources[$syncedSourceId]);
         } elseif (!empty($importer)) {
             $sourceOptions = $importerManager->collectSourceOptionsFromInput($importer, $importerFields, $request->request->all());
             $id = (string)($request->request->get('id') ?: $this->newSourceId($importer, $sourceOptions, $dataSources));
@@ -111,6 +112,7 @@ class AdminImportersAction extends YesWikiAction implements RegisteredAction
             'dataSourcesJson' => json_encode($editableDataSources, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP),
             'message' => $message,
             'syncOutput' => $syncOutput,
+            'syncFailed' => $syncFailed,
             'syncedSourceId' => $syncedSourceId,
         ]);
     }

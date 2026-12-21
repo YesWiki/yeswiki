@@ -47,7 +47,7 @@
     </tr>
     {% if syncedSourceId == id %}
     <tr>
-      <td colspan="4"><pre>{{ syncOutput }}</pre></td>
+      <td colspan="4"><pre class="yw-alert yw-alert--{{ syncFailed ? 'danger' : 'success' }}">{{ syncOutput }}</pre></td>
     </tr>
     {% endif %}
     {% if lastSync[id].last is not null and syncedSourceId != id %}

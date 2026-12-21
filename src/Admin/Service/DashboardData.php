@@ -117,15 +117,19 @@ class DashboardData
     }
 
     /**
-     * Every page by first letter, capped.
+     * Every page the reader may read, by first letter, capped.
      *
      * @return array{letters: array<string, list<array{tag: string, url: string}>>, total: int, shown: int}
      */
     public function pageIndex(): array
     {
+        $readable = $this->aclService->readableFilter();
         $rows = $this->dbService->loadAll(
             'SELECT tag FROM' . $this->dbService->prefixTable('pages')
-            . "WHERE latest = 'Y' AND parent = '' ORDER BY tag"
+            . "WHERE latest = 'Y' AND parent = ''"
+            . ($readable->isEmpty() ? '' : ' AND ' . $readable->sql)
+            . ' ORDER BY tag',
+            $readable->params
         );
 
         $letters = [];
@@ -147,19 +151,21 @@ class DashboardData
     }
 
     /**
-     * The remote wikis this one has imported Content from, grouped by origin.
+     * The remote sites the Content the reader may read was imported from, grouped by origin.
      *
      * @return list<array{origin: string, total: int, lastImport: string, entries: list<array{tag: string, source: string, time: string}>}>
      */
     public function sources(): array
     {
+        $readable = $this->aclService->readableTagFilter('t.resource');
         $rows = $this->dbService->loadAll(
             "SELECT t.resource AS tag, t.value AS source, p.{$this->dbService->quoteIdentifier('time')} AS time
              FROM {$this->dbService->prefixTable('triples')} t
              INNER JOIN {$this->dbService->prefixTable('pages')} p ON p.tag = t.resource AND p.latest = 'Y'
-             WHERE t.property = ?
-             ORDER BY t.value",
-            [TripleStore::SOURCE_URL_URI]
+             WHERE t.property = ?"
+            . ($readable->isEmpty() ? '' : ' AND ' . $readable->sql)
+            . ' ORDER BY t.value',
+            [TripleStore::SOURCE_URL_URI, ...$readable->params]
         );
 
         $grouped = [];
@@ -247,11 +253,7 @@ class DashboardData
         return $readable;
     }
 
-    /**
-     * The site a source_url comes from: its host, plus the base path when the imported resource is named in the query string rather than in the path.
-     *
-     * A YesWiki names its pages in the query (`https://lab.example.org/ecto/?PageTag`), so everything before the "?" is the wiki itself and has to stay in the key, or two wikis hosted side by side would be read as one source. A blog names its articles in the path (`https://framablog.org/2026/09/01/titre/`), so keeping the path would file each imported article under a source of its own.
-     */
+    /** The site a source_url comes from: its host, plus the base path when the query string names the imported resource. */
     public static function originOf(string $sourceUrl): string
     {
         $parts = parse_url($sourceUrl);

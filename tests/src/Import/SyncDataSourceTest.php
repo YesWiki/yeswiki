@@ -3,6 +3,7 @@
 namespace YesWiki\Test\Import;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Clock\MockClock;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
@@ -24,7 +25,10 @@ use YesWiki\Import\Message\SyncDataSourceHandler;
 use YesWiki\Import\Scheduler\ImportSchedule;
 use YesWiki\Import\Service\Importer;
 use YesWiki\Import\Service\ImporterManager;
+use YesWiki\Import\Service\RssImporter;
 use YesWiki\Import\Service\SyncLog;
+use YesWiki\Import\Service\YesWikiListImporter;
+use YesWiki\Import\Service\YesWikiToYesWikiImporter;
 use YesWiki\Kernel\Queue\ProvidesSchedule;
 use YesWiki\Kernel\Queue\RetryPolicy;
 use YesWiki\Kernel\Queue\ScheduledTask;
@@ -314,6 +318,43 @@ class SyncDataSourceTest extends YesWikiTestCase
         } catch (\RuntimeException $failed) {
             $this->assertMatchesRegularExpression('/^boom .*\d+\.\d{2}s/', $failed->getMessage(), 'the importer\'s message, then the elapsed time');
             $this->assertSame($boom, $failed->getPrevious());
+        }
+    }
+
+    /** @return array<string, array{0: class-string<RssImporter|YesWikiListImporter|YesWikiToYesWikiImporter>}> */
+    public static function remoteImporters(): array
+    {
+        return [
+            'a feed' => [RssImporter::class],
+            'a list' => [YesWikiListImporter::class],
+            'a form' => [YesWikiToYesWikiImporter::class],
+        ];
+    }
+
+    /**
+     * A remote site that is down must not read as one that emptied itself: a mirror would delete every entry.
+     *
+     * @param class-string<RssImporter|YesWikiListImporter|YesWikiToYesWikiImporter> $class
+     */
+    #[DataProvider('remoteImporters')]
+    public function testASourceThatCannotBeReachedIsAFailure(string $class): void
+    {
+        $services = $this->getWiki()->services;
+        $params = new ParameterBag(['dataSources' => ['down' => [
+            'url' => 'http://127.0.0.1:1/?api/forms/7/entries',
+            'listId' => 'ListeNeverWritten',
+            'formId' => '999999',
+            'syncMode' => 'source_of_truth',
+        ]]]);
+        $importer = new $class('down', $params, $services, $services->get(EntryManager::class), $services->get(ImporterManager::class), $services->get(FormManager::class), $services->get(ListManager::class));
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('127.0.0.1:1');
+        ob_start();
+        try {
+            $importer->getData();
+        } finally {
+            ob_end_clean();
         }
     }
 
