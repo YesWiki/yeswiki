@@ -8,6 +8,7 @@ namespace YesWiki\Core\Commands;
 use Symfony\Component\Console\Application;
 use YesWiki\Core\YesWikiLoader;
 use YesWiki\Files\Service\LocalFiles;
+use YesWiki\Kernel\Service\CacheClearer;
 use YesWiki\Kernel\Service\CliOwnership;
 use YesWiki\Kernel\Command\RunsOutsideAnInstance;
 use YesWiki\Kernel\Service\ConfigurationFileProvider;
@@ -62,6 +63,9 @@ if ($insideAnInstance) {
     $_SERVER['REQUEST_METHOD'] = 'GET';
     $_GET['wiki'] = $rootPage;
 
+    if (in_array($_SERVER['argv'][1] ?? '', ['cache:clear', 'migrate'], true)) {
+        (new CacheClearer())->clear([CacheClearer::CONTAINER], YESWIKI_INSTANCE_DIR);
+    }
     try {
         $wiki = YesWikiLoader::getWiki();
     } catch (\Throwable $bootFailure) {

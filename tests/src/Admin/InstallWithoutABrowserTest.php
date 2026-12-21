@@ -30,20 +30,7 @@ class InstallWithoutABrowserTest extends YesWikiTestCase
 
     private function removeInstance(string $dir): void
     {
-        foreach (['private', 'cache', 'custom', 'files', 'src/assets', 'src'] as $folder) {
-            foreach (glob($dir . '/' . $folder . '/*') ?: [] as $file) {
-                if (is_file($file)) {
-                    @unlink($file);
-                }
-            }
-            @rmdir($dir . '/' . $folder);
-        }
-        foreach (glob($dir . '/*') ?: [] as $file) {
-            if (is_file($file)) {
-                @unlink($file);
-            }
-        }
-        @rmdir($dir);
+        (new \Symfony\Component\Filesystem\Filesystem())->remove($dir);
     }
 
     /**
@@ -77,6 +64,36 @@ class InstallWithoutABrowserTest extends YesWikiTestCase
         exec($command, $out, $status);
 
         return ['status' => $status, 'out' => implode("\n", $out)];
+    }
+
+    /** Pulled code can change a constructor the cached container still calls the old way, and these two commands are the way out. */
+    public function testAContainerThePulledCodeBrokeStopsNeitherCacheClearNorMigrate(): void
+    {
+        $dir = $this->instanceDir();
+        mkdir($dir, 0o755, true);
+
+        try {
+            $installed = $this->install($dir, ['--driver=sqlite', '--base-url=http://stale.test/?', '--admin-name=WikiAdmin', '--admin-email=admin@example.tld', '--admin-password=InstalledFromTheTerminal']);
+            $this->assertSame(0, $installed['status'], $installed['out']);
+
+            foreach (['cache:clear', 'migrate'] as $command) {
+                $this->assertSame(0, $this->console($dir, 'list', [])['status']);
+                $containers = glob($dir . '/cache/container/*/*/Container*/*Container.php') ?: [];
+                $this->assertNotSame([], $containers);
+                foreach ($containers as $container) {
+                    $code = (string)file_get_contents($container);
+                    $stale = (string)preg_replace('/function getPageManagerService\([^)]*\)\s*\{/', "$0 throw new \\TypeError('stale container');", $code);
+                    $this->assertNotSame($code, $stale);
+                    file_put_contents($container, $stale);
+                }
+                $this->assertStringContainsString('stale container', $this->console($dir, 'list', [])['out'], 'the premise: the wiki no longer boots');
+
+                $result = $this->console($dir, $command, []);
+                $this->assertSame(0, $result['status'], $result['out']);
+            }
+        } finally {
+            $this->removeInstance($dir);
+        }
     }
 
     public function testACompleteWikiInstallsFromTheTerminal(): void
