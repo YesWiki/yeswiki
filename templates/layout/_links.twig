@@ -1,0 +1,8 @@
+{# The entries of a menu inside a list that already has some: `link_class` and `heading_class` are that list's own. #}
+{% for link in links %}
+  {% if link.href %}
+    <li><a class="{{ link_class|default('') }}" href="{{ link.href }}"{{ link.missing ? ' data-missing-tag="true"' : '' }}>{{ link.icon ? link.icon|raw : icon('link') }} <span>{{ link.label }}</span></a></li>
+  {% else %}
+    <li class="{{ heading_class }}">{{ link.label }}</li>
+  {% endif %}
+{% endfor %}

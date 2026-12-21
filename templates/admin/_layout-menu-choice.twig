@@ -1,0 +1,11 @@
+{# Which menu a placement of the chrome draws, then its entries, which follow the choice. #}
+{% set follows %}data-yw-layout-menu hx-get="{{ url({ tag: 'admin/layout/menu', params: { placement: placement } }) }}" hx-trigger="change" hx-target="#yw-layout-{{ placement }}-entries" hx-swap="outerHTML"{% endset %}
+<div class="yw-form-group">
+  <label class="yw-form-label" for="yw-layout-{{ placement }}-menu">{{ _t('ADMIN_LAYOUT_MENU') }}</label>
+  <div class="yw-toolbar">
+    {{ include('@core/admin/_layout-menu-select.twig', { attributes: follows }) }}
+    <a class="yw-btn" href="{{ url({ tag: 'admin/menus', params: { new: 1 } }) }}">{{ icon('plus') }} {{ _t('ADMIN_MENUS_CREATE') }}</a>
+  </div>
+</div>
+
+{{ include('@core/admin/_layout-menu.twig') }}

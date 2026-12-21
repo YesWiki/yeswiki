@@ -22,9 +22,11 @@
   {
     items: [
       { route: 'dashboard',          icon: 'home',    label: _t('DASHBOARD_TITLE'), for: 'members' },
+      { route: 'doc',                icon: 'help',    label: _t('DASHBOARD_DOC') },
       { route: 'dashboard/activity', icon: 'history', label: _t('DASHBOARD_LIFE') }
     ]
   },
+  { items: [], links: rail_links() },
   {
     label: _t('DASHBOARD_ADMIN_CONTENT'),
     items: [
@@ -85,11 +87,6 @@
       { route: 'admin/jobs',   icon: 'clock',        label: _t('DASHBOARD_ADMIN_JOBS'), count: queue_broken|default(0) },
       { route: 'admin/logs',   icon: 'list-details', label: _t('DASHBOARD_ADMIN_LOGS') }
     ]
-  },
-  {
-    items: [
-      { route: 'doc', icon: 'help', label: _t('DASHBOARD_DOC') }
-    ]
   }
 ]|filter(section => section.scope|default('wiki') == shell_scope) %}
 
@@ -134,7 +131,12 @@
     <summary>{{ icon('menu-2') }} {{ here.label }}</summary>
     {% for section in sections %}
       {% set items = section.items|filter(item => allowed[item.for ?? section.for ?? 'everyone']) %}
-      {% if items is empty %}
+      {% if section.links|default([]) is not empty %}
+        <ul class="yw-dashboard__nav">
+          <li class="yw-dashboard__subheading">{{ _t('DASHBOARD_SHORTCUTS') }}</li>
+          {{ include('@core/layout/_links.twig', { links: section.links, link_class: 'yw-dashboard__link', heading_class: 'yw-dashboard__subheading' }) }}
+        </ul>
+      {% elseif items is empty %}
       {% elseif section.label is not defined %}
         {{ _self.entries(items, here) }}
       {% else %}

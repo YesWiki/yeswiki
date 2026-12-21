@@ -103,10 +103,13 @@ test('a page just opened has nothing to undo, and an undone move keeps the previ
   await page.goto('/?PagePrincipale/edit')
   const frame = page.locator('.vditor-wysiwyg .yw-component__frame')
   const dressed = () =>
-    frame.evaluate((element: HTMLIFrameElement) => [
-      element.style.height !== '',
-      getComputedStyle(element.contentDocument!.body).backgroundColor,
-    ])
+    frame.evaluate((element: HTMLIFrameElement) => {
+      const body = element.contentDocument?.body
+      return [
+        element.style.height !== '',
+        body && getComputedStyle(body).backgroundColor,
+      ]
+    })
   await expect.poll(dressed).toEqual([true, 'rgba(0, 0, 0, 0)'])
   await expect(toolbarButton(page, 'undo')).toHaveClass(/vditor-menu--disabled/)
 

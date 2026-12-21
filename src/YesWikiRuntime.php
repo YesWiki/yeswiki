@@ -577,6 +577,7 @@ class YesWikiRuntime
         $globals = [$_GET, $_POST, $_COOKIE, $_REQUEST, $_FILES, $_SERVER];
         $tagBefore = (string)$this->service(PageContext::class)->getTag();
         $methodBefore = (string)$this->service(PageContext::class)->getRawMethod();
+        $languageBefore = $this->service(LanguageService::class)->preferredLanguage();
         [$_GET, $_POST, $_COOKIE, $_REQUEST, $_FILES] = [['wiki' => $route] + $query, [], [], $query, []];
         $this->followStoredSettings();
         $_SERVER = $this->serverOfAVisit($route, $query);
@@ -614,6 +615,7 @@ class YesWikiRuntime
             $this->service(CurrentRequest::class)->replace($this->request);
             $this->service(PageContext::class)->setTag($tagBefore);
             $this->service(PageContext::class)->setMethod($methodBefore);
+            $this->service(LanguageService::class)->serveIn($languageBefore);
         }
     }
 

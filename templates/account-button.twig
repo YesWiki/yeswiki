@@ -22,6 +22,7 @@
                         {% if to_decide > 0 %}<span class="yw-dashboard__count" title="{{ _t('ACCOUNT_TO_DECIDE', { count: to_decide }) }}">{{ to_decide }}</span>{% endif %}
                     </a>
                 </li>
+                {{ include('@core/layout/_links.twig', { links: account_links(), heading_class: 'yw-dropdown__heading' }) }}
                 <li><a href="{{ signedUrl(url({ tag: 'user/logout' })) }}">{{ icon('logout') }} {{ _t('LOGIN_LOGOUT') }}</a></li>
             </ul>
         </div>

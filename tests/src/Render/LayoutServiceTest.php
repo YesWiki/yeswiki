@@ -202,6 +202,42 @@ class LayoutServiceTest extends YesWikiTestCase
         $this->assertTrue($draft->accountButton);
     }
 
+    /** Entries typed for another menu than the one chosen are never drawn, nor saved, as the chosen one's. */
+    public function testWithoutEntriesTheChosenMenuIsDrawnAsItIsStored(): void
+    {
+        $menus = $this->getWiki()->services->get(\YesWiki\Content\Service\MenuManager::class);
+        $menus->create('Un autre menu', \YesWiki\Content\Service\MenuManager::nodesFromRows([['label' => 'Le forum', 'link' => 'LeForum']]), 'MenuChoisiTest');
+        try {
+            $draft = $this->service()->fromForm(['navbarMenu' => 'MenuChoisiTest', 'quickMenu' => ''], null, null);
+        } finally {
+            $menus->delete('MenuChoisiTest');
+        }
+
+        $this->assertSame(['Le forum'], array_column($draft->navbar, 'label'));
+        $this->assertSame([], $draft->quickMenu, 'no menu chosen, no menu drawn');
+    }
+
+    /** The account menu and the rail draw a menu as one flat list, without what this visitor may not open. */
+    public function testAddedLinksAreFlatAndFollowTheRightsOfTheVisitor(): void
+    {
+        $services = $this->getWiki()->services;
+        $menus = $services->get(\YesWiki\Content\Service\MenuManager::class);
+        $services->get(\YesWiki\Identity\Service\AuthenticationService::class)->logout();
+        $menus->create('Raccourcis', \YesWiki\Content\Service\MenuManager::nodesFromRows([
+            ['label' => 'Outils'],
+            ['label' => 'Chercher', 'link' => 'search', 'child' => 1],
+            ['label' => 'Réglages', 'link' => 'admin/config'],
+        ]), 'MenuChoisiTest');
+        try {
+            $links = $services->get(\YesWiki\Render\Service\MenuRenderer::class)->links('MenuChoisiTest');
+        } finally {
+            $menus->delete('MenuChoisiTest');
+        }
+
+        $this->assertSame(['Outils', 'Chercher'], array_column($links, 'label'), 'the settings are for admins');
+        $this->assertSame('', $links[0]['href'], 'a parent that leads nowhere is a heading');
+    }
+
     /** The per-page chrome override, which is the one thing here that reads the page. */
     public function testOnlyThePageBackedRolesCanBeOverridden(): void
     {

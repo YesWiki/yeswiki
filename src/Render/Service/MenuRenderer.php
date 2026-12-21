@@ -67,6 +67,21 @@ class MenuRenderer
     }
 
     /**
+     * A menu as one flat list, an entry followed by those under it, for a place that draws links of its own around them.
+     *
+     * @return list<array<string, mixed>> an entry with no `href` is a heading
+     */
+    public function links(string $menuTag): array
+    {
+        $links = [];
+        foreach ($this->entries($this->menuManager->getOne($menuTag)['nodes'] ?? [], true) as $entry) {
+            array_push($links, $entry, ...$entry['children']);
+        }
+
+        return $links;
+    }
+
+    /**
      * The nodes a visitor may see, each one told where it goes and whether it is the page they are on.
      *
      * @param list<MenuNode> $nodes

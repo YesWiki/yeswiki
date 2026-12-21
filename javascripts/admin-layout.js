@@ -63,3 +63,18 @@ ywInitEach('input[name="layout_header_position"]', (choice) => {
   apply()
   choice.addEventListener('change', apply)
 })
+
+/** The two placements never draw the same menu: what one has chosen, the other cannot. */
+ywInitEach('[data-yw-layout-menu]', (choice) => {
+  const apply = () => {
+    const other = [...document.querySelectorAll('[data-yw-layout-menu]')].find(
+      (select) => select !== choice,
+    )
+    if (!other) return
+    ;[...other.options].forEach((option) => {
+      option.disabled = option.value !== '' && option.value === choice.value
+    })
+  }
+  apply()
+  choice.addEventListener('change', apply)
+})

@@ -1,0 +1,7 @@
+{# The entries of the menu a placement draws, as the Layout screen edits them. `rows_of` says which menu the posted rows belong to. #}
+<div id="yw-layout-{{ placement }}-entries">
+  <input type="hidden" name="{{ placement }}_rows_of" value="{{ menu }}">
+  {% if menu %}
+    {{ include('@core/menu/editor.twig', { name: placement, rows: rows }) }}
+  {% endif %}
+</div>

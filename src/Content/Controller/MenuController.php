@@ -51,7 +51,7 @@ class MenuController extends YesWikiController
             return new RedirectResponse($this->getService(UrlFormatter::class)->href('', 'admin/menus', $back, false));
         }
 
-        $chrome = $this->chromeMenus();
+        $chrome = $this->getService(LayoutService::class)->menusInUse();
 
         $editing = $request->query->getString('menu');
         $rows = [];
@@ -137,20 +137,12 @@ class MenuController extends YesWikiController
         return $rows;
     }
 
-    /** @return list<string> the menus the navbar and the quick access bar draw */
-    private function chromeMenus(): array
-    {
-        $layout = $this->getService(LayoutService::class);
-
-        return array_values(array_filter([$layout->navbar(), $layout->quickMenu()]));
-    }
-
     /** Move one menu to the trash, unless the wiki's chrome draws it. */
     private function delete(string $tag): void
     {
         try {
             $this->getService(CsrfTokenChecker::class)->checkToken('main', 'POST', 'csrf-token', false);
-            if (in_array($tag, $this->chromeMenus(), true)) {
+            if (in_array($tag, $this->getService(LayoutService::class)->menusInUse(), true)) {
                 throw new \Exception(_t('ADMIN_MENUS_CHROME_HINT'));
             }
             if (!$this->getService(AclService::class)->hasAccess('write', $tag)) {

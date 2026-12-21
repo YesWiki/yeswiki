@@ -394,3 +394,30 @@ test('the form picker at the bottom of the rail shows every form in the rail its
   await last.scrollIntoViewIfNeeded()
   await expect(last).toBeInViewport({ ratio: 1 })
 })
+
+test('a setting changed the instant the panel shows is not lost', async ({
+  page,
+}) => {
+  await login(page, ADMIN_USERNAME, ADMIN_PASSWORD)
+  await openEditorWith(page, '{{entrylist id="2" template="card"}}')
+  await page.evaluate((panel) => {
+    const seen = new MutationObserver(() => {
+      const nb = [
+        ...document.querySelectorAll<HTMLInputElement>(
+          `${panel} .yw-form-group.number input[name="v[nb]"]`,
+        ),
+      ].at(-1)
+      if (!nb) return
+      seen.disconnect()
+      nb.value = '3'
+      nb.dispatchEvent(new Event('input', { bubbles: true }))
+      nb.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    seen.observe(document.querySelector(panel), {
+      childList: true,
+      subtree: true,
+    })
+  }, PANEL)
+  await components(page).first().click()
+  await expect.poll(() => editorText(page)).toContain('nb="3"')
+})

@@ -127,6 +127,22 @@ class MenuManager implements CachesTheDatabase
     }
 
     /**
+     * The rows an editor opens a menu with, in the language it was written in.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function rowsToEdit(string $tag): array
+    {
+        return self::rowsOf(self::nodesOf($this->getUntranslated($tag) ?? []));
+    }
+
+    /** Leave a menu the chrome draws to the admins. */
+    public function reserveForAdmins(string $tag): void
+    {
+        $this->aclService->save($tag, 'write', self::CHROME_WRITE_ACL);
+    }
+
+    /**
      * The flat rows an editor posts, as the two-level tree they describe.
      *
      * The editor is a list, because that is what dragging rows around is; the nesting is one flag
@@ -240,7 +256,7 @@ class MenuManager implements CachesTheDatabase
         unset($this->cache[$tag]);
 
         if ($chrome) {
-            $this->aclService->save($tag, 'write', self::CHROME_WRITE_ACL);
+            $this->reserveForAdmins($tag);
         }
 
         return $tag;

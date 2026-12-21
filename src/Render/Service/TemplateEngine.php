@@ -448,6 +448,10 @@ class TemplateEngine
             fn (string $role) => $this->container->get(LayoutService::class)->pageFor($role)
         );
 
+        $this->addTwigHelper('account_links', fn () => $this->container->get(MenuRenderer::class)->links($this->container->get(LayoutService::class)->accountMenu()));
+
+        $this->addTwigHelper('rail_links', fn () => $this->container->get(MenuRenderer::class)->links($this->container->get(LayoutService::class)->railMenu()));
+
         $this->addTwigHelper('layout_position', fn (string $part) => $this->layoutPosition($part));
 
         $this->addTwigHelper('layout_tools', fn () => $this->renderViewerTools());

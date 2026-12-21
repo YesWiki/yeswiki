@@ -31,9 +31,6 @@ class SignInCommandsTest extends YesWikiTestCase
         parent::setUp();
         $this->configFileWas = getenv('YESWIKI_CONFIG_FILE');
         putenv('YESWIKI_CONFIG_FILE');
-        if (!is_file(YESWIKI_INSTANCE_DIR . '/yeswiki.config.php')) {
-            $this->markTestSkipped('this wiki runs on another configuration file, so its settings are not stored in the database');
-        }
         $settings = self::getWiki()->services->get(WikiSettings::class);
         $settings->startNewRequest();
         $this->storedWas = $settings->all();

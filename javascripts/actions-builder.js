@@ -94,6 +94,7 @@ const rail = {
     })
   },
 
+  /** Asks the server for the settings; `settle:0ms` has the form listening as soon as it shows, or a change made at once is lost. */
   load(params) {
     const element = panel()
     const host = element.querySelector('[data-ab-settings-host]')
@@ -105,7 +106,7 @@ const rail = {
     window.htmx.ajax('GET', element.dataset.abSettingsUrl, {
       source: host,
       target: host,
-      swap: 'innerHTML',
+      swap: 'innerHTML settle:0ms',
       values: {
         ...params,
         session: this.session,

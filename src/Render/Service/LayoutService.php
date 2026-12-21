@@ -30,6 +30,9 @@ class LayoutService
      */
     public const NAVBAR = 'layout_navbar';
     public const QUICK_MENU = 'layout_quick_menu';
+    /** The menus added to the account button's own entries, and to the back office's rail. */
+    public const ACCOUNT_MENU = 'layout_account_menu';
+    public const RAIL_MENU = 'layout_rail_menu';
     public const NAVBAR_ICONS = 'layout_navbar_icons';
     public const NAVBAR_LABELS = 'layout_navbar_labels';
     public const NAVBAR_DROPDOWN = 'layout_navbar_dropdown';
@@ -158,6 +161,24 @@ class LayoutService
         return $this->string(self::QUICK_MENU);
     }
 
+    /** The tag of the menu drawn between "my account" and "sign out". */
+    public function accountMenu(): string
+    {
+        return $this->string(self::ACCOUNT_MENU);
+    }
+
+    /** The tag of the menu the back office's rail draws as shortcuts. */
+    public function railMenu(): string
+    {
+        return $this->string(self::RAIL_MENU);
+    }
+
+    /** @return list<string> every menu a placement draws */
+    public function menusInUse(): array
+    {
+        return array_values(array_filter([$this->navbar(), $this->quickMenu(), $this->accountMenu(), $this->railMenu()]));
+    }
+
     /**
      * How a placement draws its menu: icons, labels, dropdowns.
      *
@@ -284,11 +305,11 @@ class LayoutService
     /**
      * The chrome a posted form describes -- what Save would write, without writing it.
      *
-     * @param array{title?: string, logo?: string, brand?: string, account?: bool, height?: mixed, navbarPosition?: string, headerPosition?: string, navbarFlags?: array<string, bool>, quickMenuFlags?: array<string, bool>} $brand
-     * @param list<array<string, mixed>>                                                                                                                                                                                      $navbar
-     * @param list<array<string, mixed>>                                                                                                                                                                                      $quickMenu
+     * @param array{title?: string, logo?: string, brand?: string, account?: bool, height?: mixed, navbarPosition?: string, headerPosition?: string, navbarMenu?: string, quickMenu?: string, accountMenu?: string, railMenu?: string, navbarFlags?: array<string, bool>, quickMenuFlags?: array<string, bool>} $brand
+     * @param list<array<string, mixed>>|null                                                                                                                                                                                                                                                                   $navbar    the entries typed, null for the ones the chosen menu holds
+     * @param list<array<string, mixed>>|null                                                                                                                                                                                                                                                                   $quickMenu
      */
-    public function fromForm(array $brand, array $navbar, array $quickMenu): LayoutChrome
+    public function fromForm(array $brand, ?array $navbar, ?array $quickMenu): LayoutChrome
     {
         $title = trim((string)($brand['title'] ?? ''));
         $mode = (string)($brand['brand'] ?? 'text');
@@ -302,8 +323,8 @@ class LayoutService
             $title !== '' ? $title : $this->string('yeswiki_name'),
             $logo,
             $mode,
-            MenuManager::nodesFromRows($navbar),
-            MenuManager::nodesFromRows($quickMenu),
+            $navbar === null ? $this->menuNodes($brand['navbarMenu'] ?? '') : MenuManager::nodesFromRows($navbar),
+            $quickMenu === null ? $this->menuNodes($brand['quickMenu'] ?? '') : MenuManager::nodesFromRows($quickMenu),
             $this->flagsFrom($brand['navbarFlags'] ?? null, self::NAVBAR_ICONS, self::NAVBAR_LABELS, self::NAVBAR_DROPDOWN),
             $this->flagsFrom($brand['quickMenuFlags'] ?? null, self::QUICK_MENU_ICONS, self::QUICK_MENU_LABELS, self::QUICK_MENU_DROPDOWN),
             (bool)($brand['account'] ?? false),
@@ -320,16 +341,19 @@ class LayoutService
      * The menus are Content, so this is two kinds of write rather than one, and they are ordered:
      * the rows are saved first, and configuration is only pointed at a menu that exists.
      *
-     * @param array{title?: string, logo?: string, brand?: string, account?: bool, height?: mixed, navbarPosition?: string, headerPosition?: string, navbarFlags?: array<string, bool>, quickMenuFlags?: array<string, bool>} $brand
-     * @param list<array<string, mixed>>                                                                                                                                                                                      $navbar
-     * @param list<array<string, mixed>>                                                                                                                                                                                      $quickMenu
+     * @param array{title?: string, logo?: string, brand?: string, account?: bool, height?: mixed, navbarPosition?: string, headerPosition?: string, navbarMenu?: string, quickMenu?: string, accountMenu?: string, railMenu?: string, navbarFlags?: array<string, bool>, quickMenuFlags?: array<string, bool>} $brand
+     * @param list<array<string, mixed>>|null                                                                                                                                                                                                                                                                   $navbar    the entries typed, null for the ones the chosen menu holds
+     * @param list<array<string, mixed>>|null                                                                                                                                                                                                                                                                   $quickMenu
      */
-    public function save(array $brand, array $navbar, array $quickMenu): void
+    public function save(array $brand, ?array $navbar, ?array $quickMenu): void
     {
         $chrome = $this->fromForm($brand, $navbar, $quickMenu);
 
-        $navbarTag = $this->writeChromeMenu($this->navbar(), _t('LAYOUT_NAVBAR_MENU_TITLE'), $chrome->navbar);
-        $quickTag = $this->writeChromeMenu($this->quickMenu(), _t('LAYOUT_QUICK_MENU_TITLE'), $chrome->quickMenu);
+        $navbarTag = $this->placeMenu($brand['navbarMenu'] ?? null, $this->navbar(), _t('LAYOUT_NAVBAR_MENU_TITLE'), $navbar === null ? null : $chrome->navbar);
+        $quickTag = $this->placeMenu($brand['quickMenu'] ?? null, $this->quickMenu(), _t('LAYOUT_QUICK_MENU_TITLE'), $quickMenu === null ? null : $chrome->quickMenu);
+
+        $accountTag = $this->placeMenu($brand['accountMenu'] ?? $this->accountMenu(), $this->accountMenu());
+        $railTag = $this->placeMenu($brand['railMenu'] ?? $this->railMenu(), $this->railMenu());
 
         $config = $this->configurationService->getConfiguration(ConfigurationFileProvider::getConfigFileFromEnv());
         $config->load();
@@ -343,6 +367,8 @@ class LayoutService
         $config[self::HEADER_POSITION] = $this->oneOf((string)($brand['headerPosition'] ?? ''), self::HEADER_POSITIONS);
         $config[self::NAVBAR] = $navbarTag;
         $config[self::QUICK_MENU] = $quickTag;
+        $config[self::ACCOUNT_MENU] = $accountTag;
+        $config[self::RAIL_MENU] = $railTag;
         $config[self::NAVBAR_ICONS] = $chrome->navbarFlags['showicons'];
         $config[self::NAVBAR_LABELS] = $chrome->navbarFlags['showlabels'];
         $config[self::NAVBAR_DROPDOWN] = $chrome->navbarFlags['showdropdown'];
@@ -364,21 +390,34 @@ class LayoutService
     }
 
     /**
-     * Write one of the two chrome menus, making the row the first time a wiki saves its layout.
+     * Give a placement the menu chosen for it, with the entries typed for that menu; no choice keeps its menu, or makes one.
      *
-     * @param list<MenuNode> $nodes
+     * @param list<MenuNode>|null $nodes null leaves the entries as they are
      *
-     * @return string the tag configuration should name
+     * @return string the tag configuration should name, empty for no menu
      */
-    private function writeChromeMenu(string $tag, string $title, array $nodes): string
+    private function placeMenu(?string $chosen, string $current, string $title = '', ?array $nodes = null): string
     {
-        if ($tag !== '' && $this->menuManager->isMenu($tag)) {
-            $this->menuManager->update($tag, $title, $nodes);
+        if ($chosen === '') {
+            return '';
+        }
+        $tag = $chosen ?? $current;
+        $stored = $this->menuManager->getUntranslated($tag);
+        if ($stored === null) {
+            if ($chosen !== null) {
+                throw new \Exception(_t('ADMIN_LAYOUT_MENU_GONE', ['menu' => $chosen]));
+            }
 
-            return $tag;
+            return $this->menuManager->create($title, $nodes ?? [], $tag !== '' ? $tag : null, true);
+        }
+        if ($nodes !== null) {
+            $this->menuManager->update($tag, $stored['title'], $nodes);
+        }
+        if ($tag !== $current) {
+            $this->menuManager->reserveForAdmins($tag);
         }
 
-        return $this->menuManager->create($title, $nodes, $tag !== '' ? $tag : null, true);
+        return $tag;
     }
 
     /**

@@ -11,7 +11,7 @@ const home = (process.env.YESWIKI_BASE_URL ?? 'http://localhost/').replace(
 )
 
 test.beforeEach(async ({ page }) => {
-  resetEnv()
+  resetEnv({ workers: 2 })
   await login(page, ADMIN_USERNAME, ADMIN_PASSWORD)
   await page.goto('/?admin/imports')
   await expect(page).toHaveURL(/dashboard\/sources/)

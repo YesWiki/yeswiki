@@ -357,6 +357,12 @@ réglages, et un lien vers l'éditeur de chacune des trois pages.
 Le menu du haut est une liste d'entrées, chacune avec un intitulé et un lien, que
 l'on ajoute et déplace dans l'écran _Mise en page_.
 
+- la liste **Menu affiché** choisit lequel des menus du wiki s'affiche en haut, et
+  de même pour l'accès rapide. « Aucun menu » laisse la place vide. Un menu choisi
+  ici ne peut plus être modifié que par les admins
+- deux autres menus peuvent recevoir des liens à vous, choisis dans la carte _Menu
+  du compte et tableau de bord_ : le menu qui s'ouvre sur votre avatar, et les
+  **raccourcis** à gauche du tableau de bord
 - une entrée sans lien devient un **menu déroulant** : son intitulé ouvre le menu
 - le bouton d'indentation range une entrée **sous celle du dessus**. Il n'y a
   qu'un seul niveau de sous-menu

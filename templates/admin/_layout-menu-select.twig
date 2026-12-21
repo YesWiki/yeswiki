@@ -1,0 +1,7 @@
+{# The menus one placement may draw, or none. #}
+<select class="yw-input" id="yw-layout-{{ placement }}-menu" name="{{ placement }}_menu" {{ attributes|default('')|raw }}>
+  <option value="">{{ _t('ADMIN_LAYOUT_MENU_NONE') }}</option>
+  {% for tag, title in menus %}
+    <option value="{{ tag }}"{{ tag == menu ? ' selected' : '' }}>{{ title }} ({{ tag }})</option>
+  {% endfor %}
+</select>

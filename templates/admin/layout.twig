@@ -103,7 +103,7 @@
       <h2>{{ _t('ADMIN_LAYOUT_NAVBAR') }}</h2>
       <p class="yw-layout__hint">{{ _t('ADMIN_LAYOUT_NAVBAR_HINT') }}</p>
 
-      {{ include('@core/menu/editor.twig', { name: 'navbar', rows: navbarRows }) }}
+      {{ include('@core/admin/_layout-menu-choice.twig', { placement: 'navbar', menu: navbarMenu, rows: navbarRows }) }}
 
       {{ include('@core/menu/flags.twig', { placement: 'navbar', flags: navbarFlags }) }}
     </section>
@@ -112,7 +112,7 @@
       <h2>{{ _t('ADMIN_LAYOUT_QUICK_MENU') }}</h2>
       <p class="yw-layout__hint">{{ _t('ADMIN_LAYOUT_QUICK_MENU_HINT') }}</p>
 
-      {{ include('@core/menu/editor.twig', { name: 'quick', rows: quickMenuRows }) }}
+      {{ include('@core/admin/_layout-menu-choice.twig', { placement: 'quick', menu: quickMenu, rows: quickMenuRows }) }}
 
       {{ include('@core/menu/flags.twig', { placement: 'quick', flags: quickMenuFlags }) }}
 
@@ -120,6 +120,21 @@
         <input type="checkbox" name="layout_account_button" {{ accountButton ? 'checked' : '' }}>
         {{ _t('ADMIN_LAYOUT_ACCOUNT_BUTTON') }}
       </label>
+    </section>
+
+    <section class="yw-dashboard__card">
+      <h2>{{ _t('ADMIN_LAYOUT_ADDED_MENUS') }}</h2>
+      <p class="yw-layout__hint">{{ _t('ADMIN_LAYOUT_ADDED_MENUS_HINT') }}</p>
+
+      {% for placement, menu in { account: accountMenu, rail: railMenu } %}
+        <div class="yw-form-group">
+          <label class="yw-form-label" for="yw-layout-{{ placement }}-menu">{{ _t('ADMIN_LAYOUT_MENU_' ~ placement|upper) }}</label>
+          {{ include('@core/admin/_layout-menu-select.twig') }}
+          <small class="yw-form-hint">{{ _t('ADMIN_LAYOUT_MENU_' ~ placement|upper ~ '_HINT') }}</small>
+        </div>
+      {% endfor %}
+
+      <a class="yw-btn" href="{{ url({ tag: 'admin/menus' }) }}">{{ icon('pencil') }} {{ _t('ADMIN_LAYOUT_MENUS_EDIT') }}</a>
     </section>
 
     <div class="yw-layout__save">

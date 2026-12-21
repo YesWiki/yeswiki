@@ -255,7 +255,7 @@ class SiteExporter
     private function pagesWithActions(): array
     {
         $type = $this->dbService->quoteIdentifier('type');
-        $body = $this->dbService->quoteIdentifier('body');
+        $body = $this->dbService->jsonAsText('body');
         $rows = $this->dbService->loadAll(
             "SELECT tag FROM {$this->dbService->prefixTable('pages')} WHERE latest = 'Y' AND parent = '' AND {$type} IN ('', ?) AND {$body} LIKE ? ORDER BY tag",
             [PageType::PAGE, '%{{%']

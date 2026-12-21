@@ -140,16 +140,23 @@ class AdminController extends YesWikiController
             ];
         }
 
+        $menus = $this->getService(MenuManager::class);
+
         return $this->page('@core/admin/layout.twig', 'admin/layout', [
             'title' => $layout->ownTitle(),
             'fallbackTitle' => $layout->title(),
             'logo' => $layout->logo(),
             'brandModes' => LayoutService::BRAND_MODES,
             'brandMode' => $layout->brandMode(),
-            'navbarRows' => MenuManager::rowsOf($layout->menuNodes($layout->navbar())),
+            'menus' => $menus->readable(),
+            'navbarMenu' => $menus->isMenu($layout->navbar()) ? $layout->navbar() : '',
+            'navbarRows' => $menus->rowsToEdit($layout->navbar()),
             'navbarFlags' => $layout->navbarFlags(),
-            'quickMenuRows' => MenuManager::rowsOf($layout->menuNodes($layout->quickMenu())),
+            'quickMenu' => $menus->isMenu($layout->quickMenu()) ? $layout->quickMenu() : '',
+            'quickMenuRows' => $menus->rowsToEdit($layout->quickMenu()),
             'quickMenuFlags' => $layout->quickMenuFlags(),
+            'accountMenu' => $layout->accountMenu(),
+            'railMenu' => $layout->railMenu(),
             'accountButton' => $layout->hasAccountButton(),
             'navbarHeight' => $layout->navbarHeight(),
             'navbarHeightMin' => LayoutService::NAVBAR_HEIGHT_MIN,
@@ -161,6 +168,21 @@ class AdminController extends YesWikiController
             'pages' => $pages,
             'configWritable' => $layout->isConfigWritable(),
         ]);
+    }
+
+    /** The entries of the menu just chosen for a placement, for the Layout screen to edit in place. */
+    #[Route('/admin/layout/menu', methods: ['GET'], options: ['acl' => self::ADMIN_ACL])]
+    public function layoutMenu(): Response
+    {
+        $query = $this->getService(CurrentRequest::class)->get()->query;
+        $placement = $query->getString('placement') === 'quick' ? 'quick' : 'navbar';
+        $menu = $query->getString($placement . '_menu');
+
+        return new Response($this->render('@core/admin/_layout-menu.twig', [
+            'placement' => $placement,
+            'menu' => $menu,
+            'rows' => $this->getService(MenuManager::class)->rowsToEdit($menu),
+        ]));
     }
 
     /** One of the chrome pages that is still a page, written from the Layout screen. */
@@ -199,13 +221,10 @@ class AdminController extends YesWikiController
     /**
      * The three structures the Layout form describes, without deciding what to do with them.
      *
-     * @return array{0: array<string, mixed>, 1: list<array<string, mixed>>, 2: list<array<string, mixed>>}
+     * @return array{0: array<string, mixed>, 1: list<array<string, mixed>>|null, 2: list<array<string, mixed>>|null}
      */
     private function readLayoutForm(SymfonyRequest $request): array
     {
-        $navbar = array_values(array_filter($request->request->all('navbar'), 'is_array'));
-        $quickMenu = array_values(array_filter($request->request->all('quick'), 'is_array'));
-
         $brand = [
             'title' => (string)$request->request->get('layout_title', ''),
             'logo' => (string)$request->request->get('layout_logo', ''),
@@ -214,11 +233,31 @@ class AdminController extends YesWikiController
             'height' => $request->request->get('layout_navbar_height'),
             'navbarPosition' => (string)$request->request->get('layout_navbar_position', ''),
             'headerPosition' => (string)$request->request->get('layout_header_position', ''),
+            'navbarMenu' => $request->request->getString('navbar_menu'),
+            'quickMenu' => $request->request->getString('quick_menu'),
+            'accountMenu' => $request->request->getString('account_menu'),
+            'railMenu' => $request->request->getString('rail_menu'),
             'navbarFlags' => self::flagsPosted($request, 'navbar'),
             'quickMenuFlags' => self::flagsPosted($request, 'quick'),
         ];
 
-        return [$brand, $navbar, $quickMenu];
+        $quickMenu = $brand['quickMenu'] === $brand['navbarMenu'] ? null : self::rowsPosted($request, 'quick');
+
+        return [$brand, self::rowsPosted($request, 'navbar'), $quickMenu];
+    }
+
+    /**
+     * The entries one placement posted, null when they are not those of the menu it chose.
+     *
+     * @return list<array<string, mixed>>|null
+     */
+    private static function rowsPosted(SymfonyRequest $request, string $placement): ?array
+    {
+        $menu = $request->request->getString($placement . '_menu');
+
+        return $menu === '' || $menu !== $request->request->getString($placement . '_rows_of')
+            ? null
+            : array_values(array_filter($request->request->all($placement), 'is_array'));
     }
 
     /**

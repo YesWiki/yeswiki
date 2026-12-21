@@ -493,3 +493,102 @@ test('the indent button turns around, and links suggest pages', async ({
   await expect(link, 'picking a suggestion fills the field').toHaveValue(/Page/)
   await expect(topLevel.first()).toBeVisible()
 })
+
+test('each placement draws the menu chosen for it, or none', async ({
+  page,
+}) => {
+  await login(page, ADMIN_USERNAME, ADMIN_PASSWORD)
+  await page.goto('/?admin/layout')
+
+  const navbar = page.locator('select[name="navbar_menu"]')
+  const quick = page.locator('select[name="quick_menu"]')
+  await expect(navbar).toHaveValue('MenuNavigation')
+  await expect(
+    quick.locator('option[value="MenuNavigation"]'),
+    'one menu cannot fill both places',
+  ).toBeDisabled()
+
+  await navbar.selectOption('MenuAgenda')
+  const labels = page.locator(
+    '[data-yw-menu-rows="navbar"] input[name$="[label]"]',
+  )
+  await expect(page.locator('input[name="navbar_rows_of"]')).toHaveValue(
+    'MenuAgenda',
+  )
+  const first = await labels.first().inputValue()
+  await expect(page.locator('#yw-layout-chrome .yw-topnav')).toContainText(
+    first,
+  )
+  await labels.first().fill('Vue du mois')
+  await quick.selectOption('')
+  await expect(page.locator('[data-yw-menu-rows="quick"]')).toHaveCount(0)
+  await saveLayout(page)
+  await expect(page.locator(FLASH)).toContainText(/enregistr/i)
+  await expect(navbar).toHaveValue('MenuAgenda')
+  await expect(quick).toHaveValue('')
+
+  await page.goto('/?PagePrincipale')
+  await expect(page.locator('.yw-topnav')).toContainText('Vue du mois')
+  await expect(
+    page.locator('.yw-topnav-fast-access a[href$="?search"]'),
+  ).toHaveCount(0)
+  await expect(page.locator('.account-link')).toBeVisible()
+
+  await page.goto('/?admin/menus&menu=MenuNavigation')
+  await expect(page.locator('#yw-menu-title')).toHaveValue('Navigation')
+  await expect(
+    page.locator('[data-yw-menu-rows="entries"] input[value="Vue du mois"]'),
+    'the menu left behind keeps its own entries',
+  ).toHaveCount(0)
+
+  await page.goto('/?admin/layout')
+  await navbar.selectOption('MenuNavigation')
+  await expect(page.locator('input[name="navbar_rows_of"]')).toHaveValue(
+    'MenuNavigation',
+  )
+  await quick.selectOption('MenuAccesRapide')
+  await expect(page.locator('input[name="quick_rows_of"]')).toHaveValue(
+    'MenuAccesRapide',
+  )
+  await saveLayout(page)
+  await page.goto('/?PagePrincipale')
+  await expect(page.locator('.yw-topnav')).not.toContainText('Vue du mois')
+  await expect(
+    page.locator('.yw-topnav-fast-access a[href$="?search"]'),
+  ).toBeVisible()
+})
+
+test('a menu can be added to the account menu, and another to the rail', async ({
+  page,
+}) => {
+  await login(page, ADMIN_USERNAME, ADMIN_PASSWORD)
+  await page.goto('/?admin/layout')
+  await page.locator('select[name="account_menu"]').selectOption('MenuAgenda')
+  await page.locator('select[name="rail_menu"]').selectOption('MenuAnnuaire')
+  await saveLayout(page)
+  await expect(page.locator(FLASH)).toContainText(/enregistr/i)
+
+  const rail = page.locator('.yw-dashboard__sidebar')
+  await expect(rail).toContainText('Raccourcis')
+  await expect(rail.locator('a[href$="?TrombiAnnuaire"]')).toBeVisible()
+  await expect(rail.locator('a[href$="?admin/layout"]')).toBeVisible()
+
+  await page.goto('/?PagePrincipale')
+  await page.locator('#yw-topnav a.account-link').click()
+  const links = page.locator(
+    '#yw-topnav .yw-dropdown:has(a.account-link) .yw-dropdown__menu a',
+  )
+  await expect(links.first()).toHaveAttribute('href', /\?user$/)
+  await expect(links.filter({ hasText: 'Déconnexion' })).toHaveCount(1)
+  await expect(links.last()).toHaveAttribute('href', /user\/logout/)
+  await expect(
+    page.locator('#yw-topnav .yw-dropdown__menu a[href$="?VueActivite"]'),
+  ).toBeVisible()
+
+  await page.goto('/?admin/menus')
+  const inUse = page.locator('tr', { hasText: 'MenuAnnuaire' })
+  await expect(
+    inUse.getByRole('button', { name: /Supprimer/ }),
+    'a menu in use cannot be deleted',
+  ).toHaveCount(0)
+})
