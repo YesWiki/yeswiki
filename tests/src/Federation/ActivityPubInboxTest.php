@@ -5,6 +5,7 @@ namespace YesWiki\Test\Federation;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
+use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
@@ -22,6 +23,7 @@ use YesWiki\Files\Service\Storage;
 use YesWiki\Kernel\Service\KeyPairGenerator;
 use YesWiki\Kernel\Service\SsrfUrlValidator;
 use YesWiki\Kernel\Service\TripleStore;
+use YesWiki\Render\Service\PublicSite;
 
 require_once 'tests/YesWikiTestCase.php';
 require_once 'src/constants.php';
@@ -177,7 +179,6 @@ class ActivityPubInboxTest extends TestCase
         (new \ReflectionProperty($httpSignatureService, 'httpClient'))->setValue($httpSignatureService, $client);
 
         $activityPub = new ActivityPubService(
-            $params,
             $httpSignatureService,
             $semanticTransformer,
             $tripleStore,
@@ -186,6 +187,7 @@ class ActivityPubInboxTest extends TestCase
             new ActivityPubProfiles($container),
             new ActivityPubLog($params, new RecordingJournal()),
             $this->createStub(MessageBusInterface::class),
+            new PublicSite(new ParameterBag(['base_url' => 'https://us.example/?'])),
         );
 
         return new ActivityPubInbox($activityPub, $container, $httpSignatureService, $semanticTransformer, $tripleStore, new ActivityPubLog($params, new RecordingJournal()));

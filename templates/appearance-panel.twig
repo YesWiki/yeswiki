@@ -107,6 +107,19 @@
       </div>
     </fieldset>
 
+    {% for look, values in { rotate: ['left', 'right', 'left-lg', 'right-lg', 'up', 'down'], perspective: ['left', 'right', 'top', 'bottom'] } %}
+      {% set title = _t('EDITOR_APPEARANCE_' ~ look|upper) %}
+      <fieldset class="yw-appearance-panel__group" data-yw-for="text list component">
+        <legend>{{ title }}</legend>
+        <select class="yw-input" name="{{ look }}" aria-label="{{ title }}">
+          <option value="">{{ _t('EDITOR_APPEARANCE_NONE') }}</option>
+          {% for value in values %}
+            <option value="{{ value }}">{{ _t('EDITOR_APPEARANCE_' ~ look|upper ~ '_' ~ value|upper|replace({'-': '_'})) }}</option>
+          {% endfor %}
+        </select>
+      </fieldset>
+    {% endfor %}
+
     <fieldset class="yw-appearance-panel__group">
       <legend>{{ _t('EDITOR_APPEARANCE_CORNERS') }}</legend>
       <div class="yw-appearance-panel__choices">

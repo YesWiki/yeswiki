@@ -155,7 +155,7 @@ class HttpSignatureService
      *
      * @return string the actor the verified key belongs to
      */
-    public function verifySignature(Request $request, ?array $signer = null, ?string $target = null): string
+    public function verifySignature(Request $request, ?array $signer = null, ?string $target = null, ?string $host = null): string
     {
         $signatureHeader = $request->headers->get('Signature');
         if ($signatureHeader === null || $signatureHeader === '') {
@@ -189,6 +189,8 @@ class HttpSignatureService
         foreach (explode(' ', $sigConf['headers']) as $headerKey) {
             if ($headerKey === '(request-target)') {
                 $sigParts[] = sprintf('%s: %s %s', $headerKey, strtolower($request->getMethod()), $requestUri);
+            } elseif ($host !== null && strtolower($headerKey) === 'host') {
+                $sigParts[] = sprintf('%s: %s', $headerKey, $host);
             } else {
                 if (!$request->headers->has($headerKey)) {
                     throw new \Exception('Missing signature part: ' . $headerKey);

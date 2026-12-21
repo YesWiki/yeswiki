@@ -9,7 +9,7 @@ use YesWiki\Federation\Service\ActivityPubService;
 
 /**
  * Posts a prepared activity to one recipient, signed with the identity the message carries. A recipient that is gone stops
- * being a follower, a refusal is not tried again, any other failure throws to be retried.
+ * being a follower, a refusal is not tried again, any other failure throws to be retried, as does an entry the static site lacks.
  */
 #[AsMessageHandler]
 final class DeliverActivityHandler
@@ -27,6 +27,11 @@ final class DeliverActivityHandler
         $signer = $this->activityPub->signerFor($message->formId, $actorUri);
         if ($signer === null) {
             throw new UnrecoverableMessageHandlingException("The ActivityPub key of the form {$message->formId} is gone");
+        }
+
+        $missing = $this->activityPub->missingFromPublicSite($message->activityJson);
+        if ($missing !== null) {
+            throw new \RuntimeException("The static site does not serve {$missing} yet");
         }
 
         try {

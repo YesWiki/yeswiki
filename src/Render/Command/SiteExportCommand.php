@@ -8,6 +8,7 @@ use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
+use YesWiki\Render\Service\PublicSite;
 use YesWiki\Render\Service\SiteExporter;
 use YesWiki\Render\SiteExport\SiteExportException;
 
@@ -29,14 +30,14 @@ class SiteExportCommand extends Command
                 . 'The exit code is not 0 when a page could not be rendered; its last exported version then stays in place.'
             )
             ->addArgument('folder', InputArgument::REQUIRED, 'An empty folder, or the one of an earlier export')
-            ->addOption('url', null, InputOption::VALUE_REQUIRED, 'The public address of the exported site; without it there are no RSS feeds, no sitemap.xml and no QR codes', '');
+            ->addOption('url', null, InputOption::VALUE_REQUIRED, 'The public address of the exported site; by default the setting public_url; without either there are no RSS feeds, no sitemap.xml and no QR codes');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
         $folder = rtrim((string)$input->getArgument('folder'), '/');
         $folder = str_starts_with($folder, '/') ? $folder : getcwd() . '/' . $folder;
-        $url = rtrim((string)$input->getOption('url'), '/');
+        $url = rtrim((string)($input->getOption('url') ?? $this->services->get(PublicSite::class)->url()), '/');
         if ($url !== '' && preg_match('~^https?://[^/?#]+(/[^?#]*)?$~', $url) !== 1) {
             $output->writeln('<error>--url takes an address such as https://www.example.org</error>');
 

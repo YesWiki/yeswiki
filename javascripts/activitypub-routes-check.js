@@ -14,7 +14,6 @@ async function servesWikiJson(url, accept, isExpected) {
 /** Shows the warning when the web server does not pass WebFinger or the actor on to the wiki. */
 async function checkRoutes(alert) {
   const { webfinger, actor } = alert.dataset
-  if (new URL(actor).origin !== window.location.origin) return
   const results = {
     webfinger: await servesWikiJson(
       webfinger,

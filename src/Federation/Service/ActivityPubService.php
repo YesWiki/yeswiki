@@ -2,7 +2,6 @@
 
 namespace YesWiki\Federation\Service;
 
-use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
@@ -12,6 +11,7 @@ use YesWiki\Federation\Message\DeliverActivity;
 use YesWiki\Kernel\Service\SsrfUrlValidator;
 use YesWiki\Kernel\Service\TripleStore;
 use YesWiki\Kernel\Service\WikiUrls;
+use YesWiki\Render\Service\PublicSite;
 
 /** Each form as an ActivityPub actor: its profile, its key, who it follows and who follows it. */
 class ActivityPubService
@@ -22,7 +22,6 @@ class ActivityPubService
     protected HttpClientInterface $httpClient;
 
     public function __construct(
-        protected ParameterBagInterface $params,
         protected HttpSignatureService $httpSignatureService,
         protected SemanticTransformer $semanticTransformer,
         protected TripleStore $tripleStore,
@@ -31,6 +30,7 @@ class ActivityPubService
         protected ActivityPubProfiles $profiles,
         protected ActivityPubLog $log,
         protected MessageBusInterface $bus,
+        protected PublicSite $publicSite,
     ) {
         $this->httpClient = HttpClient::create();
     }
@@ -139,12 +139,21 @@ class ActivityPubService
     /** @param array<string, mixed> $form */
     public function getFormActorUri(array $form): string
     {
-        $baseUrl = $this->params->get('base_url');
-        $parsed = parse_url(is_string($baseUrl) ? $baseUrl : '');
+        $parsed = parse_url($this->publicSite->baseUrl());
         $scheme = is_array($parsed) ? ($parsed['scheme'] ?? 'https') : 'https';
         $host = is_array($parsed) ? ($parsed['host'] ?? '') : '';
 
         return $scheme . '://' . $host . '/actors/' . $form['id'];
+    }
+
+    /**
+     * The host other servers sign their requests to the actor with, when a proxy passes them on under the wiki's own name; null when they reach the wiki directly.
+     *
+     * @param array<string, mixed> $form
+     */
+    public function hostSignedFor(array $form): ?string
+    {
+        return $this->publicSite->url() === '' ? null : (string)parse_url($this->getFormActorUri($form), PHP_URL_HOST);
     }
 
     /**
@@ -156,8 +165,7 @@ class ActivityPubService
      */
     public function routesToCheck(array $form): array
     {
-        $baseUrl = $this->params->get('base_url');
-        $baseUrl = is_string($baseUrl) ? $baseUrl : '';
+        $baseUrl = $this->publicSite->baseUrl();
         $parsed = parse_url($baseUrl);
         $scheme = is_array($parsed) ? ($parsed['scheme'] ?? 'https') : 'https';
         $host = is_array($parsed) ? ($parsed['host'] ?? '') : '';
@@ -248,7 +256,7 @@ class ActivityPubService
             'type' => 'Application',
             'name' => $form['label'] ?? '',
             'preferredUsername' => $profile['username'],
-            'summary' => $this->toHtml($profile['summary']) ?: $this->toHtml(is_string($form['description'] ?? null) ? $form['description'] : ''),
+            'summary' => $this->publicSite->rewrite($this->toHtml($profile['summary']) ?: $this->toHtml(is_string($form['description'] ?? null) ? $form['description'] : '')),
             'url' => $this->wikiRootUrl(),
             'manuallyApprovesFollowers' => $profile['approve_followers'],
             'discoverable' => true,
@@ -279,12 +287,10 @@ class ActivityPubService
         return $actor;
     }
 
-    /** The wiki's address without its query separator, used as the profile link. */
+    /** The address people read the wiki at, without its query separator, used as the profile link. */
     protected function wikiRootUrl(): string
     {
-        $baseUrl = $this->params->get('base_url');
-
-        return rtrim(is_string($baseUrl) ? $baseUrl : '', '?');
+        return rtrim($this->publicSite->baseUrl(), '?');
     }
 
     /** Plain text turned into the HTML paragraphs ActivityPub profiles expect, links included. */
@@ -330,6 +336,8 @@ class ActivityPubService
             $url = preg_replace('~/[^/]*$~', '/', $this->wikiRootUrl()) . ltrim($url, '/');
         }
 
+        $url = $this->publicSite->addressOf($url);
+
         $image = ['type' => 'Image', 'url' => $url];
         $mediaTypes = ['png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'gif' => 'image/gif', 'webp' => 'image/webp', 'avif' => 'image/avif', 'svg' => 'image/svg+xml'];
         $extension = strtolower(pathinfo((string)parse_url($url, PHP_URL_PATH), PATHINFO_EXTENSION));
@@ -357,7 +365,7 @@ class ActivityPubService
             $propertyValues[] = [
                 'type' => 'PropertyValue',
                 'name' => trim((string)$name),
-                'value' => $this->linkify(trim($value)),
+                'value' => $this->publicSite->rewrite($this->linkify(trim($value))),
             ];
         }
 
@@ -779,11 +787,80 @@ class ActivityPubService
     {
         $object = $this->semanticTransformer->convertToSemanticData($form, $entry);
         unset($object['@context']);
+        $object = $this->publicSite->rewriteAll($object);
         $object['attributedTo'] ??= $this->getFormActorUri($form);
         $object['to'] ??= [self::PUBLIC];
         $object['cc'] ??= [$this->getFormCollectionUri($form, 'followers')];
 
         return $object;
+    }
+
+    /**
+     * The files of the static site the form's profile and entries show to other servers, which its pages may only hold resized.
+     *
+     * @param array<string, mixed>       $form
+     * @param list<array<string, mixed>> $entries
+     *
+     * @return list<string>
+     */
+    public function filesOnPublicSite(array $form, array $entries): array
+    {
+        $shown = array_intersect_key($this->getActor($form), ['icon' => 1, 'image' => 1]);
+        foreach ($this->publishedEntries($form, $entries) as $entry) {
+            try {
+                $shown[] = $this->attachments($this->entryObject($form, $entry));
+            } catch (\Exception) {
+                continue;
+            }
+        }
+        $files = [];
+        array_walk_recursive($shown, function (mixed $value, int|string $key) use (&$files): void {
+            if ($key === 'url' && is_string($value) && $this->publicSite->holds($value)) {
+                $files[$value] = $value;
+            }
+        });
+
+        return array_values($files);
+    }
+
+    /**
+     * What of a new or changed entry the static site does not serve yet, so that its followers are not sent to a missing page; null when all is there.
+     */
+    public function missingFromPublicSite(string $activityJson): ?string
+    {
+        $activity = json_decode($activityJson, true);
+        $object = is_array($activity) && in_array($activity['type'] ?? '', ['Create', 'Update'], true) ? $activity['object'] ?? null : null;
+        if (!is_array($object) || !is_string($object['id'] ?? null) || !$this->publicSite->holds($object['id']) || $object['id'] === ($activity['actor'] ?? null)) {
+            return null;
+        }
+        $awaited = [$object['id']];
+        array_walk_recursive($object, function (mixed $value, int|string $key) use (&$awaited): void {
+            if ($key === 'url' && is_string($value) && $this->publicSite->holds($value)) {
+                $awaited[] = $value;
+            }
+        });
+        foreach (array_unique($awaited) as $address) {
+            $status = $this->httpClient->request('HEAD', $address, [
+                'timeout' => HttpSignatureService::TIMEOUT,
+                'max_duration' => HttpSignatureService::MAX_DURATION,
+                'resolve' => $this->ssrfUrlValidator->resolveSafe($address),
+            ])->getStatusCode();
+            if ($status !== 200) {
+                return $address;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<string, mixed> $object
+     *
+     * @return array<string, mixed>
+     */
+    private function attachments(array $object): array
+    {
+        return array_intersect_key($object, ['attachment' => 1, 'image' => 1, 'icon' => 1]);
     }
 
     /**

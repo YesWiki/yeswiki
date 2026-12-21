@@ -34,6 +34,7 @@ use YesWiki\Kernel\Service\Queue\QueueRecorder;
 use YesWiki\Kernel\Service\Queue\QueueSettings;
 use YesWiki\Kernel\Service\SsrfUrlValidator;
 use YesWiki\Kernel\Service\TripleStore;
+use YesWiki\Render\Service\PublicSite;
 use YesWiki\Test\Core\YesWikiTestCase;
 use YesWiki\Test\Kernel\QueueTestKit;
 
@@ -525,7 +526,6 @@ class DeliverActivityTest extends YesWikiTestCase
         (new \ReflectionProperty($httpSignatureService, 'httpClient'))->setValue($httpSignatureService, $client);
 
         $service = new ActivityPubService(
-            $params,
             $httpSignatureService,
             $semanticTransformer,
             $tripleStore,
@@ -534,6 +534,7 @@ class DeliverActivityTest extends YesWikiTestCase
             new ActivityPubProfiles($this->createStub(ContainerInterface::class)),
             new ActivityPubLog(new ParameterBag(['activitypub_log' => true]), $this->journal),
             $this->kit->bus,
+            new PublicSite(new ParameterBag(['base_url' => 'https://us.example/?'])),
         );
         (new \ReflectionProperty($service, 'httpClient'))->setValue($service, $client);
 

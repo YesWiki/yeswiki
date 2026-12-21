@@ -230,6 +230,15 @@ class HttpSignatureServiceTest extends TestCase
         $this->assertSame(self::ACTOR, $this->verifier($now)->verifySignature($request, null, '/actors/1/inbox'));
     }
 
+    public function testTheHostThatWasSignedIsTheOneOfTheActorWhenAProxyPassesAnother(): void
+    {
+        $now = time();
+        $request = $this->signedRequest($now, '(request-target) host date digest');
+        $request->headers->set('Host', 'behind-the-proxy.example');
+
+        $this->assertSame(self::ACTOR, $this->verifier($now)->verifySignature($request, null, null, 'wiki.example'));
+    }
+
     public function testAGoToSocialHs2019SignatureIsAccepted(): void
     {
         $now = time();

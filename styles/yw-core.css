@@ -4731,6 +4731,100 @@ section:is(.yw-veil-side, .yw-veil-full) > * {
   --yw-ratio: 3 / 4;
 }
 
+.yw-rotate-left {
+  rotate: -4deg;
+}
+
+.yw-rotate-right {
+  rotate: 4deg;
+}
+
+.yw-rotate-left-lg {
+  rotate: -12deg;
+}
+
+.yw-rotate-right-lg {
+  rotate: 12deg;
+}
+
+.yw-rotate-up,
+.yw-rotate-down {
+  writing-mode: vertical-rl;
+}
+
+.yw-rotate-up {
+  rotate: 180deg;
+}
+
+.yw-perspective-left {
+  transform: perspective(var(--yw-perspective, 50rem)) rotateY(-45deg);
+  transform-origin: right center;
+}
+
+.yw-perspective-right {
+  transform: perspective(var(--yw-perspective, 50rem)) rotateY(45deg);
+  transform-origin: left center;
+}
+
+.yw-perspective-top {
+  transform: perspective(var(--yw-perspective, 50rem)) rotateX(45deg);
+  transform-origin: center bottom;
+}
+
+.yw-perspective-bottom {
+  transform: perspective(var(--yw-perspective, 50rem)) rotateX(-45deg);
+  transform-origin: center top;
+}
+
+:is([class*='yw-perspective-'], [class*='yw-rotate-']):is(
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  p
+) {
+  width: fit-content;
+  max-width: 100%;
+}
+
+:is([class*='yw-perspective-'], [class*='yw-rotate-']).yw-text-center {
+  margin-inline: auto;
+}
+
+:is([class*='yw-perspective-'], [class*='yw-rotate-']).yw-text-right {
+  margin-left: auto;
+}
+
+:is([class*='yw-perspective-'], [class*='yw-rotate-']):is(em, strong, span) {
+  display: inline-block;
+}
+
+p[class*='yw-perspective-'] {
+  --yw-perspective: 20em;
+}
+
+[class*='yw-perspective-']:is(h1, h2, h3, h4, h5, h6, em, strong, span),
+[class*='yw-perspective-']:is(.yw-size-xl, .yw-size-xxl) {
+  --yw-perspective: 3em;
+}
+
+:is(.yw-perspective-top, .yw-perspective-bottom):is(
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  p,
+  em,
+  strong,
+  span
+) {
+  --yw-perspective: 2.5em;
+}
+
 .yw-hover-lift {
   transition:
     translate 0.35s ease,

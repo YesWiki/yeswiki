@@ -80,6 +80,27 @@ noms d'utilisateur `blog` et `agenda`. Elle est cochée d'office quand le wiki
 est à la racine de son domaine. En ligne de commande, c'est l'option
 `--activitypub` de `./yeswicli onboarding:apply`.
 
+### Un wiki publié en site statique
+
+Si les lecteurs voient l'export du wiki (`site:export`) et non le wiki lui-même,
+donnez l'adresse du site dans `private/.env` :
+
+```sh
+PUBLIC_URL='https://www.exemple.org'
+```
+
+Le compte devient `@blog@www.exemple.org`. Son profil, les billets, les liens et
+les images portent l'adresse du site, jamais celle du wiki. L'export prend aussi
+cette adresse quand `--url` manque.
+
+- Le serveur du site doit transmettre `/.well-known/webfinger` et `/actors/` au
+  wiki. Tout le reste vient du site statique.
+- Un billet part vers les abonnés quand le site sert sa page et ses images.
+  YesWiki réessaie après 1 minute, 10 minutes, puis 1 heure : exportez donc
+  toutes les quelques minutes.
+- Choisissez cette adresse avant de publier. La changer change l'identité du
+  compte, et les abonnés sont perdus.
+
 ## Profil du compte
 
 L'onglet "Profil" règle ce que voient les personnes qui consultent ou suivent le

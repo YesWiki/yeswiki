@@ -5,9 +5,11 @@ namespace YesWiki\Render\Service;
 use Psr\Container\ContainerInterface;
 use Symfony\Component\HttpFoundation\Response;
 use YesWiki\Content\Entity\PageType;
+use YesWiki\Content\Service\EntryManager;
 use YesWiki\Content\Service\FormManager;
 use YesWiki\Content\Service\TranslatableContent;
 use YesWiki\Core\YesWikiRuntime;
+use YesWiki\Federation\Service\ActivityPubService;
 use YesWiki\Files\Service\AttachedFileAccess;
 use YesWiki\Files\Service\LocalFiles;
 use YesWiki\Files\Service\Storage;
@@ -150,6 +152,7 @@ class SiteExporter
         $report->keywords = count($contentsOfKeywords);
 
         $this->writeFragments($runtime, $export, $files, $rewriter, $site, $report);
+        $this->takeFederatedFiles($files, $publicUrl);
         foreach ($feeds->documents($descriptions) as $file => $feed) {
             $export->put($file, $feed);
             $report->feeds++;
@@ -167,6 +170,22 @@ class SiteExporter
         $report->files = $export->count();
 
         return $report;
+    }
+
+    /** Copies the images other servers fetch from this site for the forms published on the fediverse. */
+    private function takeFederatedFiles(SiteFiles $files, string $publicUrl): void
+    {
+        if ($publicUrl === '' || $publicUrl !== $this->container->get(PublicSite::class)->url()) {
+            return;
+        }
+        $activityPub = $this->container->get(ActivityPubService::class);
+        foreach ($this->formManager->getAll() as $form) {
+            if ($activityPub->hasActor($form)) {
+                $files->startPage('actors/' . $form['id']);
+                $entries = array_values($this->container->get(EntryManager::class)->search(['id' => $form['id']], true));
+                array_map($files->take(...), $activityPub->filesOnPublicSite($form, $entries));
+            }
+        }
     }
 
     /**

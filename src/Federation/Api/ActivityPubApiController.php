@@ -20,7 +20,7 @@ use YesWiki\Federation\Service\WebFingerService;
 /** What other fediverse servers read and post: each form's actor, its collections, its inbox, and the WebFinger lookup that leads to it. */
 class ActivityPubApiController extends YesWikiController
 {
-    private const HEADERS = ['Content-Type' => HttpSignatureService::CONTENT_TYPE];
+    private const HEADERS = ['Content-Type' => HttpSignatureService::CONTENT_TYPE, 'Access-Control-Allow-Origin' => '*'];
 
     #[Route('/api/forms/{formId}/actor', methods: ['GET'], options: ['acl' => ['public']])]
     public function actor(string $formId, Request $request): ApiResponse
@@ -59,7 +59,8 @@ class ActivityPubApiController extends YesWikiController
             $verifiedActor = $this->getService(HttpSignatureService::class)->verifySignature(
                 $request,
                 $activityPub->signer($form),
-                (string)parse_url($activityPub->getFormActorUri($form) . '/inbox', PHP_URL_PATH)
+                (string)parse_url($activityPub->getFormActorUri($form) . '/inbox', PHP_URL_PATH),
+                $activityPub->hostSignedFor($form)
             );
         } catch (\Exception $e) {
             $this->log()->received($formId, $request, Response::HTTP_UNAUTHORIZED, null, $e->getMessage());
@@ -150,7 +151,7 @@ class ActivityPubApiController extends YesWikiController
         return new ApiResponse(
             $this->getService(WebFingerService::class)->formatLocalActor((string)$handle, $activityPub->getFormActorUri($form), $activityPub->getActor($form)['url']),
             Response::HTTP_OK,
-            ['Content-Type' => 'application/jrd+json']
+            ['Content-Type' => 'application/jrd+json', 'Access-Control-Allow-Origin' => '*']
         );
     }
 

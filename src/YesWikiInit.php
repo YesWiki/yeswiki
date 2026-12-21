@@ -441,6 +441,7 @@ class YesWikiInit
             'global_query' => 'true',
             'bazarIgnoreAcls' => true,
             'activitypub_log' => false,
+            'public_url' => '',
             'BAZ_RSS_NOMSITE' => '%yeswiki_name%',
             'BAZ_RSS_ADRESSESITE' => '%base_url%',
             'BAZ_RSS_DESCRIPTIONSITE' => '%meta_description%',

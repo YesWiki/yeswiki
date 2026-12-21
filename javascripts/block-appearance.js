@@ -25,6 +25,14 @@ export const SINGLE_LOOKS = {
   valign: { prefix: 'valign', values: ['center', 'end'] },
   veil: { prefix: 'veil', values: ['side', 'full'] },
   ratio: { prefix: 'ratio', values: ['square', 'landscape', 'portrait'] },
+  rotate: {
+    prefix: 'rotate',
+    values: ['left', 'right', 'left-lg', 'right-lg', 'up', 'down'],
+  },
+  perspective: {
+    prefix: 'perspective',
+    values: ['left', 'right', 'top', 'bottom'],
+  },
   corners: { prefix: 'rounded', values: CORNERS },
   shadow: { prefix: 'shadow', values: SHADOWS },
   hover: { prefix: 'hover', values: ['lift', 'zoom', 'tilt', 'glow', 'color'] },

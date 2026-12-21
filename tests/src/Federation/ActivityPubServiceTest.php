@@ -5,7 +5,6 @@ namespace YesWiki\Test\Federation;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
-use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\HttpClient\MockHttpClient;
 use Symfony\Component\HttpClient\Response\MockResponse;
 use YesWiki\Content\Service\SemanticTransformer;
@@ -21,6 +20,7 @@ use YesWiki\Files\Service\Storage;
 use YesWiki\Kernel\Service\KeyPairGenerator;
 use YesWiki\Kernel\Service\SsrfUrlValidator;
 use YesWiki\Kernel\Service\TripleStore;
+use YesWiki\Render\Service\PublicSite;
 
 require_once 'tests/YesWikiTestCase.php';
 require_once 'src/constants.php';
@@ -43,12 +43,20 @@ class ActivityPubServiceTest extends TestCase
     /** @var array<string, mixed> */
     private array $profile = ['username' => 'agenda'];
 
+    /** @var array<string, mixed> what the entry's object holds besides its id and type */
+    private array $note = [];
+
     private RecordingJournal $journal;
 
     /** What was sent to the queue instead of being posted. */
     private RecordingBus $bus;
 
     private string $baseUrl = 'https://us.example/?';
+
+    private string $publicUrl = '';
+
+    /** @var list<string> addresses the static site does not serve yet */
+    private array $notExported = [];
 
     protected function setUp(): void
     {
@@ -104,13 +112,15 @@ class ActivityPubServiceTest extends TestCase
             return true;
         });
 
-        $params = $this->createStub(ParameterBagInterface::class);
-        $params->method('get')->willReturnCallback(fn () => $this->baseUrl);
+        $params = new ParameterBag(['base_url' => $this->baseUrl, 'public_url' => $this->publicUrl]);
 
         $semanticTransformer = $this->createStub(SemanticTransformer::class);
-        $semanticTransformer->method('convertToSemanticData')->willReturn(['@context' => 'x', 'id' => 'https://us.example/?Fiche', 'type' => 'Note']);
+        $semanticTransformer->method('convertToSemanticData')->willReturn($this->note + ['@context' => 'x', 'id' => 'https://us.example/?Fiche', 'type' => 'Note']);
 
         $client = new MockHttpClient(function ($method, $url, $options) {
+            if ($method === 'HEAD') {
+                return new MockResponse('', ['http_code' => in_array($url, $this->notExported, true) ? 404 : 200]);
+            }
             if ($method === 'GET') {
                 if (in_array($url, $this->unreachable, true)) {
                     return new MockResponse('', ['http_code' => 500]);
@@ -127,7 +137,6 @@ class ActivityPubServiceTest extends TestCase
         (new \ReflectionProperty($httpSignatureService, 'httpClient'))->setValue($httpSignatureService, $client);
 
         $service = new ActivityPubService(
-            $params,
             $httpSignatureService,
             $semanticTransformer,
             $tripleStore,
@@ -136,6 +145,7 @@ class ActivityPubServiceTest extends TestCase
             new ActivityPubProfiles($this->createStub(ContainerInterface::class)),
             new ActivityPubLog(new ParameterBag(['activitypub_log' => true]), $this->journal),
             $this->bus,
+            new PublicSite($params),
         );
         (new \ReflectionProperty($service, 'httpClient'))->setValue($service, $client);
 
@@ -497,5 +507,59 @@ class ActivityPubServiceTest extends TestCase
         $this->baseUrl = 'https://us.example/wiki/?';
 
         $this->assertFalse($this->service()->routesToCheck($this->form())['atDomainRoot']);
+    }
+
+    public function testAWikiPublishedAsAStaticSiteIsOnlyKnownByThatSite(): void
+    {
+        $this->baseUrl = 'https://wiki.example/?';
+        $this->publicUrl = 'https://us.example';
+        $this->profile = ['username' => 'agenda', 'summary' => 'Voir https://wiki.example/?Autre', 'icon' => 'files/logo.png', 'fields' => ['Site' => 'https://wiki.example/']];
+        $this->note = [
+            'id' => 'https://wiki.example/?Fiche',
+            'content' => '<a href="https://wiki.example/?Autre">ici</a>',
+            'attachment' => [['type' => 'Image', 'url' => 'https://wiki.example/files/a.png']],
+        ];
+        $service = $this->service();
+        $actor = $service->getActor($this->form());
+        $object = $service->entryObject($this->form(), ['tag' => 'Fiche']);
+
+        $this->assertSame(self::US, $actor['id']);
+        $this->assertSame('@agenda@us.example', $service->handle($this->form()));
+        $this->assertSame('us.example', $service->hostSignedFor($this->form()));
+        $this->assertSame('https://us.example/files/logo.png', $actor['icon']['url']);
+        $this->assertSame('https://us.example/files/a.png', $object['attachment'][0]['url']);
+        $this->assertStringContainsString('href="https://us.example/Autre/"', $object['content']);
+        $this->assertStringNotContainsString('wiki.example', (string)json_encode([$actor, $object], JSON_UNESCAPED_SLASHES));
+    }
+
+    public function testAnEntryWaitsForTheStaticSiteToServeItAndItsImage(): void
+    {
+        $this->publicUrl = 'https://us.example';
+        $this->note = ['attachment' => [['type' => 'Image', 'url' => 'https://us.example/files/a.png']]];
+        $this->notExported = ['https://us.example/files/a.png'];
+        $service = $this->service();
+        $service->addFollower($this->form(), self::THEM);
+        $service->notifyFollowers($this->form(), ['tag' => 'Fiche'], 'Create');
+        $queued = $this->bus->messages;
+
+        $this->deliverQueued();
+        $this->assertSame([], $this->posted);
+
+        $this->notExported = [];
+        $this->bus->messages = $queued;
+        $this->deliverQueued();
+        $this->assertCount(1, $this->posted);
+    }
+
+    public function testADeletionDoesNotWaitForTheStaticSite(): void
+    {
+        $this->publicUrl = 'https://us.example';
+        $this->notExported = ['https://us.example/Fiche/'];
+        $service = $this->service();
+        $service->addFollower($this->form(), self::THEM);
+        $service->notifyFollowers($this->form(), ['tag' => 'Fiche'], 'Delete');
+        $this->deliverQueued();
+
+        $this->assertSame('Tombstone', $this->posted[0]['body']['object']['type']);
     }
 }

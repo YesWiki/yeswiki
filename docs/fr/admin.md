@@ -1480,8 +1480,8 @@ la nomme, garde sa dernière version et rend un code de sortie non nul.
 ### L'adresse publique
 
 `--url` est l'adresse où le site sera servi. Les flux RSS, `sitemap.xml`, les liens
-canoniques et les QR codes ont besoin d'elle. Sans `--url`, ils manquent et la
-commande le dit.
+canoniques et les QR codes ont besoin d'elle. Sans `--url`, la commande prend
+`PUBLIC_URL` dans `private/.env`. Sans les deux, ils manquent et elle le dit.
 
 ### Ce que le site garde
 
