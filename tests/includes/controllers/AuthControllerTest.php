@@ -3,6 +3,7 @@
 namespace YesWiki\Test\Core\Controller;
 
 use PHPUnit\Framework\Attributes\CoversMethod;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Depends;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use YesWiki\Core\Controller\AuthController;
@@ -238,6 +239,49 @@ class AuthControllerTest extends YesWikiTestCase
 
             $this->assertSame('', $authController->getLoggedUser(), 'without cookies to fall back on, the user is disconnected');
         } finally {
+            $authController->logout();
+            $userManager->delete($user);
+        }
+    }
+
+    private function signedTokenCookie(Wiki $wiki, User $user, \DateTime $date, bool $remember): string
+    {
+        $stamp = $date->format('Ymd-H-i-s') . ($remember ? '1' : '0');
+        $hasher = $wiki->services->get(PasswordHasherFactory::class)->getPasswordHasher('cookie');
+
+        return $stamp . $hasher->hash($user->getPassword() . $stamp);
+    }
+
+    public static function cookieAges(): array
+    {
+        return [
+            'one-hour cookie, two hours old' => ['-2 hours', false, false],
+            'remember cookie, a hundred days old' => ['-100 days', true, false],
+            'one-hour cookie, ten minutes old' => ['-10 minutes', false, true],
+            'remember cookie, ten days old' => ['-10 days', true, true],
+        ];
+    }
+
+    #[Depends('testAuthControllerExisting')]
+    #[DataProvider('cookieAges')]
+    public function testACookieConnectsOnlyWithinItsLifetime(string $age, bool $remember, bool $connects, Wiki $wiki)
+    {
+        $authController = $wiki->services->get(AuthController::class);
+        $userManager = $wiki->services->get(UserManager::class);
+        ['user' => $user] = $this->createRandomUser($wiki);
+        $cookies = $wiki->request->cookies;
+        $savedCookies = $cookies->all();
+
+        try {
+            $authController->logout();
+            $cookies->set('name', $user['name']);
+            $cookies->set('token', $this->signedTokenCookie($wiki, $user, new \DateTime($age), $remember));
+
+            $authController->connectUser();
+
+            $this->assertSame($connects ? $user['name'] : '', $authController->getLoggedUserName());
+        } finally {
+            $cookies->replace($savedCookies);
             $authController->logout();
             $userManager->delete($user);
         }

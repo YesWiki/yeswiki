@@ -134,15 +134,7 @@ if (!class_exists('attach')) {
         /** Calcule le nom complet du fichier attaché en fonction du safe_mode, du nom et de la date de */
         public function GetFullFilename($newName = false)
         {
-            $pagedate = $this->convertDate(
-                isset($this->wiki->page['time'])
-                    ? $this->wiki->page['time']
-                    : (
-                        $this->wiki->tag == 'root'
-                        ? date('Y-m-d H:i:s')
-                        : null
-                    )
-            );
+            $pagedate = $this->convertDate($this->wiki->page['time'] ?? null);
 
             $file = [];
             if (preg_match('`^((.+)/)?(.*)\.(.*)$`', str_replace(' ', '_', $this->file), $match)) {
@@ -163,11 +155,8 @@ if (!class_exists('attach')) {
                     $full_file_name = $path . '/' . $full_file_name;
                 }
             } else {
-                $isActionBuilderPreview = $this->wiki->GetPageTag() == 'root';
                 $quotedName = preg_quote($file['name'], '`') . '_\d{14}_\d{14}\.' . preg_quote($file['ext'], '`') . '$`';
-                if ($isActionBuilderPreview) {
-                    $searchPattern = '`' . $quotedName;
-                } elseif ($this->isSafeMode) {
+                if ($this->isSafeMode) {
                     $searchPattern = '`^' . preg_quote($page_tag, '`') . '_' . $quotedName;
                 } else {
                     $searchPattern = '`^' . $quotedName;
@@ -182,9 +171,6 @@ if (!class_exists('attach')) {
                         $unedate = $file['dateupload'];
                     }
                 }
-                if ($isActionBuilderPreview && count($files) > 0) {
-                    $theFile = $files[0];
-                }
                 $full_file_name = '';
                 if (isset($theFile) && is_array($theFile)) {
                     $full_file_name = $path . '/' . $theFile['realname'];
@@ -192,6 +178,16 @@ if (!class_exists('attach')) {
             }
 
             return $full_file_name;
+        }
+
+        /** Full name of the attached file, or '' when the visitor may not read the page it belongs to. */
+        public function GetReadableFullFilename(): string
+        {
+            $fullFilename = $this->GetFullFilename();
+
+            return is_string($fullFilename) && $fullFilename !== '' && $this->visitorMayDownload($fullFilename)
+                ? $fullFilename
+                : '';
         }
 
         /** Test si le fichier est une image. */
@@ -427,7 +423,7 @@ if (!class_exists('attach')) {
                 if ($linkParts) {
                     $this->wiki->services->get(LinkTracker::class)->forceAddIfNotIncluded($linkParts['tag']);
                 }
-                $link = '<a href="' . $this->wiki->generateLink($this->link) . '"' . $classDataForLinks . '>';
+                $link = '<a href="' . htmlspecialchars($this->wiki->generateLink($this->link) ?? '', ENT_QUOTES, YW_CHARSET, false) . '"' . $classDataForLinks . '>';
             } else {
                 if (empty($this->nofullimagelink) or !$this->nofullimagelink) {
                     $link = '<a href="' . $this->GetScriptPath() . $fullFilename . '"' . $classDataForLinks . '>';
@@ -551,8 +547,8 @@ if (!class_exists('attach')) {
 
                 return;
             }
-            $fullFilename = $this->GetFullFilename();
-            if ((!file_exists($fullFilename)) || ($fullFilename == '')) {
+            $fullFilename = $this->GetReadableFullFilename();
+            if ($fullFilename === '' || !file_exists($fullFilename)) {
                 $this->showFileNotExits();
 
                 return;

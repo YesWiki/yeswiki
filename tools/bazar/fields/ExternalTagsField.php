@@ -49,7 +49,6 @@ class ExternalTagsField extends TagsField
 
     protected function renderStatic($entry)
     {
-
         $value = $this->getValue($entry);
 
         $tags = explode(',', $value);
@@ -58,7 +57,7 @@ class ExternalTagsField extends TagsField
             sort($tags);
             $tags = array_map(function ($tag) use ($entry) {
                 return '<a class="tag-label label label-info" rel="nofollow" href="'
-                    . $entry['external-data']['baseUrl'] . '?' . $GLOBALS['wiki']->GetPageTag() . '/listpages&tags=' . urlencode(trim($tag)) . '" title="' . _t('TAGS_SEE_ALL_PAGES_WITH_THIS_TAGS') . '">' . $tag . '</a>';
+                    . $entry['external-data']['baseUrl'] . '?' . $GLOBALS['wiki']->GetPageTag() . '/listpages&tags=' . urlencode(trim($tag)) . '" title="' . _t('TAGS_SEE_ALL_PAGES_WITH_THIS_TAGS') . '">' . htmlspecialchars($tag, ENT_QUOTES, 'UTF-8', false) . '</a>';
             }, $tags);
 
             return $this->render('@bazar/fields/tags.twig', [

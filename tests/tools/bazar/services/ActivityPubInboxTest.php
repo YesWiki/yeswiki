@@ -5,6 +5,8 @@ namespace YesWiki\Test\Bazar\Service;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
+use Symfony\Component\HttpClient\MockHttpClient;
+use Symfony\Component\HttpClient\Response\MockResponse;
 use YesWiki\Bazar\Service\ActivityPubInbox;
 use YesWiki\Bazar\Service\ActivityPubKeyStore;
 use YesWiki\Bazar\Service\ActivityPubLog;
@@ -158,30 +160,13 @@ class ActivityPubInboxTest extends TestCase
         return null;
     }
 
-    private function actorServer(): object
+    private function actorServer(): MockHttpClient
     {
-        return new class($this) {
-            public function __construct(private ActivityPubInboxTest $test)
-            {
-            }
+        return new MockHttpClient(function ($method, $url) {
+            $this->fetched[] = $url;
 
-            public function request($method, $url, $options = [])
-            {
-                $this->test->fetched[] = $url;
-                $body = json_encode(['id' => $url, 'type' => 'Person', 'name' => 'Ada <b>L.</b>', 'preferredUsername' => 'ada', 'url' => 'https://them.example/@ada']);
-
-                return new class($body) {
-                    public function __construct(private string $body)
-                    {
-                    }
-
-                    public function getContent()
-                    {
-                        return $this->body;
-                    }
-                };
-            }
-        };
+            return new MockResponse(json_encode(['id' => $url, 'type' => 'Person', 'name' => 'Ada <b>L.</b>', 'preferredUsername' => 'ada', 'url' => 'https://them.example/@ada']));
+        });
     }
 
     private function givenMirroredEntry(string $tag, string $objectId, ?string $owner = null): void
@@ -507,34 +492,17 @@ class ActivityPubInboxTest extends TestCase
     private function sync(array $outboxItems, string $actorUri = self::THEM, array $documents = []): array
     {
         $service = $this->service();
-        $client = new class($actorUri, $outboxItems, $documents) {
-            public function __construct(private string $actorUri, private array $items, private array $documents)
-            {
+        $client = new MockHttpClient(function ($method, $url) use ($actorUri, $outboxItems, $documents) {
+            if (array_key_exists($url, $documents) && $documents[$url] === null) {
+                return new MockResponse('', ['http_code' => 503]);
             }
 
-            public function request($method, $url, $options = [])
-            {
-                if (array_key_exists($url, $this->documents) && $this->documents[$url] === null) {
-                    throw new \Exception('HTTP 503');
-                }
-                $body = match (true) {
-                    $url === $this->actorUri => json_encode(['outbox' => $this->actorUri . '/outbox']),
-                    isset($this->documents[$url]) => json_encode($this->documents[$url]),
-                    default => json_encode(['type' => 'OrderedCollection', 'orderedItems' => $this->items]),
-                };
-
-                return new class($body) {
-                    public function __construct(private string $body)
-                    {
-                    }
-
-                    public function getContent()
-                    {
-                        return $this->body;
-                    }
-                };
-            }
-        };
+            return new MockResponse(json_encode(match (true) {
+                $url === $actorUri => ['outbox' => $actorUri . '/outbox'],
+                isset($documents[$url]) => $documents[$url],
+                default => ['type' => 'OrderedCollection', 'orderedItems' => $outboxItems],
+            }));
+        });
         $property = new \ReflectionProperty($this->httpSignatureService, 'httpClient');
         $property->setValue($this->httpSignatureService, $client);
 

@@ -4,6 +4,7 @@ namespace YesWiki\Bazar\Service;
 
 use Symfony\Component\HttpClient\HttpClient;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Contracts\HttpClient\ResponseInterface;
 
 class HttpSignatureService
 {
@@ -95,19 +96,53 @@ class HttpSignatureService
      */
     public function fetch(string $url, ?array $signer = null): array
     {
+        return $this->decode($url, $this->get($url, $signer));
+    }
+
+    /**
+     * Fetches a document that says who an actor is, refusing one the server does not serve as ActivityPub, such as an uploaded file.
+     *
+     * @param array{keyId:string,privateKey:string}|null $signer
+     */
+    protected function fetchIdentity(string $url, ?array $signer): array
+    {
+        $response = $this->get($url, $signer);
+        if (!$this->isActivityPubType($response->getHeaders()['content-type'][0] ?? '')) {
+            throw new \Exception("{$url} is not served as an ActivityPub document");
+        }
+
+        return $this->decode($url, $response);
+    }
+
+    /**
+     * Whether a Content-Type is one of the two ActivityPub defines.
+     */
+    protected function isActivityPubType(string $contentType): bool
+    {
+        $type = strtolower(trim(explode(';', $contentType)[0]));
+
+        return $type === self::CONTENT_TYPE
+            || ($type === 'application/ld+json' && str_contains($contentType, 'https://www.w3.org/ns/activitystreams'));
+    }
+
+    private function get(string $url, ?array $signer): ResponseInterface
+    {
         $headers = ['Accept' => self::ACCEPT];
         if ($signer !== null) {
             $headers += $this->signHeaders('GET', $url, $signer);
         }
 
-        $response = $this->httpClient->request('GET', $url, [
+        return $this->httpClient->request('GET', $url, [
             'headers' => $headers,
             'max_redirects' => 0,
             'timeout' => self::TIMEOUT,
             'max_duration' => self::MAX_DURATION,
             'resolve' => $this->ssrfUrlValidator->resolveSafe($url),
         ]);
+    }
 
+    private function decode(string $url, ResponseInterface $response): array
+    {
         $document = json_decode($response->getContent(), true);
         if (!is_array($document)) {
             throw new \Exception("{$url} did not return an ActivityPub document");
@@ -146,15 +181,7 @@ class HttpSignatureService
         $this->assertFresh($request, explode(' ', strtolower($sigConf['headers'])));
 
         $algorithm = $this->opensslAlgorithm($sigConf['algorithm']);
-        $actor = $this->fetch($sigConf['keyId'], $signer);
-
-        if (!isset($actor['publicKey'],$actor['publicKey']['id'],$actor['publicKey']['publicKeyPem'])) {
-            throw new \Exception('Missing public key');
-        }
-
-        if ($sigConf['keyId'] !== $actor['publicKey']['id']) {
-            throw new \Exception('Signature keyId does not match actor public key id');
-        }
+        $actor = $this->fetchKeyOwner($sigConf['keyId'], $signer);
 
         $actorPublicKey = openssl_get_publickey($actor['publicKey']['publicKeyPem']);
         if (!$actorPublicKey) {
@@ -183,10 +210,52 @@ class HttpSignatureService
             throw new \Exception('Digest mismatch');
         }
 
-        $owner = $this->keyOwner($sigConf['keyId'], $actor);
         $this->assertNotSeen($sigConf['signature']);
 
-        return $owner;
+        return $actor['id'];
+    }
+
+    /**
+     * The document of the actor a key belongs to, read at the actor's own address, which has to list that key.
+     *
+     * @param array{keyId:string,privateKey:string}|null $signer
+     *
+     * @return array<string,mixed>
+     *
+     * @throws \Exception
+     */
+    protected function fetchKeyOwner(string $keyId, ?array $signer): array
+    {
+        $document = $this->fetchIdentity($keyId, $signer);
+        $this->assertPublishesKey($document, $keyId);
+        $owner = $this->keyOwner($keyId, $document);
+
+        if ($owner !== explode('#', $keyId)[0]) {
+            $document = $this->fetchIdentity($owner, $signer);
+            $this->assertPublishesKey($document, $keyId);
+        }
+        if (($document['id'] ?? null) !== $owner) {
+            throw new \Exception('The actor the key claims is not the one found at its address');
+        }
+
+        return $document;
+    }
+
+    /**
+     * Refuses a document that does not carry the key the request was signed with.
+     *
+     * @param array<string,mixed> $document
+     *
+     * @throws \Exception
+     */
+    private function assertPublishesKey(array $document, string $keyId): void
+    {
+        if (!isset($document['publicKey']['id'], $document['publicKey']['publicKeyPem'])) {
+            throw new \Exception('Missing public key');
+        }
+        if ($keyId !== $document['publicKey']['id']) {
+            throw new \Exception('Signature keyId does not match actor public key id');
+        }
     }
 
     /**
@@ -269,10 +338,7 @@ class HttpSignatureService
     }
 
     /**
-     * Who the key belongs to, taken from the document the keyId was fetched from.
-     *
-     * A document is free to claim any owner, so a key only ever speaks for an actor served by
-     * the same host: without that, anyone could publish a key document naming someone else.
+     * Who the document of a key says it belongs to: only a claim, which the owner's own document has to confirm.
      *
      * @param array<string,mixed> $actor
      *

@@ -231,7 +231,8 @@ class UserManager implements UserProviderInterface, PasswordUpgraderInterface
             $message .= '-----------------------' . "\n";
             $message .= $link . "\n";
             $message .= '-----------------------' . "\n";
-            $message .= _t('LOGIN_THE_TEAM') . ' ' . $domain . "\n";
+            include_once 'includes/email.inc.php';
+            $message .= mailSignature($this->wiki->config, $domain) . "\n";
 
             $subject = _t('LOGIN_PASSWORD_LOST_FOR') . ' ' . $domain;
 

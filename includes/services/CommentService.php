@@ -88,15 +88,7 @@ class CommentService implements EventSubscriberInterface
         if ($this->wiki->HasAccess('comment', $content['pagetag']) && $this->wiki->Loadpage($content['pagetag'])) {
             if (empty($idComment)) {
                 $newComment = true;
-                $sql = 'SELECT MAX(SUBSTRING(tag, 8) + 0) AS comment_id'
-                    . ' FROM ' . $this->wiki->GetConfigValue('table_prefix') . 'pages'
-                    . ' WHERE comment_on != ""';
-                if ($lastComment = $this->wiki->LoadSingle($sql)) {
-                    $num = $lastComment['comment_id'] + 1;
-                } else {
-                    $num = '1';
-                }
-                $idComment = 'Comment' . $num;
+                $idComment = $this->nextFreeCommentTag();
             } else {
                 $newComment = false;
             }
@@ -415,11 +407,43 @@ class CommentService implements EventSubscriberInterface
 
                 if (!empty($parentComment['owner'])) {
                     $owner = $this->userManager->getOneByName($parentComment['owner']);
-                    $this->sendEmailToOwnerAtCreation($parentComment, $loggedUser, $parentPage, ['comment' => $data['data']], $owner);
+                    if (!empty($owner) && !empty($parentPage) && $this->recipientMayRead($owner, $parentPage)) {
+                        $this->sendEmailToOwnerAtCreation($parentComment, $loggedUser, $parentPage, ['comment' => $data['data']], $owner);
+                    }
                 }
                 $this->sendEmailToTaggedUserAtCreation($parentComment, $loggedUser, $parentPage, ['comment' => $data['data']], $owner ?? null);
             }
         }
+    }
+
+    /** Returns the first CommentN tag no page has ever used, counting ordinary pages that carry such a name. */
+    private function nextFreeCommentTag(): string
+    {
+        $last = $this->wiki->LoadSingle(
+            'SELECT MAX(SUBSTRING(tag, 8) + 0) AS comment_id'
+            . ' FROM ' . $this->wiki->GetConfigValue('table_prefix') . 'pages'
+            . ' WHERE tag LIKE "Comment%"'
+        );
+        $num = intval($last['comment_id'] ?? 0) + 1;
+        while (!empty($this->pageManager->getOne('Comment' . $num, null, false, true))) {
+            $num++;
+        }
+
+        return 'Comment' . $num;
+    }
+
+    /** Whether a mail recipient may read the page a comment thread hangs on. */
+    private function recipientMayRead($user, ?array $parentPage): bool
+    {
+        if (empty($user['name']) || empty($parentPage['tag'])) {
+            return false;
+        }
+        if (($parentPage['owner'] ?? '') === $user['name']) {
+            return true;
+        }
+        $acl = $this->aclService->load($parentPage['tag'], 'read');
+
+        return $acl !== null && $this->aclService->check($acl['list'], $user['name']);
     }
 
     protected function sendEmailToOwnerAtCreation(?array $parentComment, $loggedUser, array $parentPage, array $data, $owner)
@@ -453,6 +477,9 @@ class CommentService implements EventSubscriberInterface
                 'parentComment' => $parentComment,
             ];
             foreach ($taggedUsers as $user) {
+                if (!$this->recipientMayRead($user, $parentPage)) {
+                    continue;
+                }
                 $this->mailer->sendEmailFromAdmin(
                     $user['email'],
                     $this->templateEngine->render('@core/comments/notify-tag-email-subject.twig', $formattedData),

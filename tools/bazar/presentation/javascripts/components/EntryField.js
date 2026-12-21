@@ -1,3 +1,5 @@
+import { escapeHtml, fieldValueHtml, linkHtml } from '../utils.js'
+
 export default {
   props: ['entry', 'prop', 'fallbackProp'],
   data() {
@@ -24,15 +26,22 @@ export default {
         case 'radio':
         case 'radiofiche':
         case 'listefiches':
-        case 'listefichesliees':
-        case 'tags': {
+        case 'listefichesliees': {
           const values = value.split(',').map((v) => this.field.options[v])
           return values.length <= 1 ? values[0] : values
         }
+        case 'tags': {
+          const values = value
+            .split(',')
+            .map((v) => this.field.options[v] ?? escapeHtml(v))
+          return values.length <= 1 ? values[0] : values
+        }
         case 'email':
-          return '' // security
+          return ''
+        case 'link':
+          return linkHtml(value)
         default:
-          return value
+          return fieldValueHtml(this.type, value)
       }
     },
     field() {

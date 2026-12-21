@@ -45,8 +45,10 @@ class EmailField extends BazarField
             $sendmailArray = [];
         }
 
+        $value = trim((string)$this->getValue($entry));
+
         return array_merge(
-            [$this->propertyName => $this->getValue($entry)],
+            [$this->propertyName => filter_var($value, FILTER_VALIDATE_EMAIL, FILTER_FLAG_EMAIL_UNICODE) ? $value : ''],
             $sendmailArray
         );
     }

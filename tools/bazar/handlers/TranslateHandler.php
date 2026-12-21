@@ -59,7 +59,7 @@ class TranslateHandler extends YesWikiHandler
         $fields = [];
         foreach ($form['prepared'] ?? [] as $field) {
             $name = $field->getPropertyName();
-            if (empty($name) || !in_array($field->getType(), self::TRANSLATABLE_TYPES, true) || !$field->canRead($entry)) {
+            if (empty($name) || !in_array($field->getType(), self::TRANSLATABLE_TYPES, true) || !$field->canEdit($entry)) {
                 continue;
             }
             $fields[$name] = [

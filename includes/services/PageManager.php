@@ -412,6 +412,9 @@ class PageManager
         if (stripos((string)$tag, GROUP_PREFIX) === 0) {
             return 1;
         }
+        if (!$comment_on && !$bypass_acls && preg_match('/^Comment\d+$/i', (string)$tag) && !$this->getOne($tag, null, false, true)) {
+            return 1;
+        }
         $user = $this->authController->getLoggedUserName();
         $rights = $bypass_acls || ($comment_on ? $this->aclService->hasAccess(
             'comment',

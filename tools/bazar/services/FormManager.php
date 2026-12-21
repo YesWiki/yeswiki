@@ -970,7 +970,7 @@ class FormManager
 
             if ($classField) {
                 $prepared[$i] = $classField;
-            } elseif (function_exists($field[0])) {
+            } elseif (empty($form['_isExternal_']) && function_exists($field[0])) {
                 $functionName = $field[0];
                 $field[0] = 'old'; // field name
                 $field['functionName'] = $functionName;
@@ -985,12 +985,12 @@ class FormManager
         return $prepared;
     }
 
-    /*
-        Add a form to the cache if it is not existing
-    */
-
+    /** Keeps a form for the rest of the request; a form from another wiki never takes the id of a local one. */
     public function cacheForm($pFormId, $pForm)
     {
+        if (!empty($pForm['_isExternal_']) && $this->getPageTagFromId($pFormId) !== null) {
+            return;
+        }
         $this->cachedForms[$pFormId] = $pForm;
     }
 

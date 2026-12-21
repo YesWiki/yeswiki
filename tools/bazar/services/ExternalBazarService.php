@@ -5,6 +5,7 @@ namespace YesWiki\Bazar\Service;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use YesWiki\Bazar\Exception\ExternalBazarServiceException;
 use YesWiki\Bazar\Field\ExternalImageField;
+use YesWiki\Bazar\Field\LinkField;
 use YesWiki\Core\Service\ImportService;
 use YesWiki\Wiki;
 
@@ -17,6 +18,7 @@ class ExternalBazarService
     private const JSON_ENTRIES_OLD_BASE_URL = '{pageTag}/json{firstSeparator}demand=entries&id={formId}';
     private const CACHE_FILENAME_PREFIX = 'ExternalBazarServiceCache_';
     private const CACHE_FILENAME_DETAILS_PREFIX = 'Details_';
+    private const CACHE_FILENAME_CLEANED_PREFIX = 'Cleaned_';
     private const CONVERT_FIELD_NAMES = [
         'checkbox' => 'externalcheckboxlistfield',
         'checkboxlistfield' => 'externalcheckboxlistfield',
@@ -57,6 +59,7 @@ class ExternalBazarService
     protected $importService;
     protected $params;
     protected $ssrfUrlValidator;
+    protected $contentCleaner;
     protected $wiki;
 
     private $aURLDetailsCache;
@@ -69,7 +72,8 @@ class ExternalBazarService
         FormManager $formManager,
         EntryManager $entryManager,
         ImportService $importService,
-        SsrfUrlValidator $ssrfUrlValidator
+        SsrfUrlValidator $ssrfUrlValidator,
+        ExternalContentCleaner $contentCleaner
     ) {
         $this->wiki = $wiki;
         $this->params = $params;
@@ -77,6 +81,7 @@ class ExternalBazarService
         $this->importService = $importService;
         $this->entryManager = $entryManager;
         $this->ssrfUrlValidator = $ssrfUrlValidator;
+        $this->contentCleaner = $contentCleaner;
         $this->debug = ($this->params->has('debug') && $this->params->get('debug') == 'yes');
         $externalBazarServiceParameters = $this->params->get('baz_external_service');
         $this->timeCacheToCheckChanges = (int)($externalBazarServiceParameters['cache_time_to_check_changes'] ?? 90); // seconds
@@ -314,6 +319,7 @@ class ExternalBazarService
             $vExternalFormID = $vExternalForm['external_bn_id_nature'];
             $vExternalFormLabel = $vExternalForm['external_bn_label_nature'];
             $vExternalFormIDKey = $vExternalForm['external_form_key'];
+            $vFields = array_merge($vExternalForm['prepared'], $this->formManager->getOne($vLocalFormID)['prepared'] ?? []);
 
             $vURLDetails = $this->getURLDetails($vURL, $this->timeCacheToCheckChanges);
 
@@ -336,12 +342,6 @@ class ExternalBazarService
                         $this->timeCacheToCheckChanges,
                         $pParams['refresh']
                     );
-
-                    if (is_array($vBatchEntries)) {
-                        $vBatchEntries = array_map(function ($vEntry) {
-                            return ['html_data' => ''] + $vEntry;
-                        }, $vBatchEntries);
-                    }
                 }
 
                 if (is_array($vBatchEntries)) {
@@ -355,8 +355,11 @@ class ExternalBazarService
                         if (is_string($vEntry)) {
                             throw new ExternalBazarServiceException('Entry should not be a string : ' . $vEntry);
                         }
+                        $vEntry = is_array($vEntry) ? $this->contentCleaner->cleanEntry($vEntry, $vFields) : null;
+                        if ($vEntry === null) {
+                            continue;
+                        }
                         $vEntry['-is-external-'] = '1';
-                        // save external data with key 'external-data' because '-' is not used for name
                         $vEntry['external-data'] = [
                             'baseUrl' => $vURL,
                             'externalFormID' => $vExternalFormID,
@@ -366,6 +369,7 @@ class ExternalBazarService
                         ];
                         $vEntry['url'] = $vURL . '?' . $vEntry['id_fiche'];
                         $vEntry['id_typeannonce'] = $vLocalFormID;
+                        $vEntry['html_data'] = $this->entryManager->getHtmlDataAttributes($vEntry);
 
                         $vEntries[] = $vEntry;
                     }
@@ -471,7 +475,7 @@ class ExternalBazarService
 
         $vRefresh = $this->getRefreshValue($pForceRefresh);
 
-        $cache_file = $dir . '/' . self::CACHE_FILENAME_PREFIX . $this->sanitizeFileName($url);
+        $cache_file = $dir . '/' . self::CACHE_FILENAME_PREFIX . self::CACHE_FILENAME_CLEANED_PREFIX . $this->sanitizeFileName($url);
 
         $filemtime = @filemtime($cache_file); // returns FALSE if file does not exist
 
@@ -507,7 +511,7 @@ class ExternalBazarService
         $vRefresh = $this->getRefreshValue($pForceRefresh);
 
         $pURL = $this->sanitizeUrlForEntries($pURL);
-        $vCacheFile = $dir . '/' . self::CACHE_FILENAME_PREFIX . $this->sanitizeFileName($pURL);
+        $vCacheFile = $dir . '/' . self::CACHE_FILENAME_PREFIX . self::CACHE_FILENAME_CLEANED_PREFIX . $this->sanitizeFileName($pURL);
 
         // If the URL content is not cached or if we want to refresh, let's load the URL content
 
@@ -577,7 +581,7 @@ class ExternalBazarService
     }
 
     /**
-     * Method loadURLContent.
+     * Loads the JSON document at a URL, with the HTML it holds purified.
      *
      * @param string $pURL to load
      *
@@ -627,7 +631,7 @@ class ExternalBazarService
             throw new ExternalBazarServiceException("Error getting content from $pURL ($vError)");
         }
 
-        return $vContent;
+        return $this->contentCleaner->cleanJson($this->extractErrors($vContent, $pURL));
     }
 
     /**
@@ -789,7 +793,8 @@ class ExternalBazarService
         $form['bn_id_nature'] = $localFormId;
         $form['external_form_key'] = $this->getExternalFormIDKey(['url' => $url, 'id' => $form['external_bn_id_nature']]);
 
-        // change fields type before prepareData
+        $form['template'] = $this->displayableFields($form['template'] ?? []);
+
         foreach ($form['template'] as $index => $fieldTemplate) {
             if (isset(self::CONVERT_FIELD_NAMES[$fieldTemplate[0]])) {
                 $form['template'][$index][self::FIELD_ORIGINAL_TYPE] = $fieldTemplate[0];
@@ -812,6 +817,15 @@ class ExternalBazarService
         $form['prepared'] = $this->formManager->prepareData($form);
 
         return $form;
+    }
+
+    /** The fields of a remote form template, without those naming a PHP function to call. */
+    private function displayableFields($template): array
+    {
+        return array_values(array_filter(
+            is_array($template) ? $template : [],
+            fn ($field) => is_array($field) && is_string($field[0] ?? null) && $field[0] !== 'old'
+        ));
     }
 
     /**
@@ -1001,7 +1015,7 @@ class ExternalBazarService
             $newUrl = $newUrl . '/';
         }
 
-        return $newUrl;
+        return LinkField::cleanUrl($newUrl) ?? LinkField::cleanUrl($url) ?? '';
     }
 
     private function extractErrors(string $pJSON, string $pFrom): string

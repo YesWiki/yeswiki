@@ -9,15 +9,18 @@
             '(?:\\/videos\\/embed\\/|\\/w\\/)(.+)',
         ]|join('|')
         ~ ')/' %}
-  {% if field.displayVideo and value matches regExp %}
+  {% set isWebUrl = value matches '/^https?:\\/\\/[^\\s"\'<>`{}]+$/i' %}
+  {% if field.displayVideo and isWebUrl and value matches regExp %}
   	{{ format('{{video url="'~ value ~'"'
 		~(field.ratio ? " ratio=\"#{field.ratio}\"" : '')
 		~(field.maxWidth ? " largeurmax=\"#{field.maxWidth}\"" : '')
 		~(field.maxHeight ? " hauteurmax=\"#{field.maxHeight}\"" : '')
 		~(field.class ? " class=\"#{field.class}\"" : '')
 		~'}}')|raw }}
-	<p>{{ _t('VIDEO_LINK_FIELD',{link:"<a href=\"#{value}\" class=\"newtab\">#{value}</a>"})|raw }}</p>
-  {% else %}
+	<p>{{ _t('VIDEO_LINK_FIELD',{link:'<a href="' ~ value|e ~ '" class="newtab">' ~ value|e ~ '</a>'})|raw }}</p>
+  {% elseif isWebUrl %}
     <a href="{{ value }}" class="BAZ_lien" target="_blank">{{ value }}</a>
+  {% else %}
+    {{ value }}
   {% endif %}
 {% endblock %}

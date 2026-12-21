@@ -14,6 +14,7 @@ class DateField extends BazarField
     protected const FIELD_ENTRY_MODE = 6;
     public const ENTRY_MODE_TIME = 'time';
     public const ENTRY_MODE_ALL_DAY = 'allday';
+    protected const DATE_PATTERN = '/^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/';
     protected const EVENT_DATE_NAMES = ['bf_date_debut_evenement', 'bf_date_fin_evenement'];
 
     protected $entryMode;
@@ -95,7 +96,6 @@ class DateField extends BazarField
                 $this->getService(DateService::class)->followId($entry['id_fiche']);
             }
             if (!$this->getService(DateService::class)->canRegisterMultipleEntries($entry)) {
-                // clean data from entry because not possible to create repetition
                 if (isset($entry['bf_date_fin_evenement_data'])) {
                     unset($entry['bf_date_fin_evenement_data']);
                 }
@@ -106,7 +106,7 @@ class DateField extends BazarField
                 }
             }
         }
-        $value = $this->getValue($entry);
+        $value = (string)$this->getValue($entry);
         if (!empty($value) && isset($entry[$this->propertyName . '_allday']) && $entry[$this->propertyName . '_allday'] == 0
              && isset($entry[$this->propertyName . '_hour']) && isset($entry[$this->propertyName . '_minutes'])) {
             $value = $this->getService(CoreDateService::class)->getDateTimeWithRightTimeZone("$value {$entry[$this->propertyName . '_hour']}:{$entry[$this->propertyName . '_minutes']}")->format('c');
@@ -157,10 +157,14 @@ class DateField extends BazarField
         ]);
     }
 
+    /** Returns the stored date, or null when it is not an ISO 8601 date. */
     protected function getValue($entry)
     {
-        // TODO see if it is necessary to look for $_REQUEST
-        // do not take default for this field
-        return $entry[$this->propertyName] ?? null;
+        $value = $entry[$this->propertyName] ?? null;
+        if (!is_string($value) || !preg_match(self::DATE_PATTERN, trim($value))) {
+            return null;
+        }
+
+        return trim($value);
     }
 }

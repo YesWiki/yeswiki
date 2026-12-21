@@ -89,7 +89,7 @@ function addCreateEditListButton($select, $sourceSelect) {
         formAndListIds.lists[e.data.id] = e.data.title
         updateOptionsList($select, $sourceSelect)
         // select the newly created List
-        $select.val(e.data.id)
+        $select.val(e.data.id).trigger('change')
         toastMessage(_t('LIST_CREATED'), 3000, 'alert alert-success')
         modal.close()
       }

@@ -2,9 +2,11 @@
 
 use League\HTMLToMarkdown\HtmlConverter;
 use Tamtamchik\SimpleFlash\Flash;
+use YesWiki\Bazar\Field\LinkField;
 use YesWiki\Bazar\Service\EntryManager;
 use YesWiki\Bazar\Service\SearchManager;
 use YesWiki\Core\Service\ExecutableFilename;
+use YesWiki\Core\Service\HtmlPurifierService;
 use YesWiki\Core\Service\RequestGuard;
 use YesWiki\Core\YesWikiAction;
 use YesWiki\Syndication\Service\SafeFile;
@@ -112,7 +114,7 @@ class SyndicationAction extends YesWikiAction
                                 $feedItem['source'] = '';
                             }
 
-                            $feedItem['url'] = $item->get_permalink();
+                            $feedItem['url'] = LinkField::cleanUrl((string)$item->get_permalink()) ?? '';
                             $feedItem['title'] = $item->get_title();
                             $feedItem['description'] = $item->get_content();
                             $desc = $item->get_description();
@@ -156,6 +158,8 @@ class SyndicationAction extends YesWikiAction
                                     );
                                 }
                             }
+
+                            $feedItem['description'] = $this->getService(HtmlPurifierService::class)->cleanHTML((string)$feedItem['description']);
 
                             $feedItem['datestamp'] = strtotime($item->get_date('j M Y, g:i a'));
                             switch ($this->arguments['formatdate']) {
@@ -289,6 +293,7 @@ class SyndicationAction extends YesWikiAction
             }
             curl_close($ch);
             fclose($fp);
+            $this->getService(HtmlPurifierService::class)->cleanFile($destPath, strtolower(pathinfo($fileName, PATHINFO_EXTENSION)));
         }
 
         return $destFile;
@@ -308,7 +313,7 @@ class SyndicationAction extends YesWikiAction
             if (!empty($data)) {
                 $entryManager = $this->getService(EntryManager::class);
                 $entryManager->create($data['id_typeannonce'], $data, false, $data['bf_url']);
-                Flash::success(_t('SYNDICATION_ENTRY_SAVED', ['title' => $data['bf_titre']]));
+                Flash::success(_t('SYNDICATION_ENTRY_SAVED', ['title' => htmlspecialchars((string)($data['bf_titre'] ?? ''), ENT_QUOTES, 'UTF-8', false)]));
                 $this->wiki->redirect($this->wiki->href());
             }
         }

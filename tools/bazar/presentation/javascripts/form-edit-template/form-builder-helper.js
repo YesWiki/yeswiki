@@ -6,26 +6,20 @@ export function mapFieldsConf(callback) {
   )
 }
 
-export function copyMultipleSelectValues(currentField) {
-  const currentId = $(currentField).prop('id')
-  // based on formBuilder/Helpers.js 'incrementId' function
-  const split = currentId.lastIndexOf('-')
-  const clonedFieldNumber = parseInt(currentId.substring(split + 1)) - 1
-  const baseString = currentId.substring(0, split)
-  const clonedId = `${baseString}-${clonedFieldNumber}`
+/** Gives each select of a duplicated field the value chosen in the original, which cloning the DOM loses. */
+export function copySelectValues($source, $clone) {
+  const $cloneSelects = $clone.find('select')
+  $source.find('select').each(function (index) {
+    $cloneSelects.eq(index).val($(this).val())
+  })
+}
 
-  // find cloned field
-  const clonedField = $(`#${clonedId}`)
-  if (clonedField.length > 0) {
-    // copy multiple select
-    const clonedFieldSelects = $(clonedField).find('select[multiple=true]')
-    clonedFieldSelects.each(function () {
-      const currentSelect = $(currentField).find(
-        `select[multiple=true][name=${$(this).prop('name')}]`,
-      )
-      currentSelect.val($(this).val())
-    })
-  }
+/** Removes the buttons and markers whose event handlers were not cloned, so the field can be set up again. */
+export function resetClonedField($clone) {
+  $clone
+    .find('.show-advanced-attributes-btn, .edit-list-btn, .add-list-btn')
+    .remove()
+  $clone.find('.initialized').removeClass('initialized')
 }
 
 export function adjustDefaultAcls(field) {

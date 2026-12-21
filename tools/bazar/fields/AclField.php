@@ -55,7 +55,7 @@ class AclField extends BazarField
         $this->linkedReadRight = $this->filterNotEmptyString($values, self::FIELD_LINKED_READ_RIGHT, '');
         $this->linkedWriteRight = $this->filterNotEmptyString($values, self::FIELD_LINKED_WRITE_RIGHT, '');
 
-        $defaultName = $this->askIfActivateComments ? 'bf_commentaires' : ($this->managedGroups . $this->linkedReadRight . $this->linkedWriteRight !== '' ? 'bf_acls' : null);
+        $defaultName = $this->askIfActivateComments ? 'bf_commentaires' : 'bf_acls';
         $this->name = $this->filterNotEmptyString($values, self::FIELD_NAME, $defaultName);
         $this->propertyName = $this->name;
 
@@ -280,7 +280,7 @@ class AclField extends BazarField
         $linked = $this->getService(EntryManager::class)->getOne($tag, false, null, true, true);
         $name = $linked ? (string) ($linked['nomwiki'] ?? '') : $tag;
 
-        return $name !== '' && $this->getService(UserManager::class)->getOneByName($name) ? $name : null;
+        return $name !== '' && !preg_match('/^[*+%]/', $name) && $this->getService(UserManager::class)->getOneByName($name) ? $name : null;
     }
 
     /** Returns the values of a field of the entry, or its tag for id_fiche. */

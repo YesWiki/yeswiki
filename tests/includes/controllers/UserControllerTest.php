@@ -10,6 +10,7 @@ use YesWiki\Core\Controller\GroupController;
 use YesWiki\Core\Controller\UserController;
 use YesWiki\Core\Entity\User;
 use YesWiki\Core\Exception\DeleteUserException;
+use YesWiki\Core\Service\AclService;
 use YesWiki\Core\Service\UserManager;
 use YesWiki\Test\Core\YesWikiTestCase;
 use YesWiki\Wiki;
@@ -126,6 +127,8 @@ class UserControllerTest extends YesWikiTestCase
             'empty name' => ['empty', 'newRandom', [], false, false, true],
             'email existing' => ['newRandom', 'email of first user', [], false, false, true],
             'empty email' => ['newRandom', 'empty', [], false, false, true],
+            'quoted email carrying markup' => ['newRandom', '"<svg/onload=alert(1)>"@example.org', [], false, false, true],
+            'quoted email' => ['newRandom', '"john doe"@example.org', [], false, false, true],
         ];
     }
 
@@ -162,7 +165,7 @@ class UserControllerTest extends YesWikiTestCase
             } while (!empty($userManager->getOneByEmail($email)));
         } elseif ($email == 'empty') {
             $email = '';
-        } else {
+        } elseif ($email == 'email of first user') {
             $email = $firstUser['email'];
         }
         $newValues['name'] = $name;
@@ -389,6 +392,46 @@ class UserControllerTest extends YesWikiTestCase
         $this->assertEquals('', $saveMessage, 'the group should still be saveable after a member is deleted');
     }
 
+    #[Depends('testUserControllerExisting')]
+    #[Depends('testGetFirstAdmin')]
+    public function testDeletedUserNameGrantsNothingToTheNextOwnerOfThatName(Wiki $wiki, string $firstAdmin)
+    {
+        $aclService = $wiki->services->get(AclService::class);
+        $authController = $wiki->services->get(AuthController::class);
+        $userController = $wiki->services->get(UserController::class);
+        $userManager = $wiki->services->get(UserManager::class);
+
+        $name = $this->randomUserName($wiki, $userManager);
+        $userManager->create($name, strtolower($wiki->generateRandomString(10, self::CHARS_FOR_EMAIL)) . '@example.com', $wiki->generateRandomString(25, self::CHARS_FOR_PASSWORD));
+        do {
+            $tag = 'AclOf' . $wiki->generateRandomString(10, self::UPPER_CHARS);
+        } while (!empty($aclService->load($tag, 'read', false)));
+        $aclService->save($tag, 'read', $name);
+        $aclService->save($tag, 'write', "@admins\n{$name}");
+        $aclService->save($tag, 'comment', "!{$name}\n+");
+
+        $authController->login($userManager->getOneByName($firstAdmin));
+        try {
+            $userController->delete($userManager->getOneByName($name));
+            $read = $aclService->load($tag, 'read', false)['list'];
+            $write = $aclService->load($tag, 'write', false)['list'];
+            $comment = $aclService->load($tag, 'comment', false)['list'];
+            $grantedToNewcomer = $aclService->check($read, $name, false) || $aclService->check($write, $name, false);
+        } finally {
+            $authController->logout();
+            $aclService->delete($tag);
+            $leftOver = $userManager->getOneByName($name);
+            if (!empty($leftOver)) {
+                $userManager->delete($leftOver);
+            }
+        }
+
+        $this->assertSame('@admins', $read);
+        $this->assertSame('@admins', $write);
+        $this->assertSame("!{$name}\n+", $comment, 'a negation only ever denies, so it stays');
+        $this->assertFalse($grantedToNewcomer);
+    }
+
     public static function dataProviderTestSanitizeName()
     {
         // name,char,length,Other Exception
@@ -405,6 +448,10 @@ class UserControllerTest extends YesWikiTestCase
             'forbidden begin !' => ['begin', '!', 10, true],
             'forbidden begin #' => ['begin', '#', 10, true],
             'forbidden begin @' => ['begin', '@', 10, true],
+            'forbidden begin *' => ['begin', '*', 10, true],
+            'forbidden begin +' => ['begin', '+', 10, true],
+            'forbidden begin %' => ['begin', '%', 10, true],
+            'forbidden line break' => ['thirdplace', "\n", 10, true],
             'contain @' => ['thirdplace', '@', 10, false],
         ];
     }

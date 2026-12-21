@@ -65,6 +65,7 @@ function send_mail($mail_sender, $name_sender, $mail_receiver, $subject, $messag
         } else {
             $mail->addReplyTo($mail_sender, $name_sender);
         }
+        $name_sender = mailSenderName((string) $name_sender, $GLOBALS['wiki']->config, $keepSender);
         $mail_sender = mailSenderAddress($mail_sender, $GLOBALS['wiki']->config, $keepSender);
         if (empty($name_sender)) {
             $name_sender = $mail_sender;
@@ -176,6 +177,22 @@ function mailFailureMessage(PHPMailer $mail, Exception $e): string
 function mailSenderAddress(string $mailSender, $config, bool $keepSender = false): string
 {
     return !$keepSender && !empty($config['contact_from']) ? $config['contact_from'] : $mailSender;
+}
+
+/** The name a mail goes out under: the wiki's contact_from_name when the caller gives no name of a person, only an address or nothing. */
+function mailSenderName(string $nameSender, $config, bool $keepSender = false): string
+{
+    $wikiName = trim((string)($config['contact_from_name'] ?? ''));
+
+    return !$keepSender && $wikiName !== '' && (trim($nameSender) === '' || filter_var(trim($nameSender), FILTER_VALIDATE_EMAIL)) ? $wikiName : $nameSender;
+}
+
+/** The signature of the mails the wiki sends on its own: contact_from_name when set, else « The team of » and the domain. */
+function mailSignature($config, string $domain): string
+{
+    $wikiName = trim((string)($config['contact_from_name'] ?? ''));
+
+    return $wikiName !== '' ? $wikiName : _t('LOGIN_THE_TEAM') . ' ' . $domain;
 }
 
 /** Signs $mail with DKIM when the domain, the selector and a readable private key file are configured; returns whether it will be signed. */

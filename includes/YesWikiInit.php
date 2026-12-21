@@ -74,7 +74,10 @@ class Init
             $protocol = 'https://';
         }
         $scriptlocation = str_replace(['/index.php', '/wakka.php'], '', $_SERVER['SCRIPT_NAME']);
-        $uri = str_replace($scriptlocation, '', $_SERVER['REQUEST_URI']);
+        $uri = $_SERVER['REQUEST_URI'];
+        if ($scriptlocation !== '' && str_starts_with($uri, $scriptlocation)) {
+            $uri = substr($uri, strlen($scriptlocation));
+        }
         $uri = preg_replace('~^/\??~', '', $uri);
         $uri = explode('&', $uri);
         $uri = explode('?', $uri[0]);

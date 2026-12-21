@@ -5,6 +5,7 @@ namespace YesWiki\Test\Core\Service;
 use YesWiki\Core\Controller\AuthController;
 use YesWiki\Core\Service\AclService;
 use YesWiki\Core\Service\CommentService;
+use YesWiki\Core\Service\DbService;
 use YesWiki\Core\Service\PageManager;
 use YesWiki\Core\Service\UserManager;
 use YesWiki\Test\Core\YesWikiTestCase;
@@ -144,5 +145,57 @@ class CommentServiceTest extends YesWikiTestCase
 
         $this->assertSame(200, $result['code']);
         $this->assertSame('second thoughts', $this->body(self::COMMENT));
+    }
+
+    private function nextCommentNumber(): int
+    {
+        $db = $this->wiki->services->get(DbService::class);
+        $row = $db->loadSingle('SELECT MAX(SUBSTRING(tag, 8) + 0) AS n FROM ' . $db->prefixTable('pages') . ' WHERE tag LIKE "Comment%"');
+
+        return intval($row['n'] ?? 0) + 1;
+    }
+
+    /** @return string[] */
+    private function newCommentsOn(string $parent): array
+    {
+        $db = $this->wiki->services->get(DbService::class);
+        $rows = $db->loadAll('SELECT tag FROM ' . $db->prefixTable('pages')
+            . ' WHERE comment_on = "' . $db->escape($parent) . '" AND latest = "Y" AND tag != "' . self::COMMENT . '"');
+
+        return array_column($rows, 'tag');
+    }
+
+    public function testAnOrdinaryPageCannotBeCreatedUnderACommentName()
+    {
+        $this->logIn(self::STRANGER);
+        $tag = 'Comment' . $this->nextCommentNumber();
+
+        $this->assertSame(1, $this->pageManager->save($tag, 'reserved'));
+        $this->assertNull($this->body($tag));
+    }
+
+    public function testANewCommentNeverLandsInAPageSomebodyElseCreated()
+    {
+        $this->logIn(self::STRANGER);
+        $squatted = 'Comment' . $this->nextCommentNumber();
+        $this->pageManager->save($squatted, 'reserved', '', true);
+        $created = [];
+
+        try {
+            $this->logIn(self::AUTHOR);
+            $result = $this->commentService->addCommentIfAuthorized($this->post(self::OWN, 'a fresh comment'));
+            $created = $this->newCommentsOn(self::OWN);
+
+            $this->assertSame(200, $result['code']);
+            $this->assertCount(1, $created);
+            $this->assertNotSame($squatted, $created[0]);
+            $this->assertSame('reserved', $this->body($squatted));
+            $this->assertSame(self::AUTHOR, $this->pageManager->getOne($created[0], null, false, true)['owner']);
+        } finally {
+            foreach (array_merge([$squatted], $created) as $tag) {
+                $this->pageManager->deleteOrphaned($tag);
+                $this->aclService->delete($tag);
+            }
+        }
     }
 }

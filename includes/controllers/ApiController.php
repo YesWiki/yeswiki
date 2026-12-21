@@ -8,6 +8,8 @@ use Symfony\Component\Routing\Annotation\Route;
 use Symfony\Component\Security\Csrf\Exception\TokenNotFoundException;
 use YesWiki\Bazar\Controller\EntryController;
 use YesWiki\Bazar\Service\EntryManager;
+use YesWiki\Bazar\Service\FormManager;
+use YesWiki\Bazar\Service\ListManager;
 use YesWiki\Core\ApiResponse;
 use YesWiki\Core\Exception\DeleteUserException;
 use YesWiki\Core\Exception\ExitException;
@@ -587,6 +589,14 @@ class ApiController extends YesWikiController
         $body = $request->request->get('body');
         if ($body === null) {
             return new ApiResponse(['error' => "'body' should not be empty"], Response::HTTP_BAD_REQUEST);
+        }
+
+        if (!$this->wiki->UserIsAdmin() && (
+            $this->getService(EntryManager::class)->isEntry($tag)
+            || $this->getService(FormManager::class)->isFormPage($tag)
+            || $this->getService(ListManager::class)->isList($tag)
+        )) {
+            return new ApiResponse(['error' => _t('PAGE_IS_BAZAR_DATA_USE_ITS_EDITOR')], Response::HTTP_FORBIDDEN);
         }
 
         $pageManager = $this->getService(PageManager::class);

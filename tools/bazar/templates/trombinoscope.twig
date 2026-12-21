@@ -13,9 +13,7 @@
                    src="{{ fiche['external-data'] 
                         ? fiche['external-data']['baseUrl'] ~ 'cache/image_300_300_' ~ fiche.imagebf_image
                         : resizedImages[fiche.id_fiche] }}"
-                   {{ fiche['external-data']
-                    ? 'onerror=this.src=\'' ~ fiche['external-data'].baseUrl ~ 'files/' ~ fiche.imagebf_image ~ "\'"
-                    : '' }} > {# TODO refactor redimensionner_image to use url and local cache ; idea  http://image.intervention.io/  ? #}
+                   {% if fiche['external-data'] %}onerror="{{ ('this.onerror=null;this.src=' ~ (fiche['external-data'].baseUrl ~ 'files/' ~ fiche.imagebf_image)|json_encode)|e('html_attr') }}"{% endif %}> {# TODO refactor redimensionner_image to use url and local cache ; idea  http://image.intervention.io/  ? #}
             {% else %}
               <img loading="lazy" class="trombi-image img-placeholder"
                    src="tools/bazar/libs/vendor/placeholder.php?size=300x300&amp;bg=efefef&amp;text=">

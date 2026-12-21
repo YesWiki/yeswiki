@@ -159,8 +159,8 @@ class GroupControllerTest extends YesWikiTestCase
         $fourth_valid_group = $wiki->generateRandomString(10, self::CHARS_FOR_GROUP);
         $not_existing_group = $wiki->generateRandomString(10, self::CHARS_FOR_GROUP);
 
-        $user_name = $wiki->generateRandomString(10);
-        $user_name_1 = $wiki->generateRandomString(10);
+        $user_name = $wiki->generateRandomString(10, self::CHARS_FOR_GROUP);
+        $user_name_1 = $wiki->generateRandomString(10, self::CHARS_FOR_GROUP);
 
         $userController = $wiki->services->get(UserController::class);
         $userController->create(['name' => $user_name, 'email' => $valid_group_name . '@example.com', 'password' => $user_name]);
@@ -213,8 +213,8 @@ class GroupControllerTest extends YesWikiTestCase
         $new_valid_group = $wiki->generateRandomString(10, self::CHARS_FOR_GROUP);
         $not_existing_group = $wiki->generateRandomString(10, self::CHARS_FOR_GROUP);
 
-        $user_name = $wiki->generateRandomString(10);
-        $user_name_1 = $wiki->generateRandomString(10);
+        $user_name = $wiki->generateRandomString(10, self::CHARS_FOR_GROUP);
+        $user_name_1 = $wiki->generateRandomString(10, self::CHARS_FOR_GROUP);
 
         $userController = $wiki->services->get(UserController::class);
         $userController->create(['name' => $user_name, 'email' => $valid_group_name . '@example.com', 'password' => $user_name]);

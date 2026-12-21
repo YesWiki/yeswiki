@@ -8,7 +8,7 @@ use PHPMailer\PHPMailer\PHPMailer;
 require_once 'tests/YesWikiTestCase.php';
 
 /**
- * Mail goes out from the wiki's address, except when a mailing list must see the requester's own one.
+ * Mail goes out from the wiki's address and name, except when a mailing list must see the requester's own one.
  */
 class EmailSenderTest extends YesWikiTestCase
 {
@@ -41,6 +41,25 @@ class EmailSenderTest extends YesWikiTestCase
     public function testWithoutContactFromTheSenderIsKept()
     {
         $this->assertSame('visitor@example.net', mailSenderAddress('visitor@example.net', []));
+    }
+
+    public function testTheWikiNameReplacesAnAddressGivenAsName()
+    {
+        $this->assertSame('Habitat Participatif France', mailSenderName('noreply@example.org', ['contact_from_name' => 'Habitat Participatif France']));
+        $this->assertSame('Habitat Participatif France', mailSenderName('', ['contact_from_name' => 'Habitat Participatif France']));
+    }
+
+    public function testAPersonNameIsKept()
+    {
+        $this->assertSame('Camille Dupont', mailSenderName('Camille Dupont', ['contact_from_name' => 'Habitat Participatif France']));
+        $this->assertSame('visitor@example.net', mailSenderName('visitor@example.net', ['contact_from_name' => 'Habitat Participatif France'], true));
+        $this->assertSame('noreply@example.org', mailSenderName('noreply@example.org', []));
+    }
+
+    public function testTheSignatureIsTheWikiNameOrTheTeamOfTheDomain()
+    {
+        $this->assertSame('Habitat Participatif France', mailSignature(['contact_from_name' => 'Habitat Participatif France'], 'hpf.yeswiki.pro'));
+        $this->assertStringEndsWith(' hpf.yeswiki.pro', mailSignature([], 'hpf.yeswiki.pro'));
     }
 
     private function signedMessageFrom(string $from): string

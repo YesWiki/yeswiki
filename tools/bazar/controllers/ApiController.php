@@ -2,6 +2,7 @@
 
 namespace YesWiki\Bazar\Controller;
 
+use Symfony\Component\HttpFoundation\InputBag;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
@@ -559,6 +560,15 @@ class ApiController extends YesWikiController
         return $response;
     }
 
+    /** Reads a query parameter sent either as an array or as a comma-separated string. */
+    private function queryList(InputBag $query, string $name): array
+    {
+        $value = $query->all()[$name] ?? [];
+        $values = is_array($value) ? $value : explode(',', (string)$value);
+
+        return array_values(array_filter(array_map(fn ($v) => is_string($v) ? trim($v) : '', $values), fn ($v) => $v !== ''));
+    }
+
     /**
      * @Route("/api/entries/bazarlist", methods={"GET"}, options={"acl":{"public"}},priority=2)
      */
@@ -604,10 +614,9 @@ class ApiController extends YesWikiController
         $iconfield = $get->get('iconfield');
         $fieldList = array_merge($fieldList, $iconfield ? [$iconfield] : []);
         $fieldList = array_merge($fieldList, $searchfields);
-        $fieldList = array_merge($fieldList, $get->has('sortfields') ? $get->all('sortfields') : []);
-        $fieldList = array_merge($fieldList, $get->has('displayfields') ? $get->all('displayfields') : []);
-        $fieldList = array_merge($fieldList, $get->has('necessary_fields') ? $get->all('necessary_fields') : []);
-        $fieldList = array_merge($fieldList, $get->has('necessaryfields') ? $get->all('necessaryfields') : []);
+        foreach (['sortfields', 'displayfields', 'necessary_fields', 'necessaryfields'] as $listParam) {
+            $fieldList = array_merge($fieldList, $this->queryList($get, $listParam));
+        }
         foreach ($filters as $filter) {
             $fieldList[] = $filter['propName'];
         }
