@@ -788,11 +788,17 @@ func (c caddyServer) Serve(instance, programDir string) error {
 	return exitServing()
 }
 
-// exitServing hands the stop to Caddy's own exit path, which waits for the requests in flight up to the grace period; caddy.Stop() alone does not.
+// exitSignalInterval is how long Caddy has to take the stop signal before it is sent again.
+const exitSignalInterval = 10 * time.Millisecond
+
+// exitServing hands the stop to Caddy's own exit path, which waits for the requests in flight up to the grace period (caddy.Stop() alone does not), and repeats the signal until Caddy took it: TrapSignals() starts listening in the background.
 func exitServing() error {
 	caddy.TrapSignals()
-	if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
-		return caddy.Stop()
+	for !caddy.Exiting() {
+		if err := syscall.Kill(os.Getpid(), syscall.SIGTERM); err != nil {
+			return caddy.Stop()
+		}
+		time.Sleep(exitSignalInterval)
 	}
 	select {}
 }

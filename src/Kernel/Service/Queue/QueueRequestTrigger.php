@@ -22,8 +22,6 @@ class QueueRequestTrigger implements RequestScopedState
     /** @var list<int> */
     private array $pinned = [];
 
-    private bool $servedByWorker = false;
-
     /** @var \Closure(): bool */
     private \Closure $finishResponse;
 
@@ -34,7 +32,7 @@ class QueueRequestTrigger implements RequestScopedState
 
     /**
      * @param (\Closure(): bool)|null $finishResponse
-     * @param (\Closure(): bool)|null $respondsEarly  whether this server sends the response before the end of the script (default: respondsEarly(), or the FrankenPHP worker)
+     * @param (\Closure(): bool)|null $respondsEarly  whether this server sends the response before the end of the script (default: respondsEarly())
      */
     public function __construct(
         private readonly QueueSettings $settings,
@@ -52,7 +50,7 @@ class QueueRequestTrigger implements RequestScopedState
         ?\Closure $respondsEarly = null,
     ) {
         $this->finishResponse = $finishResponse ?? self::finishResponse(...);
-        $this->respondsEarly = $respondsEarly ?? fn (): bool => $this->servedByWorker || self::respondsEarly();
+        $this->respondsEarly = $respondsEarly ?? self::respondsEarly(...);
         $this->workingDirectory = $workingDirectory ?? (\defined('YESWIKI_INSTANCE_DIR') ? YESWIKI_INSTANCE_DIR : (string)getcwd());
     }
 
@@ -73,12 +71,6 @@ class QueueRequestTrigger implements RequestScopedState
     public function pin(int $messageId): void
     {
         $this->pinned[] = $messageId;
-    }
-
-    /** For the FrankenPHP worker, which calls afterResponse() itself once the response is sent. */
-    public function servedByWorker(): void
-    {
-        $this->servedByWorker = true;
     }
 
     /** Never throws: whatever breaks is journaled, and the visitor already has the page. */
@@ -170,7 +162,7 @@ class QueueRequestTrigger implements RequestScopedState
             ignore_user_abort(true);
         }
 
-        return $this->servedByWorker || ($this->finishResponse)();
+        return ($this->finishResponse)();
     }
 
     /** Whether this server can send the response before the end-of-request pass, so that a visitor does not wait for it. */
@@ -179,7 +171,7 @@ class QueueRequestTrigger implements RequestScopedState
         return PHP_SAPI !== 'cli' && array_filter(self::FINISHERS, 'function_exists') !== [];
     }
 
-    /** Ends the response early where the server offers it (FPM, FrankenPHP outside its worker, LiteSpeed). */
+    /** Ends the response early where the server offers it (FPM, FrankenPHP, LiteSpeed). */
     private static function finishResponse(): bool
     {
         if (PHP_SAPI === 'cli') {

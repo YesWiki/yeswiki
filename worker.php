@@ -1,8 +1,9 @@
 <?php
 
 /*
- * FrankenPHP worker entry point (ADR-0024): boots the wiki once and serves requests until its container is out of date,
- * checked as each request arrives (that request is sent back with a 307 for the restarted worker) and after each one.
+ * FrankenPHP worker entry point (ADR-0024): boots the wiki once and serves requests until its container is out of date (checked before
+ * each request, sent back with a 307 for the restarted worker, and after it). The queue runs inside the request, once its response has
+ * left: once a request is over PHP refuses output buffers, and a job's Twig templates would come out empty.
  */
 
 use YesWiki\Core\YesWikiLoader;
@@ -23,16 +24,14 @@ if (!function_exists('frankenphp_handle_request')) {
 
 $wiki = YesWikiLoader::getWiki();
 $queueTrigger = $wiki->services->get(QueueRequestTrigger::class);
-$queueTrigger->servedByWorker();
 
 $requestsBeforeRestart = (int)(getenv('YESWIKI_WORKER_REQUESTS') ?: 500);
 $database = getenv('YESWIKI_DB_KEEP_CONNECTION') === '1' ? null : $wiki->services->get(DbService::class);
 $served = 0;
 $timeLimit = (int)ini_get('max_execution_time');
 
-$probed = null;
 $outOfDate = false;
-$handler = static function () use ($wiki, $timeLimit, &$probed, &$outOfDate): void {
+$handler = static function () use ($wiki, $queueTrigger, $timeLimit, &$outOfDate): void {
     foreach (['SCRIPT_NAME', 'SCRIPT_FILENAME', 'PHP_SELF'] as $describesTheScript) {
         if (isset($_SERVER[$describesTheScript]) && is_string($_SERVER[$describesTheScript])) {
             $_SERVER[$describesTheScript] = str_replace('worker.php', 'index.php', $_SERVER[$describesTheScript]);
@@ -72,18 +71,15 @@ $handler = static function () use ($wiki, $timeLimit, &$probed, &$outOfDate): vo
             @set_time_limit($timeLimit);
         }
     }
+    $queueTrigger->afterResponse();
 };
 
 while ($served < $requestsBeforeRestart) {
     $database?->disconnectIfIdle();
-    $probed = null;
     $keepServing = frankenphp_handle_request($handler);
     if ($outOfDate) {
         error_log('the compiled container is out of date; sent the request back and restarting this worker');
         break;
-    }
-    if ($probed === null) {
-        $queueTrigger->afterResponse();
     }
     if (function_exists('set_time_limit')) {
         @set_time_limit($timeLimit);

@@ -738,7 +738,9 @@ what its removal gives up. The sections below describe the code as it now is.
 
 - **`QueueRequestTrigger::afterResponse()` is registered by `index.php` as a shutdown function as soon
   as the wiki is booted,** so it runs however the request ends (a page, `ExitException`, `exit`, an
-  error). The FrankenPHP worker calls it itself after each response. It closes the session first,
+  error). The FrankenPHP worker calls it itself at the end of each request, inside
+  `frankenphp_handle_request()`: once that has returned PHP refuses `ob_start()`, so every template a job
+  renders comes out empty. It closes the session first,
   since the visitor's next request would otherwise wait on its lock.
 - **A finisher function** (`fastcgi_finish_request()` and its equivalents) has sent the response once
   it returns, whatever it answers. It answers false when Symfony's `Response::send()` already finished

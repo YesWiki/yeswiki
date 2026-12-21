@@ -193,11 +193,10 @@ class RepeatedRequestTest extends YesWikiTestCase
     {
         $worker = (string)file_get_contents(\YESWIKI_PROGRAM_DIR . '/worker.php');
 
-        $this->assertMatchesRegularExpression('/servedByWorker\(\);.*while \(/s', $worker, 'the trigger is told it runs under a worker before the loop');
         $this->assertMatchesRegularExpression(
-            '/frankenphp_handle_request\(\$handler\);\s*if \(\$outOfDate\) \{[^}]*break;\s*\}\s*if \(\$probed === null\) \{\s*\$queueTrigger->afterResponse\(\);.*?set_time_limit\(\$timeLimit\)/s',
+            '/\$wiki->run\(\);.*?\$queueTrigger->afterResponse\(\);\s*\};.*?frankenphp_handle_request\(\$handler\);\s*if \(\$outOfDate\) \{[^}]*break;\s*\}.*?set_time_limit\(\$timeLimit\)/s',
             $worker,
-            'the queue runs after the response unless it answered a probe, then the time limit is set back before the next request'
+            'the queue runs inside the request, where its jobs can still buffer output, then the time limit is set back before the next one'
         );
     }
 

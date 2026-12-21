@@ -265,19 +265,6 @@ class QueueRequestTriggerTest extends YesWikiTestCase
         $this->assertTrue($this->statistics->lastPass()['beforeResponse'] ?? false);
     }
 
-    public function testInTheWorkerTheResponseHasAlreadyGone(): void
-    {
-        $this->canFinishEarly = false;
-        $this->send('m0');
-        $trigger = $this->trigger('request');
-        $trigger->servedByWorker();
-
-        $trigger->afterResponse();
-
-        $this->assertSame(['m0'], $this->steps, 'FrankenPHP sent the response when frankenphp_handle_request() returned: nothing to finish');
-        $this->assertFalse($this->statistics->lastPass()['beforeResponse'] ?? true);
-    }
-
     public function testNothingWaitingAndNothingDueCostsNoPass(): void
     {
         $this->scheduleDueIn(3600);
