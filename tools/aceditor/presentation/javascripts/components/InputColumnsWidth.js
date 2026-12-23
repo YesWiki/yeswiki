@@ -26,9 +26,10 @@ export default {
   template: `
     <div class="multi-input-container" :class="name">
       <label v-if="config.label" class="control-label">{{ config.label }}</label>
-      <div class="inline-form" v-for="element in elements">
-        <template v-for="(property, propName) in config.subproperties">
-          <component :is="componentIdFrom(property)" v-model="element[propName]"
+      <div class="inline-form" v-for="(element, elementIndex) in elements" :key="elementIndex">
+        <template v-for="(property, propName) in config.subproperties" :key="propName">
+          <component :is="componentIdFrom(property)" :value="element[propName]"
+                     @input="element[propName] = $event"
                      v-show="checkVisibility(property)" :name="propName" :values="values"
                      :config="property" :selected-forms="selectedForms">
           </component>
