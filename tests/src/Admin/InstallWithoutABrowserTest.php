@@ -595,6 +595,24 @@ class InstallWithoutABrowserTest extends YesWikiTestCase
         }
     }
 
+    public function testAPasswordGivenAsAnOptionIsNotAskedAgain(): void
+    {
+        $answers = fopen('php://memory', 'r+');
+        $this->assertIsResource($answers);
+        fwrite($answers, str_repeat("\n", 8) . "typed\n");
+        rewind($answers);
+        $input = new \Symfony\Component\Console\Input\ArrayInput([]);
+        $input->setStream($answers);
+        $io = new \Symfony\Component\Console\Style\SymfonyStyle($input, new \Symfony\Component\Console\Output\BufferedOutput());
+        $stated = ['db_driver' => 'mysql', 'db_host' => 'db.test', 'db_database' => 'wiki', 'db_user' => 'wiki', 'table_prefix' => 'w_', 'base_url' => 'http://w.test/?', 'yeswiki_name' => 'W', 'root_page' => 'Home', 'default_language' => 'en'];
+        $ask = new \ReflectionMethod(\YesWiki\Admin\Command\InstallCommand::class, 'ask');
+        $command = (new \ReflectionClass(\YesWiki\Admin\Command\InstallCommand::class))->newInstanceWithoutConstructor();
+
+        $asked = $ask->invoke($command, $io, $stated + ['db_password' => 'given'], ['db_driver' => 'mysql'], ['mysql' => 'MySQL']);
+
+        $this->assertSame($stated + ['db_password' => 'given'], $asked);
+    }
+
     public function testTheControllerHoldsNoInstallLogic(): void
     {
         $controller = new \ReflectionClass(InstallationController::class);

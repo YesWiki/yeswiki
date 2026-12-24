@@ -350,8 +350,8 @@ class InstallCommand extends Command implements RunsOutsideAnInstance
                     $config[$key] = (string)$io->ask($label, (string)($config[$key] ?: ''));
                 }
             }
-            if (!isset($forced['db_password'])) {
-                $config['db_password'] = (string)$io->askHidden('Database password (leave empty for none)') ?: '';
+            if (!isset($forced['db_password']) && (string)($config['db_password'] ?? '') === '') {
+                $config['db_password'] = (string)$io->askHidden('Database password (leave empty for none)');
             }
         }
 
