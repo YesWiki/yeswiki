@@ -169,10 +169,10 @@ class FeedApiController extends YesWikiController
         $this->addTag($doc, $item, 'description', preg_replace(
             '/data-id=".*"/Ui',
             '',
-            $this->sanitize($this->updateRelativeLinks(
+            $this->updateRelativeLinks(
                 $this->getService(EntryController::class)->view($entry),
                 $this->getService(UrlFormatter::class)->href('', (string)($entry['tag'] ?? ''))
-            ))
+            )
         ), true);
         $this->addTag($doc, $item, 'pubDate', $published === false ? null : date('r', $published));
     }
@@ -238,7 +238,7 @@ class FeedApiController extends YesWikiController
                 $this->addTag($doc, $item, 'title', $this->sanitize($tag));
                 $this->addTag($doc, $item, 'link', $url, true);
                 $this->addTag($doc, $item, 'guid', $url, true);
-                $this->addTag($doc, $item, 'description', $this->sanitize($description), true);
+                $this->addTag($doc, $item, 'description', $description, true);
                 $creator = $item->appendChild($doc->createElementNS(self::NS_DC, 'dc:creator'));
                 $creator->appendChild($doc->createTextNode((string)($page['user'] ?? '')));
                 $item->appendChild($doc->createElementNS(self::NS_DC, 'dc:language', $language));

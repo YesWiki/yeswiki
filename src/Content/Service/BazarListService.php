@@ -346,7 +346,7 @@ class BazarListService
             }
 
             if (!empty($options['groupicons'][$index])) {
-                $filter['icon'] = '<i class="' . $options['groupicons'][$index] . '"></i> ';
+                $filter['icon'] = '<i class="' . htmlspecialchars((string)$options['groupicons'][$index], ENT_QUOTES) . '"></i> ';
             }
 
             if (!empty($options['titles'][$index])) {

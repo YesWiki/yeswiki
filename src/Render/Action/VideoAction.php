@@ -80,7 +80,7 @@ class VideoAction extends YesWikiAction implements RegisteredAction, ProvidesCom
         $matches = [];
         $id = $arg['id'] ?? '1f5bfc59-998b-41b3-9be3-e8084ad1a2a1';
         $peertubeinstance = $arg['peertubeinstance'] ?? '';
-        if (empty($peertubeinstance)) {
+        if (!$this->isHttpUrl($peertubeinstance)) {
             $peertubeinstance = $attachVideoConfig['default_peertube_instance'] ?? '';
         }
         if (substr($peertubeinstance, -1) != '/') {
@@ -122,6 +122,19 @@ class VideoAction extends YesWikiAction implements RegisteredAction, ProvidesCom
             'maxheight' => $arg['maxheight'] ?? '',
             'class' => PositioningRewriter::withoutPositioning('video', str_replace('attached_file', '', $arg['class'] ?? '')),
         ];
+    }
+
+    /** Whether $url is an absolute http or https URL with a host. */
+    private function isHttpUrl(mixed $url): bool
+    {
+        if (!is_string($url) || preg_match('/[\s"\'<>\\\\]/', $url)) {
+            return false;
+        }
+        $parts = parse_url($url);
+
+        return is_array($parts)
+            && in_array(strtolower($parts['scheme'] ?? ''), ['http', 'https'], true)
+            && !empty($parts['host']);
     }
 
     /**
