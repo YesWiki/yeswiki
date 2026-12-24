@@ -359,7 +359,7 @@ class LayoutBecomesConfiguration extends YesWikiMigration
     /**
      * One list item as a label and a link, or null when it holds nothing a menu entry can carry.
      *
-     * @return array{label: string, link: string, icon?: string}|null
+     * @return array{label: string, link: string, icon?: string, visibility?: string}|null
      */
     private function readLink(string $item): ?array
     {
@@ -386,7 +386,7 @@ class LayoutBecomesConfiguration extends YesWikiMigration
         return $label === '' ? null : ['label' => $label, 'link' => ''];
     }
 
-    /** A section holding one link and nothing else, shown by a rule a menu entry can carry: that entry, or null. */
+    /** @return array{label: string, link: string, icon?: string, visibility?: string}|null the only link of a section shown by a rule a menu entry can carry */
     private function readGatedLink(string $item): ?array
     {
         $shape = '/^\{\{\s*section\b([^}]*)\}\}(.+?)\{\{\s*end\s+elem="section"\s*\}\}$/is';

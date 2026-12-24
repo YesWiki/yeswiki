@@ -173,7 +173,7 @@ class MenuTest extends YesWikiTestCase
         ], $tag);
 
         try {
-            $this->assertSame(MenuNode::VISIBLE_VISITORS, $menus->getOne($tag)['nodes'][1]->visibility);
+            $this->assertSame(MenuNode::VISIBLE_VISITORS, ($menus->getOne($tag)['nodes'][1] ?? null)?->visibility);
 
             $visitor = $wiki->services->get(MenuRenderer::class)->render($tag, MenuRenderer::NAV);
             $this->assertStringContainsString('Pour tous', $visitor);
@@ -197,7 +197,7 @@ class MenuTest extends YesWikiTestCase
         $node = MenuNode::fromArray(['label' => 'Libre', 'link' => 'dashboard', 'visibility' => '@inconnu']);
 
         $this->assertSame('', $node?->visibility);
-        $this->assertArrayNotHasKey('visibility', $node?->toArray() ?? []);
+        $this->assertArrayNotHasKey('visibility', $node->toArray());
         $rows = MenuManager::rowsOf(MenuManager::nodesFromRows([
             ['label' => 'Parent', 'link' => '', 'visibility' => '+'],
             ['label' => 'Enfant', 'link' => 'dashboard', 'visibility' => '!+', 'child' => 1],

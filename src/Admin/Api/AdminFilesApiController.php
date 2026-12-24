@@ -50,8 +50,8 @@ class AdminFilesApiController extends YesWikiController
         $pT = $dbService->prefixTable('pages');
         $typeCol = $dbService->quoteIdentifier('type');
         $timeCol = $dbService->quoteIdentifier('time');
-        $nameExpr = $dbService->jsonExtractText('p.body', '$.original_filename');
-        $sizeExpr = $dbService->castToInteger($dbService->jsonExtractText('p.body', '$.size'));
+        $nameExpr = $dbService->jsonExtract('p.body', '$.original_filename');
+        $sizeExpr = $dbService->castToInteger($dbService->jsonExtract('p.body', '$.size'));
         $sortColumns = ['name' => $nameExpr, 'time' => "p.{$timeCol}", 'size' => $sizeExpr];
 
         $where = ["p.latest = 'Y'", "p.{$typeCol} = ?"];

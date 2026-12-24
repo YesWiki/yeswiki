@@ -93,7 +93,7 @@ class ContentFiles implements CachesTheDatabase
         $form = $folder === self::PAGES ? null : (string)$this->folders()[$folder]['id'];
         $rows = $form === null
             ? $this->rows->ofType(PageType::PAGE)
-            : $this->rows->ofType(PageType::ENTRY, " AND {$this->db->jsonExtractText('body', '$.form_id')} = ?", [$form]);
+            : $this->rows->ofType(PageType::ENTRY, " AND {$this->db->jsonExtract('body', '$.form_id')} = ?", [$form]);
 
         return array_values(array_filter(array_map(fn (array $row): ?ContentFile => $this->fileOf($folder, $row), $rows)));
     }

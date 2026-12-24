@@ -4,6 +4,9 @@ namespace YesWiki\Test\Identity;
 
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use YesWiki\Content\Entity\PageType;
+use YesWiki\Content\Service\FormManager;
+use YesWiki\Content\Service\PageManager;
 use YesWiki\Identity\Api\AppSignInApiController;
 use YesWiki\Identity\Service\AppPasswords;
 use YesWiki\Identity\Service\AuthenticationService;
@@ -11,6 +14,7 @@ use YesWiki\Identity\Service\UserManager;
 use YesWiki\Kernel\Service\CurrentRequest;
 use YesWiki\Test\Core\YesWikiTestCase;
 use YesWiki\WebDav\Api\DavApiController;
+use YesWiki\WebDav\Service\ContentFiles;
 
 require_once 'tests/YesWikiTestCase.php';
 
@@ -18,6 +22,8 @@ require_once 'tests/YesWikiTestCase.php';
 class AppPasswordsTest extends YesWikiTestCase
 {
     private const USER = 'AppPasswordsTestUser';
+    private const FORM = '999944';
+    private const ENTRY = 'AppPasswordsTestEntry';
     private const MAIN = 'the-main-password-1';
 
     private AppPasswords $passwords;
@@ -75,9 +81,20 @@ class AppPasswordsTest extends YesWikiTestCase
 
     public function testAnEndlessDepthListsTheFilesToo(): void
     {
-        $answer = $this->propfind($this->passwords->create(self::USER, 'Portable'), 'infinity');
+        $services = $this->getWiki()->services;
+        $forms = $services->get(FormManager::class);
+        $forms->create(['id' => self::FORM, 'label' => 'App passwords test', 'condition' => '', 'template' => '[{"type":"texte","name":"bf_titre","label":"Titre"}]']);
+        try {
+            $services->get(PageManager::class)->save(self::ENTRY, ['form_id' => self::FORM, 'bf_titre' => 'A'], '', true, null, PageType::ENTRY, ['read' => '*', 'write' => '%', 'comment' => '%']);
+            $services->get(ContentFiles::class)->startNewRequest();
+            $answer = (string)$this->propfind($this->passwords->create(self::USER, 'Portable'), 'infinity')->getContent();
+        } finally {
+            $services->get(PageManager::class)->deleteOrphaned(self::ENTRY);
+            $forms->delete(self::FORM);
+        }
 
-        $this->assertMatchesRegularExpression('~/api/dav/pages/[^<]+\.md<~', (string)$answer->getContent());
+        $this->assertMatchesRegularExpression('~/api/dav/pages/[^<]+\.md<~', $answer);
+        $this->assertStringContainsString('/' . self::ENTRY . '.md<', $answer);
     }
 
     public function testAnApplicationGetsItsOwnPasswordForTheAccounts(): void

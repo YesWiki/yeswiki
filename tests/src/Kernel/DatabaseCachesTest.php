@@ -8,7 +8,7 @@ use Symfony\Component\Messenger\Event\WorkerMessageReceivedEvent;
 use YesWiki\Content\Entity\PageBody;
 use YesWiki\Content\Service\PageManager;
 use YesWiki\Identity\Service\AclService;
-use YesWiki\Identity\Service\GroupOperationsService;
+use YesWiki\Identity\Service\GroupManager;
 use YesWiki\Identity\Service\UserManager;
 use YesWiki\Kernel\Service\CachesTheDatabase;
 use YesWiki\Kernel\Service\DbService;
@@ -25,13 +25,10 @@ class DatabaseCachesTest extends YesWikiTestCase
 
     private string $user = '';
 
-    private string $admins = '';
-
     protected function setUp(): void
     {
         parent::setUp();
         $services = self::getWiki()->services;
-        $this->admins = $services->get(GroupOperationsService::class)->getMembersText(ADMIN_GROUP);
         $this->user = 'Cached' . bin2hex(random_bytes(4));
         $services->get(UserManager::class)->create($this->user, strtolower($this->user) . '@example.com', 'a-solid-password');
         $services->get(PageManager::class)->save(self::PAGE, [PageBody::CONTENT => 'first'], '', true);
@@ -40,7 +37,7 @@ class DatabaseCachesTest extends YesWikiTestCase
     protected function tearDown(): void
     {
         $services = self::getWiki()->services;
-        $services->get(GroupOperationsService::class)->setMembersFromAclText(ADMIN_GROUP, $this->admins);
+        $services->get(GroupManager::class)->removeMembers(ADMIN_GROUP, [$this->user]);
         $users = $services->get(UserManager::class);
         $user = $users->getOneByName($this->user);
         if (!empty($user)) {
