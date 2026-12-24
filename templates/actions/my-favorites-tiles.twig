@@ -16,9 +16,10 @@
                 <div class="image-container">
                     <div class="trombi-image img-placeholder" aria-hidden="true"></div>
                     {% if favorite.image is not empty %}
+                        {% set image = favorite.image matches '#^(https?:)?//#i' ? favorite.image : "files/#{favorite.image}" %}
                         <img loading="lazy" class="trombi-image for-my-favorites" alt=""
-                            src="{{ urlImage({fileName:"files/#{favorite.image}",width:140,height:140,mode:'fit'}) }}"
-                            onerror="javascripts:this.src='{{ "files/#{favorite.image}" }}';this.removeAttribute('onerror');"
+                            src="{{ urlImage({fileName:image,width:140,height:140,mode:'fit'}) }}"
+                            onerror="javascripts:this.src='{{ image|e('js') }}';this.removeAttribute('onerror');"
                         >
                     {% else %}
                         <svg class="yw-icon trombi-image icon-placeholder" aria-hidden="true"><use href="src/assets/icons.svg#help-circle"/></svg>

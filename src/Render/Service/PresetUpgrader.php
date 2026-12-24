@@ -42,6 +42,16 @@ class PresetUpgrader
         'yw-heading-6-size' => '0.9rem',
     ];
 
+    /** The ramp margot gave every Doryphore wiki, which its presets never had to state. */
+    private const DORYPHORE_HEADING_SIZE = [
+        'yw-heading-1-size' => '3.2rem',
+        'yw-heading-2-size' => '2rem',
+        'yw-heading-3-size' => '1.5rem',
+        'yw-heading-4-size' => '1.2rem',
+        'yw-heading-5-size' => '1rem',
+        'yw-heading-6-size' => '1rem',
+    ];
+
     /** Doryphore's margot coloured its titles this way: h1 and h2 primary, h3 secondary, the rest the second secondary. */
     private const HEADING_COLOUR = [
         1 => 'yw-primary',
@@ -120,11 +130,12 @@ class PresetUpgrader
      */
     public function upgrade(string $css, string $path, bool $colouredNavbar): array
     {
-        if ($this->speaksDoryphore($css)) {
+        $doryphore = $this->speaksDoryphore($css);
+        if ($doryphore) {
             $css = $this->renamed($css);
         }
 
-        $values = $this->values($this->rawValuesOf($css), $colouredNavbar);
+        $values = $this->values($this->rawValuesOf($css), $colouredNavbar, $doryphore);
         [$imports, $faces, $localised] = $this->fonts($css, $path, $values['light']);
 
         $rewritten = ($imports === [] ? '' : implode("\n", $imports) . "\n\n")
@@ -156,7 +167,7 @@ class PresetUpgrader
      *
      * @return array{light: array<string, string>, dark: array<string, string>}
      */
-    private function values(array $old, bool $colouredNavbar): array
+    private function values(array $old, bool $colouredNavbar, bool $doryphore = false): array
     {
         $defaults = $this->presets->coreDefaults();
         $have = function (string $scheme, string $token) use ($old, $defaults): string {
@@ -208,7 +219,7 @@ class PresetUpgrader
             }
         }
 
-        foreach (self::HEADING_SIZE as $token => $size) {
+        foreach ($doryphore ? self::DORYPHORE_HEADING_SIZE : self::HEADING_SIZE as $token => $size) {
             $values['light'][$token] = $old['light'][$token] ?? $size;
         }
         for ($level = 1; $level <= 6; $level++) {

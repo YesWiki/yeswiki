@@ -455,6 +455,7 @@ class CSVManager
 
             return $created;
         });
+        $this->container->get(EntryUploads::class)->becomeFiles(array_map(static fn (array $entry): string => (string)$entry['tag'], $createdEntries), true);
         $this->importdone = true;
 
         return $createdEntries;
@@ -929,6 +930,9 @@ class CSVManager
     private function extractValueFromImageFieldData(string $value, ImageField $field): string
     {
         $imageorig = trim($value);
+        if ($this->isOwnFile($imageorig)) {
+            return $imageorig;
+        }
         $nomimage = RemoteFile::filenameFor($imageorig);
 
         $imageExtPreg = $this->container->get(ParameterBagInterface::class)->get('attach_config')['ext_images'];
@@ -938,33 +942,40 @@ class CSVManager
             return $value;
         }
 
-        $fileCopied = $this->downloadSafely($imageorig, AttachedFilePaths::UPLOAD_DIR . $nomimage);
-        if ($fileCopied) {
-            $value = $nomimage;
-        } elseif ($this->storage->exists(AttachedFilePaths::UPLOAD_DIR . $imageorig)) {
-            if (preg_match('/(gif|jpeg|png|jpg)$/i', $nomimage)) {
-                $nomimage = preg_replace(
-                    '/&([a-z])[a-z]+;/i',
-                    '$1',
-                    $imageorig,
-                );
-                $nomimage = str_replace(' ', '_', (string)$nomimage);
-                $value = $nomimage;
-                $chemin_destination = AttachedFilePaths::UPLOAD_DIR . $nomimage;
+        return $this->uploadFor($imageorig, $nomimage) ?? $this->notFound(_t('BAZ_IMAGE_FILE_NOT_FOUND'), $imageorig);
+    }
 
-                if (!$this->storage->exists($chemin_destination)) {
-                    $this->storage->move(AttachedFilePaths::UPLOAD_DIR . $imageorig, $chemin_destination);
-                }
-            } else {
-                $this->errormsg[] = _t('BAZ_BAD_IMAGE_FILE_EXTENSION');
+    /** The name in the upload folder of the file a cell gives, downloaded when it is an address; null when there is none. */
+    private function uploadFor(string $given, string $name): ?string
+    {
+        if (StringUtilService::isWebAddress($given)) {
+            $downloaded = sha1($given) . '_' . $name;
+            if ($this->downloadSafely($given, AttachedFilePaths::UPLOAD_DIR . $downloaded)) {
+                return $downloaded;
             }
-        } else {
-            $this->errormsg[]
-                = _t('BAZ_IMAGE_FILE_NOT_FOUND')
-                . ' : ' . $imageorig;
         }
+        if ($this->storage->exists(AttachedFilePaths::UPLOAD_DIR . $name)) {
+            return $name;
+        }
+        if (StringUtilService::isWebAddress($given) || !$this->storage->exists(AttachedFilePaths::UPLOAD_DIR . $given)) {
+            return null;
+        }
+        $this->storage->move(AttachedFilePaths::UPLOAD_DIR . $given, AttachedFilePaths::UPLOAD_DIR . $name);
 
-        return $value;
+        return $name;
+    }
+
+    private function notFound(string $message, string $given): string
+    {
+        $this->errormsg[] = $message . ' : ' . $given;
+
+        return $given;
+    }
+
+    /** Whether a cell gives the address of one of this wiki's files, which needs no copy. */
+    private function isOwnFile(string $value): bool
+    {
+        return str_starts_with($value, $this->container->get(UrlFormatter::class)->getBaseUrl()) && preg_match('~api/files/[^/?&]+/download~', $value) === 1;
     }
 
     /** Downloads a remote file into the upload folder. */
@@ -988,6 +999,9 @@ class CSVManager
     private function extractValueFromFileFieldData(string $value, FileField $field): string
     {
         $fileUrl = trim($value);
+        if ($this->isOwnFile($fileUrl)) {
+            return $fileUrl;
+        }
         $file = RemoteFile::filenameFor($fileUrl);
 
         $extension = strtolower(pathinfo($file, PATHINFO_EXTENSION));
@@ -998,20 +1012,7 @@ class CSVManager
             return $value;
         }
 
-        $fileCopied = $this->downloadSafely($fileUrl, AttachedFilePaths::UPLOAD_DIR . $file);
-        if ($fileCopied) {
-            $value = $file;
-        } elseif ($this->storage->exists(AttachedFilePaths::UPLOAD_DIR . $fileUrl)) {
-            $value = $file;
-            $chemin_destination = AttachedFilePaths::UPLOAD_DIR . $file;
-            if (!$this->storage->exists($chemin_destination)) {
-                $this->storage->move(AttachedFilePaths::UPLOAD_DIR . $fileUrl, $chemin_destination);
-            }
-        } else {
-            $this->errormsg[] = _t('BAZ_FILE_NOT_FOUND') . ' : ' . $fileUrl;
-        }
-
-        return $value;
+        return $this->uploadFor($fileUrl, $file) ?? $this->notFound(_t('BAZ_FILE_NOT_FOUND'), $fileUrl);
     }
 
     /**

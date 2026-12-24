@@ -72,7 +72,7 @@ class PostgreSqlDialect implements SqlDialect
 
     public function regexpOperator(bool $not = false): string
     {
-        return $not ? '!~' : '~';
+        return $not ? '!~*' : '~*';
     }
 
     public function findInSet(string $needle, string $haystack, bool $not = false): string

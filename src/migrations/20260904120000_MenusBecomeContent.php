@@ -118,6 +118,7 @@ class MenusBecomeContent extends YesWikiMigration
             'link' => (string)($entry['link'] ?? ''),
             'icon_source' => MenuNode::ICON_SPRITE,
             'icon_value' => (string)($entry['icon'] ?? ''),
+            'visibility' => (string)($entry['visibility'] ?? ''),
             'child' => $child,
         ];
     }

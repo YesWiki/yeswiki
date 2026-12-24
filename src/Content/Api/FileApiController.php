@@ -120,7 +120,7 @@ class FileApiController extends YesWikiController
         return $entry;
     }
 
-    /** Sends a stored file to whoever may read it, never as a page of the wiki. */
+    /** Sends a stored file to whoever may read it, never as a page of the wiki; a browser keeps it but asks each time, so that it follows the rights. */
     #[Route('/api/files/{tag}/download', methods: ['GET'], options: ['acl' => ['public']])]
     public function downloadFile(Request $request, string $tag): Response
     {
@@ -155,7 +155,7 @@ class FileApiController extends YesWikiController
         header_remove('X-Frame-Options');
         header_remove('Content-Security-Policy');
 
-        return new StreamedResponse(
+        $response = new StreamedResponse(
             function () use ($path, $storage) {
                 $bytes = $storage->readStream($path);
                 fpassthru($bytes);
@@ -166,12 +166,16 @@ class FileApiController extends YesWikiController
                 'Content-Type' => $mimeType,
                 'Content-Disposition' => $disposition . '; filename="' . $filename . '"',
                 'Content-Length' => (string)$storage->fileSize($path),
-                'Cache-Control' => 'no-store, no-cache, must-revalidate',
+                'Cache-Control' => 'private, no-cache',
                 'X-Content-Type-Options' => 'nosniff',
                 'Content-Security-Policy' => "frame-ancestors 'self'" . ($mimeType === 'image/svg+xml' ? self::SVG_POLICY : ''),
                 'X-Frame-Options' => 'SAMEORIGIN',
             ]
         );
+        $response->setEtag(sha1($path . json_encode($entry)));
+        $response->isNotModified($request);
+
+        return $response;
     }
 
     /**

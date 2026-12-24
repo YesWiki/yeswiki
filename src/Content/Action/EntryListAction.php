@@ -1897,35 +1897,58 @@ class EntryListAction extends YesWikiAction implements AliasesPerformable, Regis
         $data['entries'] = $this->getService(EntryOrigin::class)->describeAll($data['entries']);
 
         try {
-            $templateBaseName = preg_replace('/\.(twig|tpl\.html)$/', '', $templateName);
-            $warning = $this->missingRoleWarning((string)$templateBaseName, $pForms);
-            if ($templateBaseName === 'table' && !empty($this->arguments['columnfieldsids'])) {
-                $data['params'] += self::TABLE_COLUMNS_DEFAULTS;
-
-                return $warning . $this->renderTableau($data) . $data['pager_links'];
-            }
-            if (PresentationRenderer::knows($templateName)) {
-                return $warning . $this->getService(PresentationRenderer::class)
-                    ->render($templateName, $this->itemsFrom($data['entries']), $this->arguments)
-                    . $data['pager_links'];
-            }
-            if ($templateBaseName === 'tableau') {
-                return $warning . $this->renderTableau($data);
-            }
-            if ($this->getService(PresentationCatalog::class)->isCustomServer((string)$templateBaseName)) {
-                return $warning . $this->render("@core/presentations/{$templateBaseName}.twig", [
-                    'items' => array_map(static fn (Item $item): array => $item->toArray(), $this->itemsFrom($data['entries'])),
-                    'params' => $this->arguments,
-                ]) . $data['pager_links'];
-            }
-            if (in_array($templateBaseName, PresentationCatalog::ENTRY_PRESENTATIONS, true)) {
-                return $warning . $this->renderEntryPresentation((string)$templateBaseName, $data['entries'], $pForms);
-            }
-
-            return $warning . $this->render("@core/{$templateName}", $data);
+            return $this->renderWith($templateName, $data, $pForms);
         } catch (TemplateNotFound $e) {
-            return '<div class="alert alert-danger">' . $e->getMessage() . '</div>';
+            $alert = $this->getService(AclService::class)->isAdmin() ? '<div class="alert alert-danger">' . $e->getMessage() . '</div>' : '';
+            $configured = $this->params->get('default_bazar_template');
+            $fallback = is_string($configured) && $configured !== '' ? $configured : 'liste_accordeon.twig';
+            if ($fallback === $templateName) {
+                return '<div class="alert alert-danger">' . $e->getMessage() . '</div>';
+            }
+            $this->arguments['template'] = $fallback;
+            $data['params'] = $this->arguments;
+            try {
+                return $alert . $this->renderWith($fallback, $data, $pForms);
+            } catch (TemplateNotFound) {
+                return '<div class="alert alert-danger">' . $e->getMessage() . '</div>';
+            }
         }
+    }
+
+    /**
+     * The list drawn by one template, whichever renderer owns it.
+     *
+     * @param array<string, mixed> $data
+     * @param array<mixed>         $pForms
+     */
+    private function renderWith(string $templateName, array $data, array $pForms): string
+    {
+        $templateBaseName = preg_replace('/\.(twig|tpl\.html)$/', '', $templateName);
+        $warning = $this->missingRoleWarning((string)$templateBaseName, $pForms);
+        if ($templateBaseName === 'table' && !empty($this->arguments['columnfieldsids'])) {
+            $data['params'] += self::TABLE_COLUMNS_DEFAULTS;
+
+            return $warning . $this->renderTableau($data) . $data['pager_links'];
+        }
+        if (PresentationRenderer::knows($templateName)) {
+            return $warning . $this->getService(PresentationRenderer::class)
+                ->render($templateName, $this->itemsFrom($data['entries']), $this->arguments)
+                . $data['pager_links'];
+        }
+        if ($templateBaseName === 'tableau') {
+            return $warning . $this->renderTableau($data);
+        }
+        if ($this->getService(PresentationCatalog::class)->isCustomServer((string)$templateBaseName)) {
+            return $warning . $this->render("@core/presentations/{$templateBaseName}.twig", [
+                'items' => array_map(static fn (Item $item): array => $item->toArray(), $this->itemsFrom($data['entries'])),
+                'params' => $this->arguments,
+            ]) . $data['pager_links'];
+        }
+        if (in_array($templateBaseName, PresentationCatalog::ENTRY_PRESENTATIONS, true)) {
+            return $warning . $this->renderEntryPresentation((string)$templateBaseName, $data['entries'], $pForms);
+        }
+
+        return $warning . $this->render("@core/{$templateName}", $data);
     }
 
     /**

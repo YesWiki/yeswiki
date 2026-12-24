@@ -103,7 +103,7 @@ class WikiSettings implements RequestScopedState
             }
             foreach ($settings as $key => $value) {
                 $this->db->query("DELETE FROM {$table} WHERE resource = ? AND property = ?", [self::RESOURCE, self::PREFIX . $key]);
-                $this->db->query("INSERT INTO {$table} (resource, property, value) VALUES (?, ?, ?)", [self::RESOURCE, self::PREFIX . $key, (string)json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
+                $this->db->query("INSERT INTO {$table} (resource, property, value) VALUES (?, ?, ?)", [self::RESOURCE, self::PREFIX . $key, OwnFileAddresses::stored((string)json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES))]);
             }
             $this->db->query("DELETE FROM {$table} WHERE resource = ? AND property = ?", [self::RESOURCE, self::VERSION]);
             $this->db->query("INSERT INTO {$table} (resource, property, value) VALUES (?, ?, ?)", [self::RESOURCE, self::VERSION, bin2hex(random_bytes(8))]);
@@ -126,7 +126,7 @@ class WikiSettings implements RequestScopedState
             if ($property === self::VERSION) {
                 $this->version = (string)$row['value'];
             } elseif (str_starts_with($property, self::PREFIX)) {
-                $this->read[substr($property, strlen(self::PREFIX))] = json_decode((string)$row['value'], true);
+                $this->read[substr($property, strlen(self::PREFIX))] = json_decode(OwnFileAddresses::complete((string)$row['value']), true);
             }
         }
     }

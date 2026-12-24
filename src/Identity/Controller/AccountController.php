@@ -7,6 +7,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use YesWiki\Core\DashboardShell;
 use YesWiki\Core\YesWikiController;
+use YesWiki\Identity\Service\AppPasswords;
 use YesWiki\Identity\Service\AuthenticationService;
 use YesWiki\Identity\Service\RequestGuard;
 use YesWiki\Identity\Service\SignIn\ProviderRegistry;
@@ -42,6 +43,34 @@ class AccountController extends YesWikiController
     public function reactions(): Response
     {
         return $this->page('@core/account/reactions.twig', 'user/reactions');
+    }
+
+    /** The passwords of this account's applications: a new one is on the page that answers its creation, and nowhere after. */
+    #[Route('/user/app-passwords', methods: ['GET', 'POST'], options: ['acl' => ['public']])]
+    public function appPasswords(): Response
+    {
+        if (!$this->isConnected()) {
+            return $this->page('@core/account/login.twig', 'user');
+        }
+        $passwords = $this->getService(AppPasswords::class);
+        $user = $this->getService(AuthenticationService::class)->signedInName();
+        $posted = $this->getRequest()->request;
+        $label = mb_substr(trim($posted->getString('label')), 0, 80);
+        $created = $posted->getString('do') === 'create' && $label !== '' ? $passwords->create($user, $label) : null;
+        if ($posted->getString('do') === 'revoke') {
+            $passwords->revoke($user, $posted->getString('id'));
+        }
+
+        $response = $this->page('@core/account/app-passwords.twig', 'user/app-passwords', [
+            'created' => $created,
+            'createdLabel' => $label,
+            'passwords' => $passwords->of($user),
+            'userName' => $user,
+            'davUrl' => $this->getService(UrlFormatter::class)->getBaseUrl() . '/api/dav/',
+        ]);
+        $response->headers->set('Cache-Control', 'no-store');
+
+        return $response;
     }
 
     /** Creating an account -- the other half of the sign-in screen, which only local accounts have. */

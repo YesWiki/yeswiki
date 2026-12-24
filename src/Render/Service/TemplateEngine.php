@@ -234,14 +234,7 @@ class TemplateEngine
 
             $base = $this->urlFormatter->getBaseUrl();
             if (str_starts_with($url, $base) || !preg_match('#^https?://#i', $url)) {
-                if ($width < 1 || preg_match('#api/files/[^/?&]+/download#', $url) !== 1) {
-                    return $url;
-                }
-
-                return $url . (str_contains($url, '?') ? '&' : '?') . http_build_query([
-                    'width' => $width,
-                    'height' => $height,
-                ]);
+                return RemoteImageCache::sized($url, $width, $height);
             }
 
             return $this->container->get(RemoteImageCache::class)->localUrl(
@@ -287,7 +280,8 @@ class TemplateEngine
                 return $this->container->get(RemoteImageCache::class)->localUrl(
                     $options['fileName'],
                     (int)$options['width'] ?: null,
-                    (int)$options['height'] ?: null
+                    (int)$options['height'] ?: null,
+                    $options['mode']
                 );
             }
 
@@ -398,7 +392,7 @@ class TemplateEngine
 
         $this->addTwigHelper('resizedImage', function ($image, $width, $height, $mode = 'crop', $separator = 'x') {
             if (RemoteImageCache::isRemote($image)) {
-                return $this->container->get(RemoteImageCache::class)->localUrl($image, (int)$width ?: null, (int)$height ?: null);
+                return $this->container->get(RemoteImageCache::class)->localUrl($image, (int)$width ?: null, (int)$height ?: null, $mode);
             }
 
             return $this->container->get(ImageResizer::class)->cached('files/' . $image, $width, $height, $mode);

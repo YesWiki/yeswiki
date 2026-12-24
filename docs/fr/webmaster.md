@@ -629,6 +629,9 @@ Il va falloir adapter quelques points puis sauver
 'base_url' =>'mettreicivotrenomdedomaine/?',
 ```
 
+Les images et les fichiers choisis dans le wiki suivent le nouveau nom de domaine.
+Les liens vers des pages écrits avec l'adresse complète, eux, gardent l'ancien.
+
 ### Réparer la structure de vos bases de données
 
 _Lorsque la structure de vos bases de données n'est pas correcte, des soucis

@@ -2,6 +2,8 @@
 
 namespace YesWiki\Content\Entity;
 
+use YesWiki\Kernel\Service\OwnFileAddresses;
+
 /** The one shape of `pages.body` (ticket 09). */
 class PageBody
 {
@@ -20,13 +22,13 @@ class PageBody
     public const JSON_FLAGS = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
 
     /**
-     * Decode a stored body.
+     * Decode a stored body, the addresses of the wiki's files in full.
      *
      * @return array<string, mixed>
      */
     public static function decode(?string $stored): array
     {
-        $stored = (string)$stored;
+        $stored = OwnFileAddresses::complete((string)$stored);
         if (trim($stored) === '') {
             return [];
         }
@@ -37,11 +39,21 @@ class PageBody
     }
 
     /**
-     * Encode a body for storage.
+     * Encode a body for storage, the addresses of the wiki's files without its own.
      *
      * @param array<array-key, mixed> $body
      */
     public static function encode(array $body): string
+    {
+        return OwnFileAddresses::stored(self::json($body));
+    }
+
+    /**
+     * A body as JSON for whoever asks for it, every address in full.
+     *
+     * @param array<array-key, mixed> $body
+     */
+    public static function json(array $body): string
     {
         return (string)json_encode((object)Translations::forEncoding($body), self::JSON_FLAGS);
     }

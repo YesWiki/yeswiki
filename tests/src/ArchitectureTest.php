@@ -12,7 +12,7 @@ class ArchitectureTest extends TestCase
     /** Kernel is infrastructure: it may be depended upon, and may depend on no feature. */
     private const FEATURES = ['Content', 'Identity', 'Render', 'Search', 'Admin'];
 
-    private const MODULES = ['Kernel', 'Content', 'Identity', 'Render', 'Search', 'Admin', 'Import', 'Contact', 'Files', 'Federation', 'Social'];
+    private const MODULES = ['Kernel', 'Content', 'Identity', 'Render', 'Search', 'Admin', 'Import', 'Contact', 'Files', 'Federation', 'Social', 'WebDav'];
 
     /**
      * Pre-existing breaches, recorded when the rule was introduced. There are none left.

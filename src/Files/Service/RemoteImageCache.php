@@ -46,19 +46,30 @@ class RemoteImageCache
         return is_string($value) && preg_match('#^(https?:)?//#i', trim($value)) === 1;
     }
 
+    /** The address of one of the wiki's files, asked at that size; any other address as it is. */
+    public static function sized(string $url, int $width, int $height, string $mode = 'fit'): string
+    {
+        if ($width < 1 || $height < 1 || preg_match('#api/files/[^/?&]+/download#', $url) !== 1) {
+            return $url;
+        }
+
+        return $url . (str_contains($url, '?') ? '&' : '?')
+            . http_build_query(['width' => $width, 'height' => $height] + ($mode === 'crop' ? ['mode' => 'crop'] : []));
+    }
+
     /**
      * This picture, served from this wiki -- or the address it came from, if it cannot be.
      *
      * @phpstan-impure
      */
-    public function localUrl(string $url, ?int $width = null, ?int $height = null): string
+    public function localUrl(string $url, ?int $width = null, ?int $height = null, string $mode = 'fit'): string
     {
         $url = trim($url);
         if (str_starts_with($url, '//')) {
             $url = 'https:' . $url;
         }
         if (!$this->isFetchable($url)) {
-            return $url;
+            return self::sized($url, (int)$width, (int)$height, $mode);
         }
 
         $width = $width ?: (int)($this->config['image-render-max-width'] ?? 0);

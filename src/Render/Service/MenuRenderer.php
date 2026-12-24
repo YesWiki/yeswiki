@@ -123,6 +123,9 @@ class MenuRenderer
      */
     private function entry(MenuNode $node): ?array
     {
+        if ($node->visibility !== '' && !$this->aclService->check($node->visibility, null, false)) {
+            return null;
+        }
         $parts = $node->link === '' ? null : ($this->urlFormatter->extractLinkParts($node->link) ?: null);
         $missing = false;
 

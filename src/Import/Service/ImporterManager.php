@@ -6,6 +6,7 @@ use Psr\Container\ContainerInterface;
 use Symfony\Component\DependencyInjection\Container;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
+use Symfony\Component\Mime\MimeTypes;
 use YesWiki\Content\Service\EntryManager;
 use YesWiki\Content\Service\FormManager;
 use YesWiki\Content\Service\ListManager;
@@ -467,6 +468,17 @@ class ImporterManager
             return '';
         }
 
+        if (pathinfo($destFile, PATHINFO_EXTENSION) === '') {
+            $destFile = $this->sanitizeDownloadedFileName($destFile . '.' . $this->extensionOf($body));
+            if (pathinfo($destFile, PATHINFO_EXTENSION) === '') {
+                fclose($body);
+                echo 'Fichier "' . $sourceUrl . '" non conservé : type de fichier non autorisé.' . "\n";
+
+                return '';
+            }
+            $destPath = $this->uploadPath() . '/' . $destFile;
+        }
+
         try {
             $this->storage->writeStream($destPath, $body);
         } finally {
@@ -479,6 +491,26 @@ class ImporterManager
         }
 
         return $destFile;
+    }
+
+    /**
+     * The first extension of these bytes' type that the wiki takes, '' when there is none.
+     *
+     * @param resource $body
+     */
+    private function extensionOf($body): string
+    {
+        $known = MimeTypes::getDefault()->getExtensions(mime_content_type($body) ?: '');
+        rewind($body);
+        $authorized = $this->params->has('authorized-extensions') ? $this->params->get('authorized-extensions') : null;
+
+        return (string)(is_array($authorized) ? current(array_intersect($known, array_map('strval', array_keys($authorized)))) : $known[0] ?? '');
+    }
+
+    /** A remote file's name as this wiki writes it. */
+    public static function plainFileName(string $fileName): string
+    {
+        return trim((string)preg_replace('/[^A-Za-z0-9._-]/', '_', basename(str_replace('\\', '/', $fileName))), '.');
     }
 
     private function uploadPath(): string
@@ -495,9 +527,7 @@ class ImporterManager
      */
     private function sanitizeDownloadedFileName(string $fileName): string
     {
-        $fileName = basename(str_replace('\\', '/', $fileName));
-        $fileName = (string)preg_replace('/[^A-Za-z0-9._-]/', '_', $fileName);
-        $fileName = trim($fileName, '.');
+        $fileName = self::plainFileName($fileName);
         if ($fileName === '' || strlen($fileName) > 200) {
             return '';
         }

@@ -4,3 +4,4 @@
 - [😎 Administration](admin.md)
 - [⚙️ Traitements en arrière-plan](async.md)
 - [🔑 Connexion et SSO](connexion-sso.md)
+- [🔄 Synchroniser avec un dossier](synchronisation.md)

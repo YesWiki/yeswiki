@@ -215,6 +215,18 @@ class CoreAssets implements RequestScopedState
         }
     }
 
+    /** @return array{format: string, maxWidth: int, maxHeight: int, quality: float, maxSize: int} what a picture becomes before it is sent, in a form or by an application */
+    public function imageUpload(): array
+    {
+        return [
+            'format' => (string)($this->config['image-upload-format'] ?? 'image/webp'),
+            'maxWidth' => (int)($this->config['image-upload-max-width'] ?? 3840),
+            'maxHeight' => (int)($this->config['image-upload-max-height'] ?? 2160),
+            'quality' => (float)($this->config['image-upload-quality'] ?? 0.82),
+            'maxSize' => (int)($this->config['image-upload-max-size'] ?? 0),
+        ];
+    }
+
     /**
      * The `wiki` global every script reads, rendered at the top of the skeleton's body block rather than declared as a head asset.
      */
@@ -228,13 +240,7 @@ class CoreAssets implements RequestScopedState
             'isDebugEnabled' => ($this->config->getValue('debug') ? 'true' : 'false'),
             'antiCsrfToken' => $this->authentication !== null && ($this->authentication)()->signedInName() !== '' ? $this->csrfTokenManager->getToken('main')->getValue() : '',
 
-            'imageUpload' => [
-                'format' => (string)($this->config['image-upload-format'] ?? 'image/webp'),
-                'maxWidth' => (int)($this->config['image-upload-max-width'] ?? 3840),
-                'maxHeight' => (int)($this->config['image-upload-max-height'] ?? 2160),
-                'quality' => (float)($this->config['image-upload-quality'] ?? 0.82),
-                'maxSize' => (int)($this->config['image-upload-max-size'] ?? 0),
-            ],
+            'imageUpload' => $this->imageUpload(),
         ];
         $minSearchKeywordLength = isset($this->config['min_search_keyword_length'])
             ? (int)$this->config['min_search_keyword_length']

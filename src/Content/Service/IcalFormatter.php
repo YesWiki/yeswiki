@@ -8,6 +8,7 @@ use YesWiki\Content\Controller\EntryController;
 use YesWiki\Content\Entity\FieldRole;
 use YesWiki\Content\Field\DateField;
 use YesWiki\Core\YesWikiController;
+use YesWiki\Files\Service\RemoteImageCache;
 use YesWiki\Kernel\Service\DateService;
 use YesWiki\Kernel\Service\UrlFormatter;
 use YesWiki\Render\Service\MarkdownFormatterService;
@@ -257,8 +258,9 @@ class IcalFormatter extends YesWikiController
             $output .= $this->splitAtnthChar(self::MAX_CHARS_BY_LINE, 'GEO:' . $geo['latitude'] . ';' . $geo['longitude'] . "\r\n");
         }
         if (!empty($entry['imagebf_image'])) {
-            $baseUrl = $this->getBaseURL();
-            $url = $baseUrl . 'files/' . $entry['imagebf_image'];
+            $url = RemoteImageCache::isRemote($entry['imagebf_image'])
+                ? $entry['imagebf_image']
+                : $this->getBaseURL() . 'files/' . $entry['imagebf_image'];
             $output .= $this->chunck_split_except_last('IMAGE;VALUE=URI;DISPLAY=BADGE:' . $url, self::MAX_CHARS_BY_LINE, "\r\n", ' ');
             $output .= $this->chunck_split_except_last('ATTACH:' . $url, self::MAX_CHARS_BY_LINE, "\r\n", ' ');
         }

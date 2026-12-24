@@ -39,7 +39,7 @@ class RawHandler extends YesWikiHandler implements RegisteredHandler
             $body = $this->getService(PageContext::class)->getPage()['body'];
             if ($this->getRequest()->query->get('format') === 'json') {
                 header('Content-type: application/json; charset=' . YW_CHARSET);
-                echo PageBody::encode($body);
+                echo PageBody::json($body);
 
                 return;
             }
@@ -58,6 +58,6 @@ class RawHandler extends YesWikiHandler implements RegisteredHandler
      */
     public static function text(array $body): string
     {
-        return array_key_exists(PageBody::CONTENT, $body) ? PageBody::content($body) : PageBody::encode($body);
+        return array_key_exists(PageBody::CONTENT, $body) ? PageBody::content($body) : PageBody::json($body);
     }
 }

@@ -84,7 +84,7 @@ class LegacyMarkupBecomesMarkdown extends YesWikiMigration
         return [array_keys($touched), $revisions];
     }
 
-    /** When this wiki first ran an Ectoplasme migration: revisions after it were written in Markdown already. */
+    /** When this wiki first ran an Ectoplasme migration, revisions after it being Markdown already; null while that first run is this one. */
     public function upgradedAt(): ?string
     {
         $schema = $this->getService(JournalSchema::class);
@@ -98,6 +98,11 @@ class LegacyMarkupBecomesMarkdown extends YesWikiMigration
             ['migration.applied']
         );
 
-        return empty($row['first']) ? null : (string)$row['first'];
+        $first = (string)($row['first'] ?? '');
+        if ($first === '' || strtotime($first) >= (int)($_SERVER['REQUEST_TIME'] ?? time())) {
+            return null;
+        }
+
+        return $first;
     }
 }

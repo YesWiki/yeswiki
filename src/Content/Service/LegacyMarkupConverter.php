@@ -43,7 +43,11 @@ class LegacyMarkupConverter
     {
         $text = (string)preg_replace('/""(\s*(?:<\/[a-z][a-z0-9]*\s*>\s*)+)""\*\*/i', '**""$1""', $text);
 
-        return (string)preg_replace('/(^|"")([ \t]*)\*\*[ \t]*\n/m', "$1$2\n**", $text);
+        return (string)preg_replace_callback(
+            '/^([^\n]*?)(?<=^|"")([ \t]*)\*\*[ \t]*\n/m',
+            fn (array $m): string => substr_count($m[1], '**') % 2 === 1 ? $m[0] : $m[1] . $m[2] . "\n**",
+            $text
+        );
     }
 
     /** Doryphore's `[| … |]` tables: a Markdown table whose first row is the header, or an HTML one when rows or cells carried attributes. */

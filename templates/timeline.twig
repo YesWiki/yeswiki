@@ -32,7 +32,7 @@
           {% set size = entry.listeListeTailleImage|default('') %}
           {% set imagePixels = {'ss-small': 100, 'ss-medium': 200, 'ss-large': 300}[size]|default(300) %}
           {% set size = size in ['ss-small', 'ss-medium', 'ss-large'] ? size : 'ss-large' %}
-          {% if entry.imagebf_image|default('') is not empty and fileExists('files/' ~ entry.imagebf_image) %}
+          {% if entry.imagebf_image|default('') is not empty and (entry.imagebf_image matches '#^(https?:)?//#i' or fileExists('files/' ~ entry.imagebf_image)) %}
             {% set imgurl = resizedImage(entry.imagebf_image, imagePixels, imagePixels, 'fit', '_') %}
           {% else %}
             {% set imgurl = resizeImageTo('src/assets/images/bazar/placeholder-800-800.jpg', 'cache/placeholder_' ~ imagePixels ~ '_' ~ imagePixels ~ '.jpg', imagePixels, imagePixels) %}

@@ -230,7 +230,6 @@ class FileManager
             throw new \InvalidArgumentException(_t('ERROR_MAX_FILE_SIZE'));
         }
 
-        $size = (int)$uploadedFile->getSize();
         $mimeType = $uploadedFile->getMimeType() ?? '';
 
         $storedFilename = $this->suggestFreeFilename($this->sanitizeFilename($originalFilename));
@@ -243,9 +242,21 @@ class FileManager
         return [
             'original_filename' => $originalFilename,
             'stored_filename' => $storedFilename,
-            'size' => $size,
+            'size' => $this->storage->fileSize($stored),
             'mime_type' => $mimeType,
         ];
+    }
+
+    /** Puts an upload in the place of a file's bytes, at the same address; throws as storeUpload() does and then leaves the file as it was. */
+    public function replace(string $tag, UploadedFile $uploadedFile): void
+    {
+        $file = $this->getOne($tag) ?? throw new \InvalidArgumentException(_t('ATTACH_PARAM_FILE_NOT_FOUND'));
+        $stored = $this->storeUpload($uploadedFile);
+        $path = self::STORAGE_DIR . '/' . $file['stored_filename'];
+        $this->storage->move(self::STORAGE_DIR . '/' . $stored['stored_filename'], $path);
+        $this->deleteResizedCopies((string)$file['stored_filename']);
+        unset($file['tag']);
+        $this->pageManager->save($tag, ['size' => $stored['size'], 'mime_type' => $stored['mime_type'], 'replaced_at' => date('Y-m-d H:i:s') . '-' . bin2hex(random_bytes(4))] + $file, '', true);
     }
 
     /**
@@ -337,15 +348,21 @@ class FileManager
         if (!$this->isFileTag($tag)) {
             return;
         }
-        $entry = $this->getOne($tag);
-        if (!empty($entry['stored_filename'])) {
-            $path = self::STORAGE_DIR . '/' . $entry['stored_filename'];
-            if ($this->storage->fileExists($path)) {
-                $this->storage->delete($path);
-            }
-            $this->deleteResizedCopies((string)$entry['stored_filename']);
-        }
+        $this->deleteBytes((string)($this->getOne($tag)['stored_filename'] ?? ''));
         $this->pageManager->deleteOrphaned($tag);
+    }
+
+    /** Deletes a stored file and its resized copies. */
+    public function deleteBytes(string $storedFilename): void
+    {
+        if ($storedFilename === '') {
+            return;
+        }
+        $path = self::STORAGE_DIR . '/' . $storedFilename;
+        if ($this->storage->fileExists($path)) {
+            $this->storage->delete($path);
+        }
+        $this->deleteResizedCopies($storedFilename);
     }
 
     /** Deletes the resized copies of a stored file, which a later file of the same name would otherwise be shown with. */

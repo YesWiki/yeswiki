@@ -158,6 +158,10 @@ class Performer
             return '<div class="alert alert-danger">' . ucfirst($objectType) . " $objectName : " . _t('ERROR_NO_ACCESS') . '</div>' . "\n";
         }
 
+        if ($objectType === 'action' && $this->container->get(ReadOnlyActions::class)->refuses($objectName)) {
+            return $this->twig->render('@core/alert-message.twig', ['type' => 'info', 'message' => _t('APPS_ACTION_ON_THE_WIKI', ['name' => $objectName])]);
+        }
+
         $output = $this->dispatchPerformableEvent($objectType, $objectName, $vars, PerformableEvent::BEFORE);
 
         $instance = $this->registry->get($objectType, $objectName);

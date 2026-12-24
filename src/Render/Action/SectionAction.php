@@ -482,9 +482,8 @@ class SectionAction extends YesWikiAction implements RegisteredAction, ProvidesC
                 $fullFilename = $this->getService(AttachedFileAccess::class)->readableFullFilename($file);
                 $imageUrl = $fullFilename === '' ? null : $this->getService(Storage::class)->url($fullFilename);
             }
-
-            $height = $this->arguments['height'] ?? '';
         }
+        $height = $this->arguments['height'] ?? '';
 
         $class = PositioningRewriter::withoutPositioning('section', (string)($this->arguments['class'] ?? ''));
 

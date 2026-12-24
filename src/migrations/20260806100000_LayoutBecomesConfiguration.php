@@ -1,5 +1,6 @@
 <?php
 
+use YesWiki\Content\Entity\MenuNode;
 use YesWiki\Content\Entity\PageBody;
 use YesWiki\Content\Service\FileManager;
 use YesWiki\Content\Service\LegacyAttachments;
@@ -71,6 +72,9 @@ class LayoutBecomesConfiguration extends YesWikiMigration
         }
         if ($quickDropdown) {
             $brand['quickMenuFlags'] = ['showdropdown' => true] + $layout->quickMenuFlags();
+        }
+        if (array_filter(array_column($navbar, 'icon')) !== []) {
+            $brand['navbarFlags'] = ['showicons' => true] + $layout->navbarFlags();
         }
 
         $layout->save(
@@ -224,7 +228,7 @@ class LayoutBecomesConfiguration extends YesWikiMigration
      * ones sit under the last top-level one. Ticket 64 made that the shape a menu is saved from,
      * and this migration hands its work to the same writer rather than keeping a shape of its own.
      *
-     * @return array{0: list<array{label: string, link: string, child: bool}>, 1: list<string>}
+     * @return array{0: list<array{label: string, link: string, icon: string, child: bool}>, 1: list<string>}
      */
     private function readNavbar(string $body): array
     {
@@ -250,14 +254,15 @@ class LayoutBecomesConfiguration extends YesWikiMigration
                 $entries[] = [
                     'label' => $entry['label'],
                     'link' => $entry['link'],
+                    'icon' => $entry['icon'] ?? '',
                     'child' => $entries !== [] && strlen($found[1]) > (int)$topIndent,
-                ];
+                ] + array_filter(['visibility' => $entry['visibility'] ?? '']);
                 continue;
             }
 
             if (preg_match('/\{\{\s*nav\b([^}]*)\}\}/i', $line, $found) === 1) {
                 foreach ($this->readNav($found[1]) as $entry) {
-                    $entries[] = ['label' => $entry['label'], 'link' => $entry['link'], 'child' => false];
+                    $entries[] = ['label' => $entry['label'], 'link' => $entry['link'], 'icon' => '', 'child' => false];
                 }
                 continue;
             }
@@ -354,12 +359,12 @@ class LayoutBecomesConfiguration extends YesWikiMigration
     /**
      * One list item as a label and a link, or null when it holds nothing a menu entry can carry.
      *
-     * @return array{label: string, link: string}|null
+     * @return array{label: string, link: string, icon?: string}|null
      */
     private function readLink(string $item): ?array
     {
         if (preg_match('/\{\{[^}]*\bvisibility\s*=/i', $item) === 1) {
-            return null;
+            return $this->readGatedLink($item);
         }
         if (preg_match('/\[([^\]]*)\]\(\s*([^)\s"]+)(?:\s+"[^"]*")?\s*\)/', $item, $found) === 1) {
             return ['label' => trim($found[1]), 'link' => trim($found[2])];
@@ -369,14 +374,30 @@ class LayoutBecomesConfiguration extends YesWikiMigration
         }
         if (preg_match('/\{\{\s*button\b([^}]*)\}\}/i', $item, $found) === 1) {
             $attributes = $this->readAttributes($found[1]);
-            $label = $attributes['text'] ?? ($attributes['title'] ?? '');
+            $icon = $attributes['icon'] ?? '';
+            $link = $attributes['link'] ?? ($attributes['url'] ?? '');
+            $label = $attributes['text'] ?? ($icon !== '' && $link !== '' ? '' : ($attributes['title'] ?? ''));
 
-            return $label === '' ? null : ['label' => $label, 'link' => $attributes['link'] ?? ($attributes['url'] ?? '')];
+            return $label === '' && $icon === '' ? null : ['label' => $label, 'link' => $link, 'icon' => $icon];
         }
 
         $label = trim((string)preg_replace('/\{\{.*?\}\}|\{[^}]*\}|[*_`{}]/', '', $item));
 
         return $label === '' ? null : ['label' => $label, 'link' => ''];
+    }
+
+    /** A section holding one link and nothing else, shown by a rule a menu entry can carry: that entry, or null. */
+    private function readGatedLink(string $item): ?array
+    {
+        $shape = '/^\{\{\s*section\b([^}]*)\}\}(.+?)\{\{\s*end\s+elem="section"\s*\}\}$/is';
+        $oneLink = '/^(?:\{\{\s*button\b[^}]*\}\}|\[[^\]]*\]\([^)]*\)|\[\[[^\]]+\]\])$/i';
+        if (preg_match($shape, trim($item), $found) !== 1 || preg_match($oneLink, trim($found[2])) !== 1) {
+            return null;
+        }
+        $rule = str_replace(' ', '', $this->readAttributes($found[1])['visibility'] ?? '');
+        $entry = in_array($rule, MenuNode::VISIBILITIES, true) ? $this->readLink(trim($found[2])) : null;
+
+        return $entry === null || $entry['link'] === '' ? null : $entry + ['visibility' => $rule];
     }
 
     /**

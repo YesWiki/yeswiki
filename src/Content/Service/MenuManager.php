@@ -165,6 +165,7 @@ class MenuManager implements CachesTheDatabase
                     'source' => (string)($row['icon_source'] ?? MenuNode::ICON_SPRITE),
                     'value' => (string)($row['icon_value'] ?? $row['icon'] ?? ''),
                 ],
+                'visibility' => $row['visibility'] ?? '',
             ], false);
             if ($node === null) {
                 continue;
@@ -172,14 +173,7 @@ class MenuManager implements CachesTheDatabase
 
             $parent = array_key_last($nodes);
             if (!empty($row['child']) && $parent !== null) {
-                $nodes[$parent] = new MenuNode(
-                    id: $nodes[$parent]->id,
-                    label: $nodes[$parent]->label,
-                    link: $nodes[$parent]->link,
-                    iconSource: $nodes[$parent]->iconSource,
-                    iconValue: $nodes[$parent]->iconValue,
-                    children: [...$nodes[$parent]->children, $node],
-                );
+                $nodes[$parent] = $nodes[$parent]->withChildren([...$nodes[$parent]->children, $node]);
                 continue;
             }
             $nodes[] = $node;
@@ -219,6 +213,7 @@ class MenuManager implements CachesTheDatabase
             'link' => $node->link,
             'icon_source' => $node->iconSource ?? MenuNode::ICON_SPRITE,
             'icon_value' => $node->iconValue,
+            'visibility' => $node->visibility,
             'child' => $child,
         ];
     }

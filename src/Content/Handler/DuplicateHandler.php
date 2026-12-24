@@ -95,7 +95,7 @@ class DuplicateHandler extends YesWikiHandler implements RegisteredHandler
                     $pageTitle = $originalContent['title'] ?? $originalContent['bf_titre'] ?? '';
                     $proposedTag = $this->getService(PageContext::class)->getTag();
 
-                    $originalContent = PageBody::encode($this->getService(PageContext::class)->getPage()['body']);
+                    $originalContent = PageBody::json($this->getService(PageContext::class)->getPage()['body']);
                     $proposedEntry = $this->getService(EntryManager::class)->getOne($proposedTag);
                     $form = $this->getService(FormManager::class)->getOne($proposedEntry['form_id'] ?? null);
                 } else {

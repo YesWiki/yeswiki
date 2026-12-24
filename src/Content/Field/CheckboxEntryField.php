@@ -8,6 +8,7 @@ use YesWiki\Content\Service\EntryManager;
 use YesWiki\Content\Service\FormManager;
 use YesWiki\Files\Service\AttachedFilePaths;
 use YesWiki\Files\Service\ImageResizer;
+use YesWiki\Files\Service\RemoteImageCache;
 use YesWiki\Kernel\Service\StringUtilService;
 use YesWiki\Kernel\Service\UrlFormatter;
 
@@ -161,7 +162,7 @@ class CheckboxEntryField extends CheckboxField implements KeepsAMembersGroup
             return null;
         }
         if (StringUtilService::isWebAddress($value)) {
-            return $value;
+            return RemoteImageCache::sized($value, self::THUMBNAIL_SIZE, self::THUMBNAIL_SIZE, 'crop');
         }
 
         $uploadPath = rtrim($this->getService(AttachedFilePaths::class)->uploadPath(), '/') . '/';

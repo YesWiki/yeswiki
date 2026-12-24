@@ -4,9 +4,12 @@ namespace YesWiki\Test\Content;
 
 use YesWiki\Content\Service\CSVManager;
 use YesWiki\Content\Service\EntryManager;
+use YesWiki\Content\Service\FileManager;
 use YesWiki\Content\Service\FormManager;
-use YesWiki\Render\Service\Performer;
+use YesWiki\Files\Service\Storage;
+use YesWiki\Identity\Service\AuthenticationService;
 use YesWiki\Kernel\Service\CurrentRequest;
+use YesWiki\Render\Service\Performer;
 use YesWiki\Test\Core\YesWikiTestCase;
 
 require_once 'tests/YesWikiTestCase.php';
@@ -114,6 +117,31 @@ class CSVImportOptionsTest extends YesWikiTestCase
 
         $this->assertStringNotContainsString(_t('BAZ_PAS_D_ID_DE_FICHE_INDIQUEE'), $html);
         $this->assertStringContainsString('Fiche en aperçu', $html);
+    }
+
+    public function testAnImportedPictureBecomesAFileAndItsHandPlacedCopyStays(): void
+    {
+        $services = $this->getWiki()->services;
+        $storage = $services->get(Storage::class);
+        $storage->write('files/CSVImportOptionsTest.png', 'png');
+        $services->get(AuthenticationService::class)->connectFirstAdmin();
+
+        try {
+            $row = $this->importRow(['Titre' => 'CSVImportOptionsTest', 'Photo' => 'CSVImportOptionsTest.png'])['entry'];
+            $this->assertSame('CSVImportOptionsTest.png', $row['imagebf_photo']);
+            $entry = $this->csvManager->importEntry([(string)json_encode($row)], self::FORM_ID)[0] ?? [];
+            $this->tags[] = (string)$entry['tag'];
+            $address = (string)($this->entryManager->getOne($entry['tag'])['imagebf_photo'] ?? '');
+
+            $this->assertSame(1, preg_match('~api/files/([^/]+)/download$~', $address, $file), $address);
+            $this->assertTrue($storage->exists('files/CSVImportOptionsTest.png'));
+            $again = $this->importRow(['Titre' => 'x', 'Photo' => $address, 'Document' => $address]);
+            $this->assertSame([$address, $address, []], [$again['entry']['imagebf_photo'], $again['entry']['fichierbf_doc'], $again['errormsg']]);
+        } finally {
+            $services->get(FileManager::class)->delete(rawurldecode($file[1] ?? ''));
+            $storage->delete('files/CSVImportOptionsTest.png');
+            $services->get(AuthenticationService::class)->logout();
+        }
     }
 
     public function testBothPostedFormatsAreRead(): void

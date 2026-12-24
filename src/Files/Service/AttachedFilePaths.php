@@ -82,12 +82,26 @@ class AttachedFilePaths
         return $this->pathFor((string)$this->attachConfig['cache_path']);
     }
 
+    /** Whether $tag, used in a path, could name another folder. */
+    private function leavesFolder(string $tag): bool
+    {
+        return preg_match('`[/\\\\\x00]|^\.+$`D', $tag) === 1;
+    }
+
+    /** The current page tag as a folder name; `~` is in no valid tag, so it never names another page's folder. */
+    private function pageFolder(): string
+    {
+        $tag = $this->currentPageTag();
+
+        return $this->leavesFolder($tag) ? '~' : $tag;
+    }
+
     private function pathFor(string $base): string
     {
         if ($this->safeMode) {
             return $base;
         }
-        $path = $base . '/' . $this->pageContext->getTag();
+        $path = $base . '/' . $this->pageFolder();
         if (!$this->storage->directoryExists($path)) {
             $this->mkdirRecursive($path);
         }
@@ -105,7 +119,7 @@ class AttachedFilePaths
     }
 
     /**
-     * The full path of an attached file, either freshly named (`$newName`) or found by searching the upload directory for the most recently uploaded match.
+     * The full path of an attached file, either freshly named (`$newName`) or found by searching the upload directory for the most recently uploaded match; empty when the page tag would put a new file outside that directory.
      */
     public function fullFilename(string $file, bool $newName = false): string
     {
@@ -124,6 +138,9 @@ class AttachedFilePaths
         $path = $this->uploadPath();
         $pageTag = $parts['page'] ? $parts['page'] : $this->pageContext->getTag();
 
+        if ($newName && $this->leavesFolder((string)$pageTag)) {
+            return '';
+        }
         if ($newName) {
             $fullFileName = $parts['name'] . '_' . $pageDate . '_' . $this->currentStamp() . '.' . $parts['ext'];
 

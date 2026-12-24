@@ -7,6 +7,7 @@ use Symfony\Component\DependencyInjection\Attribute\Autoconfigure;
 use YesWiki\Content\Entity\ContentTypeSchema;
 use YesWiki\Content\Field\BazarField;
 use YesWiki\Content\Field\EnumField;
+use YesWiki\Content\Service\EntryUploads;
 use YesWiki\Content\Service\FormManager;
 use YesWiki\Content\Service\PageManager;
 use YesWiki\Identity\Service\AuthenticationService;
@@ -446,6 +447,7 @@ class YesWikiToYesWikiImporter extends Importer
         }
 
         $seenLocalIds = [];
+        $written = [];
         $unchangedCount = 0;
         $localIdsByOrigin = $this->localIdsByOrigin();
         foreach ($data as $mappedEntry) {
@@ -458,7 +460,8 @@ class YesWikiToYesWikiImporter extends Importer
 
             try {
                 $localId = $this->findLocalEntryByRemoteUrl($remoteUrl);
-                $localEntry = empty($localId) ? null : $this->entryManager->getOne($localId);
+                $storedEntry = empty($localId) ? null : $this->entryManager->getOne($localId);
+                $localEntry = $storedEntry === null ? null : $this->withUploadNames($storedEntry);
                 if (!empty($localId) && empty($localEntry)) {
                     $this->forgetSyncTriples($localId, false);
                     $localId = null;
@@ -472,10 +475,10 @@ class YesWikiToYesWikiImporter extends Importer
                             . ') : ignorée, la source qui l\'a importée en premier la met à jour.' . "\n";
                         continue;
                     }
-                    $newValues = $this->withRemoteDates($this->importEntryFiles($mappedEntry, null), $remoteCreatedAt, $remoteUpdatedAt);
+                    $newValues = $this->withRemoteDates($this->importEntryFiles($mappedEntry), $remoteCreatedAt, $remoteUpdatedAt);
                     $created = $this->entryManager->create($this->config['formId'], $newValues, false, $remoteUrl);
                     if (!empty($created['tag'])) {
-                        $seenLocalIds[] = $created['tag'];
+                        $seenLocalIds[] = $written[] = $created['tag'];
                         $localIdsByOrigin[$remoteOrigin ?? $remoteUrl] = $created['tag'];
                         $this->markSynced($created['tag'], date('Y-m-d H:i:s'));
                         $this->markOrigin($created['tag'], $remoteOrigin);
@@ -498,13 +501,14 @@ class YesWikiToYesWikiImporter extends Importer
                         $unchangedCount++;
                         continue;
                     }
-                    $this->entryManager->update($localId, $newValues, false, true);
+                    $this->entryManager->update($localId, $this->withStoredAddresses($newValues, $storedEntry), false, true);
+                    $written[] = $localId;
                     echo 'Entrée "' . $title . '" mise à jour (miroir) : ' . implode(', ', $changed) . '.' . "\n";
                     continue;
                 }
 
-                $remoteValues = $this->withRemoteDates($this->importEntryFiles($mappedEntry, $localEntry), $remoteCreatedAt, $remoteUpdatedAt);
                 $base = $this->getBase($localId);
+                $remoteValues = $this->withRemoteDates($this->importEntryFiles($mappedEntry, $localEntry, $base ?? []), $remoteCreatedAt, $remoteUpdatedAt);
                 if ($base === null && $this->modifiedLocallySinceSync($localId, $localEntry)) {
                     $this->setBase($localId, EntryMerger::base($remoteValues, $remoteValues, self::PASS_KEYS));
                     echo 'Entrée "' . $title . '" modifiée localement, non synchronisée : '
@@ -522,9 +526,10 @@ class YesWikiToYesWikiImporter extends Importer
                 if (empty($changed)) {
                     $unchangedCount++;
                 } else {
-                    $this->entryManager->update($localId, $merge['values'], false, true);
+                    $this->entryManager->update($localId, $this->withStoredAddresses($merge['values'], $storedEntry), false, true);
+                    $written[] = $localId;
                     $this->markSynced($localId, date('Y-m-d H:i:s'));
-                    $stored = $this->entryManager->getOne($localId, false, null, false) ?? $merge['values'];
+                    $stored = $this->withUploadNames($this->entryManager->getOne($localId, false, null, false) ?? $merge['values']);
                     echo 'Entrée "' . $title . '" mise à jour : ' . implode(', ', $changed) . '.' . "\n";
                 }
                 $newBase = EntryMerger::storedInto($merge['base'], $stored, $merge['taken']);
@@ -535,6 +540,8 @@ class YesWikiToYesWikiImporter extends Importer
                 echo 'Erreur sur l\'entrée "' . $title . '" : ' . $ex->getMessage() . "\n";
             }
         }
+
+        $this->getService(EntryUploads::class)->becomeFiles($written);
 
         if ($unchangedCount > 0) {
             echo $unchangedCount . ' entrée(s) déjà à jour, non réécrite(s).' . "\n";
@@ -614,28 +621,40 @@ class YesWikiToYesWikiImporter extends Importer
     }
 
     /**
-     * Replaces each remote file name by a downloaded copy or the remote URL, keeping the local file when a download fails.
+     * Replaces each remote file by a downloaded copy or its URL: one already here is not fetched again, and a failed download keeps the local file.
      *
-     * @param array<string, mixed>      $mappedEntry
-     * @param array<string, mixed>|null $localEntry
+     * @param array<string, mixed>                       $mappedEntry
+     * @param array<string, mixed>                       $localEntry
+     * @param array<string, array{r: string, l: string}> $base
      *
      * @return array<string, mixed>
      */
-    private function importEntryFiles(array $mappedEntry, ?array $localEntry): array
+    private function importEntryFiles(array $mappedEntry, array $localEntry = [], array $base = []): array
     {
         foreach ($this->fileFieldKeys as $key) {
             $value = $mappedEntry[$key] ?? null;
 
-            if (empty($value) || !is_string($value) || filter_var($value, FILTER_VALIDATE_URL) !== false) {
+            if (empty($value) || !is_string($value)) {
+                continue;
+            }
+            $remoteTag = $this->filesMode() === 'url' ? null : $this->remoteFileTag($value);
+            if ($remoteTag === null && filter_var($value, FILTER_VALIDATE_URL) !== false) {
                 continue;
             }
             if (str_starts_with($value, 'defaultimage')) {
                 $mappedEntry[$key] = '';
                 continue;
             }
-            $remoteFileUrl = $this->remoteFileUrl($value);
+            $remoteFileUrl = $remoteTag === null ? $this->remoteFileUrl($value) : $value;
             if ($this->filesMode() === 'url') {
                 $mappedEntry[$key] = $remoteFileUrl;
+                continue;
+            }
+            $currentValue = (string)($localEntry[$key] ?? '');
+            $fetchedAs = sha1($value) . '_';
+            $name = $remoteTag === null ? ImporterManager::plainFileName($value) : $this->getService(EntryUploads::class)->formerNameStarting($fetchedAs);
+            if ($name !== null && ($name === $currentValue || ($base[$key]['r'] ?? null) === EntryMerger::hash($name))) {
+                $mappedEntry[$key] = $name;
                 continue;
             }
             $localFileName = $this->importerManager->downloadFile(
@@ -643,10 +662,9 @@ class YesWikiToYesWikiImporter extends Importer
                 $this->noSSLCheck(),
                 $this->timeoutInSec(),
                 false,
-                $value,
+                $remoteTag === null ? $value : $fetchedAs . $remoteTag,
                 empty($this->cookie) ? [] : ['Cookie: ' . $this->cookie]
             );
-            $currentValue = (string)($localEntry[$key] ?? '');
             if ($localFileName === '' && $currentValue !== '') {
                 echo 'Fichier "' . $value . '" non récupéré : le fichier local "' . $currentValue . '" est conservé.' . "\n";
                 $localFileName = $currentValue;
@@ -656,6 +674,52 @@ class YesWikiToYesWikiImporter extends Importer
         }
 
         return $mappedEntry;
+    }
+
+    /** The remote wiki's own tag for a file whose address is given, null for any other value. */
+    private function remoteFileTag(string $value): ?string
+    {
+        $address = '~^' . preg_quote(rtrim($this->config['url'], '/?'), '~') . '/?\??api/files/([^/?&]+)/download~';
+
+        return preg_match($address, $value, $file) === 1 ? rawurldecode($file[1]) : null;
+    }
+
+    /**
+     * The entry with the names its files were downloaded under, which is what the remote wiki is compared with.
+     *
+     * @param array<string, mixed> $entry
+     *
+     * @return array<string, mixed>
+     */
+    private function withUploadNames(array $entry): array
+    {
+        foreach ($this->fileFieldKeys as $key) {
+            if (is_string($entry[$key] ?? null)) {
+                $entry[$key] = $this->getService(EntryUploads::class)->formerName($entry[$key]);
+            }
+        }
+
+        return $entry;
+    }
+
+    /**
+     * Those values with the address already stored for each file that did not change.
+     *
+     * @param array<string, mixed> $values
+     * @param array<string, mixed> $stored
+     *
+     * @return array<string, mixed>
+     */
+    private function withStoredAddresses(array $values, array $stored): array
+    {
+        $names = $this->withUploadNames($stored);
+        foreach ($this->fileFieldKeys as $key) {
+            if (isset($values[$key], $names[$key]) && $values[$key] === $names[$key]) {
+                $values[$key] = $stored[$key];
+            }
+        }
+
+        return $values;
     }
 
     /** Url of a file attached to a remote entry. */

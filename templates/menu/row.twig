@@ -34,6 +34,17 @@
   {% endif %}
 
   {% if not translating %}
+    <select class="yw-input yw-menu-row__visibility" name="{{ name }}[{{ index }}][visibility]"
+            title="{{ _t('MENU_ENTRY_VISIBILITY') }}" aria-label="{{ _t('MENU_ENTRY_VISIBILITY') }}">
+      {% for rule, label in {
+        '': _t('AB_templates_section_visible_everyone'),
+        '+': _t('AB_templates_section_visible_connected_user'),
+        '!+': _t('MENU_ENTRY_VISIBLE_VISITORS'),
+        '@admins': _t('AB_templates_section_visible_admins')
+      } %}
+        <option value="{{ rule }}"{{ row.visibility|default('') == rule ? ' selected' : '' }}>{{ label }}</option>
+      {% endfor %}
+    </select>
     <div class="yw-menu-row__tools">
       <button type="button" class="yw-btn yw-btn--sm" data-yw-menu-indent
               data-yw-menu-title-indent="{{ _t('MENU_ENTRY_INDENT') }}"

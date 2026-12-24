@@ -279,7 +279,7 @@ class EntryApiController extends YesWikiController
             } else {
                 $entry = $this->getService(EntryManager::class)->update($postData['tag'], $postData, false, true);
             }
-        } catch (EntryValidationException|TagAlreadyUsedException $e) {
+        } catch (EntryValidationException|TagAlreadyUsedException|\InvalidArgumentException $e) {
             throw new BadRequestHttpException($e->getMessage());
         }
 

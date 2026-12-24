@@ -5,6 +5,7 @@ namespace YesWiki\Import\Service;
 use League\HTMLToMarkdown\HtmlConverter;
 use Psr\Container\ContainerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autoconfigure;
+use YesWiki\Content\Service\EntryUploads;
 use YesWiki\Content\Service\FeedLoader;
 use YesWiki\Kernel\Service\StringUtilService;
 
@@ -129,7 +130,7 @@ EOT;
             $entry['bf_chapeau'] = $converter->convert($item['summary']);
             $entry['bf_url'] = $item['link'];
             $entry['date_creation_fiche'] = $item['date'];
-            $entry['imagebf_image'] = $this->importerManager->downloadFile($item['image']);
+            $entry['imagebf_image'] = $item['image'];
             $preparedData[$i] = $this->applyFieldsMapping($entry);
         }
 
@@ -142,15 +143,19 @@ EOT;
     public function syncData(array $data): void
     {
         $existingEntries = $this->entryManager->search(['formsIds' => [$this->config['formId']]]);
+        $image = $this->config['fieldsMapping']['imagebf_image'] ?? 'imagebf_image';
+        $created = [];
         foreach ($data as $entry) {
             $res = StringUtilService::searchNested($existingEntries, 'bf_url', $entry['bf_url']);
             if (!$res) {
-                $this->entryManager->create($this->config['formId'], $entry, false, $entry['bf_url']);
+                $entry[$image] = $this->importerManager->downloadFile((string)($entry[$image] ?? ''));
+                $created[] = (string)($this->entryManager->create($this->config['formId'], $entry, false, $entry['bf_url'])['tag'] ?? '');
                 echo 'L\'article "' . ($entry['bf_titre'] ?? $entry['bf_url']) . '" créé.' . "\n";
             } else {
                 echo 'L\'article "' . ($entry['bf_titre'] ?? $entry['bf_url']) . '" existe déja.' . "\n";
             }
         }
+        $this->getService(EntryUploads::class)->becomeFiles(array_values(array_filter($created)));
     }
 
     public function syncFormModel(): void

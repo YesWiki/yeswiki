@@ -197,7 +197,7 @@ class DuplicationManager
     /** Refuses a tag that no page URL could reach. */
     private function assertReachableTag(mixed $tag): void
     {
-        if (!is_string($tag) || !preg_match('`^' . WN_PAGE_TAG . '$`u', $tag)) {
+        if (!PageManager::isReachableTag($tag)) {
             throw new \Exception(_t('INVALID_PAGE_TAG', ['tag' => is_scalar($tag) ? (string)$tag : '']) . ' ' . _t('PAGE_TAG_ALLOWED_CHARACTERS'));
         }
     }

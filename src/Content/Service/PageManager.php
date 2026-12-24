@@ -197,6 +197,12 @@ class PageManager implements CachesTheDatabase
         return $candidate;
     }
 
+    /** Whether a page URL can lead to $tag. */
+    public static function isReachableTag(mixed $tag): bool
+    {
+        return is_string($tag) && preg_match('`^' . WN_PAGE_TAG . '$`uD', $tag) === 1;
+    }
+
     /** The two reasons a tag cannot be used: something already has it, or nobody may ever have it. */
     private function tagIsUnavailable(string $tag): bool
     {
@@ -765,6 +771,9 @@ class PageManager implements CachesTheDatabase
                 }
 
                 $type ??= $parent ? PageType::COMMENT : PageType::DEFAULT;
+                if ($type !== PageType::USER && !self::isReachableTag($tag)) {
+                    throw new \InvalidArgumentException(_t('INCORRECT_PAGENAME') . ' ' . _t('PAGE_TAG_ALLOWED_CHARACTERS'));
+                }
                 $body = $setsAccountLink ? $body : $this->guardedAccountLinks($tag, $body, $type);
             } else {
                 $owner = $oldPage['owner'];

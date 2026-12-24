@@ -14,6 +14,7 @@ use YesWiki\Content\Service\FormManager;
 use YesWiki\Files\Service\AttachedFilePaths;
 use YesWiki\Files\Service\ImageResizer;
 use YesWiki\Files\Service\ProgramFiles;
+use YesWiki\Files\Service\RemoteImageCache;
 use YesWiki\Files\Service\Storage;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Kernel\Service\PerformableArguments;
@@ -62,7 +63,9 @@ class TemplateHelperService
                 $image = $this->getResizedFilename($images[1], $page, $page['tag'], $width, $height, true);
             } else {
                 $imageFileName = $body['imagebf_image'] ?? '';
-                if (!empty($imageFileName)) {
+                if (RemoteImageCache::isRemote($imageFileName)) {
+                    $image = RemoteImageCache::sized($imageFileName, (int)$width, (int)$height, 'crop');
+                } elseif (!empty($imageFileName)) {
                     if ($this->storage()->exists("files/$imageFileName")) {
                         $image = $this->getResizedFilename("files/$imageFileName", $page, $page['tag'], $width, $height, false);
                     }

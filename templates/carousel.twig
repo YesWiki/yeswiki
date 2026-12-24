@@ -142,7 +142,7 @@ padding: 20px;
   <div class="carousel-inner">
     {% for entry in entries %}
     <div class="item slides {{ loop.first ? 'active' }}">
-      <div class="slide-img slide-{{ loop.index }}" style="background-image: url({{ entry['external-data'] is defined ? entry['external-data'].baseUrl ~ 'files/' ~ entry.imagebf_image : 'files/' ~ entry.imagebf_image }});"></div>
+      <div class="slide-img slide-{{ loop.index }}" style="background-image: url({{ entry['external-data'] is defined ? entry['external-data'].baseUrl ~ 'files/' ~ entry.imagebf_image : (entry.imagebf_image|default('') matches '#^(https?:)?//#i' ? entry.imagebf_image : 'files/' ~ entry.imagebf_image) }});"></div>
       <div class="hero">
         {% if withpage != 'oui' %}
             <hgroup>

@@ -2,9 +2,11 @@
 
 namespace YesWiki\Test\Import;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use YesWiki\Content\Service\BazarListService;
 use YesWiki\Content\Service\EntryManager;
+use YesWiki\Content\Service\FileManager;
 use YesWiki\Content\Service\FormManager;
 use YesWiki\Content\Service\ListManager;
 use YesWiki\Federation\Service\EntryOrigin;
@@ -13,6 +15,7 @@ use YesWiki\Identity\Service\GroupManager;
 use YesWiki\Import\Service\EntryMerger;
 use YesWiki\Import\Service\Importer;
 use YesWiki\Import\Service\ImporterManager;
+use YesWiki\Import\Service\RssImporter;
 use YesWiki\Import\Service\YesWikiToYesWikiImporter;
 use YesWiki\Kernel\Service\TripleStore;
 use YesWiki\Test\Core\YesWikiTestCase;
@@ -30,6 +33,7 @@ class MutualImportTest extends YesWikiTestCase
         ['type' => 'texte', 'name' => 'bf_titre', 'label' => 'Titre'],
         ['type' => 'texte', 'name' => 'bf_lieu', 'label' => 'Lieu'],
     ];
+    private const WITH_IMAGE = [...self::TEMPLATE, ['type' => 'image', 'name' => 'bf_image', 'label' => 'Image']];
 
     private string $admin = '';
 
@@ -47,7 +51,14 @@ class MutualImportTest extends YesWikiTestCase
     {
         $services = self::getWiki()->services;
         $triples = $services->get(TripleStore::class);
-        foreach ($this->localTags() as $tag) {
+        $files = $services->get(FileManager::class);
+        $tags = $this->localTags();
+        foreach ($files->getAllFileTags() as $file) {
+            if (in_array($files->getOne($file)['uploaded_from'] ?? '', $tags, true)) {
+                $files->delete($file);
+            }
+        }
+        foreach ($tags as $tag) {
             foreach ([TripleStore::SOURCE_URL_URI, TripleStore::ORIGIN_URL_URI] as $property) {
                 $triples->delete($tag, $property, null, '', '');
             }
@@ -226,7 +237,7 @@ class MutualImportTest extends YesWikiTestCase
 
     public function testAFailedDownloadKeepsTheLocalFile(): void
     {
-        $template = [...self::TEMPLATE, ['type' => 'image', 'name' => 'bf_image', 'label' => 'Image']];
+        $template = self::WITH_IMAGE;
         $services = self::getWiki()->services;
         $services->get(Storage::class)->write('files/' . self::IMAGE, 'png');
         $this->sync('a', self::REMOTE, [self::remoteEntry(self::REMOTE, 'Fete', 'Lyon')], [], $template);
@@ -247,5 +258,97 @@ class MutualImportTest extends YesWikiTestCase
 
         $this->assertSame(self::IMAGE, $this->onlyLocalEntry()['imagebf_image']);
         $this->assertStringContainsString('est conservé', $log);
+    }
+
+    /** @return array<string, array{string, string}> what the remote wiki sends for a picture, then for the next one */
+    public static function remotePictures(): array
+    {
+        return [
+            'names in its upload folder' => ['MutualImportTest_un.png', 'MutualImportTest_deux.png'],
+            'addresses of its files' => [self::REMOTE . '?api/files/MutualImportTest-un/download', self::REMOTE . '?api/files/MutualImportTest-deux/download'],
+        ];
+    }
+
+    #[DataProvider('remotePictures')]
+    public function testADownloadedPictureBecomesAFileAndIsFetchedOnce(string $first, string $second): void
+    {
+        $manager = $this->downloading();
+        $send = fn (string $picture, string $mode): string => $this->sync('a', self::REMOTE, [self::remoteEntry(self::REMOTE, 'Fete', 'Lyon') + ['imagebf_image' => $picture]], ['syncMode' => $mode], self::WITH_IMAGE, $manager);
+        $picture = fn (): string => (string)$this->onlyLocalEntry()['imagebf_image'];
+
+        $send($first, 'allow_local');
+        $address = $picture();
+        $this->assertStringContainsString('api/files/', $address);
+        $this->assertSame([], glob('files/*MutualImportTest*'));
+
+        foreach (['allow_local', 'source_of_truth'] as $mode) {
+            $this->assertStringContainsString('déjà à jour', $send($first, $mode));
+        }
+        $this->assertSame($address, $picture());
+        $this->assertCount(1, $manager->fetched);
+
+        $log = $send($second, 'allow_local');
+        $this->assertStringNotContainsString('conflit', $log);
+        $this->assertStringContainsString('api/files/', $picture());
+        $this->assertNotSame($address, $picture());
+        $this->assertCount(2, $manager->fetched);
+        $this->assertSame([], glob('files/*MutualImportTest*'));
+    }
+
+    public function testAPictureChosenHereIsKeptAndTheRemoteOneNotFetchedAgain(): void
+    {
+        $manager = $this->downloading();
+        $send = fn (string $lieu): string => $this->sync('a', self::REMOTE, [self::remoteEntry(self::REMOTE, 'Fete', $lieu) + ['imagebf_image' => 'MutualImportTest_un.png']], [], self::WITH_IMAGE, $manager);
+        $send('Lyon');
+        $this->editLocally('imagebf_image', 'https://example.org/chosen.png');
+
+        $send('Paris');
+
+        $entry = $this->onlyLocalEntry();
+        $this->assertSame(['Paris', 'https://example.org/chosen.png'], [$entry['bf_lieu'], $entry['imagebf_image']]);
+        $this->assertCount(1, $manager->fetched);
+    }
+
+    public function testAFeedPictureBecomesAFileAndIsFetchedOnce(): void
+    {
+        $services = self::getWiki()->services;
+        $services->get(FormManager::class)->create(['id' => self::FORM_ID, 'label' => 'Feed', 'condition' => '', 'template' => json_encode([...self::WITH_IMAGE, ['type' => 'texte', 'name' => 'bf_url', 'label' => 'Lien']])]);
+        $manager = $this->downloading();
+        $params = new ParameterBag(['dataSources' => ['feed' => ['importer' => 'Rss', 'url' => self::REMOTE . 'rss', 'formId' => self::FORM_ID]]]);
+        $importer = new RssImporter('feed', $params, $services, $services->get(EntryManager::class), $manager, $services->get(FormManager::class), $services->get(ListManager::class));
+        $item = ['title' => 'Article', 'author' => '', 'categories' => [], 'summary' => 'a', 'content' => 'b', 'link' => self::REMOTE . 'article', 'date' => '2026-01-02 03:04:05', 'image' => self::REMOTE . 'MutualImportTest.png'];
+
+        ob_start();
+        $importer->syncData($importer->mapData([$item]));
+        $importer->syncData($importer->mapData([$item]));
+        ob_end_clean();
+
+        $this->assertStringContainsString('api/files/', $this->onlyLocalEntry()['imagebf_image']);
+        $this->assertCount(1, $manager->fetched);
+        $this->assertSame([], glob('files/*MutualImportTest*'));
+    }
+
+    /** @return ImporterManager&object{fetched: list<string>} */
+    private function downloading(): ImporterManager
+    {
+        return new class(self::getWiki()->services) extends ImporterManager {
+            /** @var list<string> */
+            public array $fetched = [];
+
+            public function __construct(\Psr\Container\ContainerInterface $services)
+            {
+                $this->services = $services;
+            }
+
+            public function downloadFile(string $sourceUrl, bool $noSSLCheck = false, int $timeoutInSec = 30, bool $replaceExisting = false, ?string $destFileName = null, array $headers = []): string
+            {
+                $this->fetched[] = $sourceUrl;
+                $name = $destFileName ?? sha1($sourceUrl) . '_' . basename($sourceUrl);
+                $name .= pathinfo($name, PATHINFO_EXTENSION) === '' ? '.png' : '';
+                $this->services->get(Storage::class)->write('files/' . $name, 'png of ' . $sourceUrl);
+
+                return $name;
+            }
+        };
     }
 }

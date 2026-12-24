@@ -127,10 +127,10 @@ class LayoutBecomesConfigurationTest extends YesWikiTestCase
         );
 
         $this->assertSame([
-            ['label' => 'Bac à sable', 'link' => 'BacASable', 'child' => false],
-            ['label' => 'Menu exemple', 'link' => '', 'child' => false],
-            ['label' => 'Exemple annuaire', 'link' => 'TrombiAnnuaire', 'child' => true],
-            ['label' => 'Exemple agenda', 'link' => 'VueActivite', 'child' => true],
+            ['label' => 'Bac à sable', 'link' => 'BacASable', 'icon' => '', 'child' => false],
+            ['label' => 'Menu exemple', 'link' => '', 'icon' => '', 'child' => false],
+            ['label' => 'Exemple annuaire', 'link' => 'TrombiAnnuaire', 'icon' => '', 'child' => true],
+            ['label' => 'Exemple agenda', 'link' => 'VueActivite', 'icon' => '', 'child' => true],
         ], $navbar);
         $this->assertSame([], $rest);
     }
@@ -151,8 +151,8 @@ class LayoutBecomesConfigurationTest extends YesWikiTestCase
 
         $this->assertSame(
             [
-                ['label' => 'Accueil', 'link' => 'Accueil', 'child' => false],
-                ['label' => 'Bac à sable', 'link' => 'BacASable', 'child' => false],
+                ['label' => 'Accueil', 'link' => 'Accueil', 'icon' => '', 'child' => false],
+                ['label' => 'Bac à sable', 'link' => 'BacASable', 'icon' => '', 'child' => false],
             ],
             $navbar
         );
@@ -285,21 +285,38 @@ class LayoutBecomesConfigurationTest extends YesWikiTestCase
     }
 
     /** fairetilt.co's PageMenuHaut ended on a section-wrapped button, which used to become an entry labelled "}}}". */
-    public function testAnEntryShownOnlyToSomeVisitorsIsReportedRatherThanMangled(): void
+    public function testAButtonShownOnlyToSomeVisitorsKeepsItsVisibility(): void
     {
         $line = ' - {{section class="cover" visibility="!+" }}{{button class="btn-secondary-1 btn-xs" link="Seconnecter" text="Me connecter" }}{{end elem="section"}}';
 
         [$navbar, $rest] = $this->readNavbar(" - [Accueil](PagePrincipale)\n" . $line);
 
-        $this->assertSame([['label' => 'Accueil', 'link' => 'PagePrincipale', 'child' => false]], $navbar);
-        $this->assertSame([$line], $rest);
+        $this->assertSame(
+            [
+                ['label' => 'Accueil', 'link' => 'PagePrincipale', 'icon' => '', 'child' => false],
+                ['label' => 'Me connecter', 'link' => 'Seconnecter', 'icon' => '', 'child' => false, 'visibility' => '!+'],
+            ],
+            $navbar
+        );
+        $this->assertSame([], $rest);
+    }
+
+    public function testASectionAMenuEntryCannotStandForIsReportedRatherThanMangled(): void
+    {
+        $owner = ' - {{section visibility="%" }}{{button link="Reglages" text="Réglages" }}{{end elem="section"}}';
+        $prose = ' - {{section visibility="+" }}Bonjour {{button link="Compte" text="Mon compte" }}{{end elem="section"}}';
+
+        [$navbar, $rest] = $this->readNavbar($owner . "\n" . $prose);
+
+        $this->assertSame([], $navbar);
+        $this->assertSame([$owner, $prose], $rest);
     }
 
     public function testAButtonInTheNavbarBecomesAnEntry(): void
     {
         [$navbar] = $this->readNavbar(' - {{button link="Contact" text="Nous écrire"}}');
 
-        $this->assertSame([['label' => 'Nous écrire', 'link' => 'Contact', 'child' => false]], $navbar);
+        $this->assertSame([['label' => 'Nous écrire', 'link' => 'Contact', 'icon' => '', 'child' => false]], $navbar);
     }
 
     public function testALegacyWikiLinkBecomesAnEntry(): void
@@ -308,8 +325,8 @@ class LayoutBecomesConfigurationTest extends YesWikiTestCase
 
         $this->assertSame(
             [
-                ['label' => 'Accueil', 'link' => 'PagePrincipale', 'child' => false],
-                ['label' => 'AutrePage', 'link' => 'AutrePage', 'child' => false],
+                ['label' => 'Accueil', 'link' => 'PagePrincipale', 'icon' => '', 'child' => false],
+                ['label' => 'AutrePage', 'link' => 'AutrePage', 'icon' => '', 'child' => false],
             ],
             $navbar
         );

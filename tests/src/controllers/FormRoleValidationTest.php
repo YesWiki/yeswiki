@@ -32,6 +32,7 @@ class FormRoleValidationTest extends YesWikiTestCase
         $wiki = $this->getWiki();
         $wiki->services->get(AuthenticationService::class)->logout();
         $wiki->services->get(FormManager::class)->delete(self::FORM_ID);
+        $wiki->services->get(CurrentRequest::class)->replace(new Request());
         parent::tearDown();
     }
 

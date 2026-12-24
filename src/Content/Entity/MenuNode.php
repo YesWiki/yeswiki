@@ -18,6 +18,14 @@ final class MenuNode
     /** @var list<string> */
     public const ICON_SOURCES = [self::ICON_SPRITE, self::ICON_EMOJI, self::ICON_FILE];
 
+    /** Who is shown a node, as an access rule: everyone when empty, then signed-in accounts, visitors only, admins. */
+    public const VISIBLE_SIGNED_IN = '+';
+    public const VISIBLE_VISITORS = '!+';
+    public const VISIBLE_ADMINS = '@admins';
+
+    /** @var list<string> */
+    public const VISIBILITIES = [self::VISIBLE_SIGNED_IN, self::VISIBLE_VISITORS, self::VISIBLE_ADMINS];
+
     /**
      * @param list<MenuNode> $children never more than one level deep: ADR-0028 commits every
      *                                 renderer to exactly two, so nothing has to truncate anything
@@ -29,6 +37,7 @@ final class MenuNode
         public readonly ?string $iconSource = null,
         public readonly string $iconValue = '',
         public readonly array $children = [],
+        public readonly string $visibility = '',
     ) {
     }
 
@@ -64,6 +73,7 @@ final class MenuNode
             iconSource: $source,
             iconValue: $value,
             children: $children,
+            visibility: self::visibilityOf($node['visibility'] ?? null),
         );
     }
 
@@ -79,6 +89,20 @@ final class MenuNode
         $value = is_string($icon['value'] ?? null) ? trim($icon['value']) : '';
 
         return (in_array($source, self::ICON_SOURCES, true) && $value !== '') ? [$source, $value] : [null, ''];
+    }
+
+    /** The stored rule when it is one of the known ones, everyone otherwise. */
+    private static function visibilityOf(mixed $visibility): string
+    {
+        $rule = is_string($visibility) ? str_replace(' ', '', $visibility) : '';
+
+        return in_array($rule, self::VISIBILITIES, true) ? $rule : '';
+    }
+
+    /** @param list<MenuNode> $children the same node, holding these instead */
+    public function withChildren(array $children): self
+    {
+        return new self($this->id, $this->label, $this->link, $this->iconSource, $this->iconValue, $children, $this->visibility);
     }
 
     /**
@@ -104,6 +128,9 @@ final class MenuNode
         $node = ['id' => $this->id, 'label' => $this->label, 'link' => $this->link];
         if ($this->hasIcon()) {
             $node['icon'] = ['source' => $this->iconSource, 'value' => $this->iconValue];
+        }
+        if ($this->visibility !== '') {
+            $node['visibility'] = $this->visibility;
         }
         if ($this->children !== []) {
             $node['children'] = array_map(static fn (self $child): array => $child->toArray(), $this->children);

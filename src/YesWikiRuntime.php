@@ -59,6 +59,7 @@ use YesWiki\Kernel\Service\HttpCacheHeaders;
 use YesWiki\Kernel\Service\IncidentExplanation;
 use YesWiki\Kernel\Service\Journal;
 use YesWiki\Kernel\Service\LanguageService;
+use YesWiki\Kernel\Service\OwnFileAddresses;
 use YesWiki\Kernel\Service\PageContext;
 use YesWiki\Kernel\Service\Redirector;
 use YesWiki\Kernel\Service\Replication;
@@ -138,6 +139,7 @@ class YesWikiRuntime
         $this->init = new YesWikiInit($config);
         $init = $this->init;
         $this->config = $init->config;
+        $this->bindFileAddresses();
         $this->CookiePath = $init->initCookies();
         $this->initialTag = $init->page;
         $this->initialMethod = $init->method;
@@ -558,8 +560,15 @@ class YesWikiRuntime
         }
     }
 
+    /** The files' addresses are this wiki's, when a process holds several. */
+    private function bindFileAddresses(): void
+    {
+        OwnFileAddresses::bind(fn (): string => (string)($this->config['base_url'] ?? ''));
+    }
+
     private function answerAt(string $baseUrl, mixed $rewriteMode): void
     {
+        $this->bindFileAddresses();
         $address = ['base_url' => $baseUrl, 'rewrite_mode' => $rewriteMode];
         $bag = $this->services->get(ParameterBagInterface::class);
         if ($bag instanceof ParameterBag) {

@@ -159,6 +159,52 @@ class MenuTest extends YesWikiTestCase
         }
     }
 
+    public function testAnEntryIsDrawnForThoseItsVisibilityNames(): void
+    {
+        $wiki = $this->getWiki();
+        $menus = $wiki->services->get(MenuManager::class);
+        $authentication = $wiki->services->get(\YesWiki\Identity\Service\AuthenticationService::class);
+        $tag = 'MenuRendererTestVisibility';
+        $menus->create('Visibility', [
+            new MenuNode(id: 'v1', label: 'Pour tous', link: 'dashboard'),
+            new MenuNode(id: 'v2', label: 'Me connecter', link: 'user', visibility: MenuNode::VISIBLE_VISITORS),
+            new MenuNode(id: 'v3', label: 'Mon espace', link: 'dashboard', visibility: MenuNode::VISIBLE_SIGNED_IN),
+            new MenuNode(id: 'v4', label: 'Reglages', link: 'dashboard', visibility: MenuNode::VISIBLE_ADMINS),
+        ], $tag);
+
+        try {
+            $this->assertSame(MenuNode::VISIBLE_VISITORS, $menus->getOne($tag)['nodes'][1]->visibility);
+
+            $visitor = $wiki->services->get(MenuRenderer::class)->render($tag, MenuRenderer::NAV);
+            $this->assertStringContainsString('Pour tous', $visitor);
+            $this->assertStringContainsString('Me connecter', $visitor);
+            $this->assertStringNotContainsString('Mon espace', $visitor);
+            $this->assertStringNotContainsString('Reglages', $visitor);
+
+            $authentication->connectFirstAdmin();
+            $admin = $wiki->services->get(MenuRenderer::class)->render($tag, MenuRenderer::NAV);
+            $this->assertStringNotContainsString('Me connecter', $admin);
+            $this->assertStringContainsString('Mon espace', $admin);
+            $this->assertStringContainsString('Reglages', $admin);
+        } finally {
+            $authentication->logout();
+            $menus->delete($tag);
+        }
+    }
+
+    public function testAnUnknownVisibilityMeansEveryone(): void
+    {
+        $node = MenuNode::fromArray(['label' => 'Libre', 'link' => 'dashboard', 'visibility' => '@inconnu']);
+
+        $this->assertSame('', $node?->visibility);
+        $this->assertArrayNotHasKey('visibility', $node?->toArray() ?? []);
+        $rows = MenuManager::rowsOf(MenuManager::nodesFromRows([
+            ['label' => 'Parent', 'link' => '', 'visibility' => '+'],
+            ['label' => 'Enfant', 'link' => 'dashboard', 'visibility' => '!+', 'child' => 1],
+        ]));
+        $this->assertSame(['+', '!+'], array_column($rows, 'visibility'));
+    }
+
     /** The same renderer, over a wiki whose default write ACL is `@admins`. */
     private function rendererWhereOnlyAdminsWrite(): MenuRenderer
     {

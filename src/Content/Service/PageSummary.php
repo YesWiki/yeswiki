@@ -8,6 +8,7 @@ use YesWiki\Content\Entity\PageType;
 use YesWiki\Content\Entity\Translations;
 use YesWiki\Files\Service\AttachedFilePaths;
 use YesWiki\Files\Service\ImageResizer;
+use YesWiki\Files\Service\RemoteImageCache;
 use YesWiki\Files\Service\Storage;
 use YesWiki\Render\Service\MarkdownFormatterService;
 
@@ -67,7 +68,10 @@ class PageSummary
         } else {
             $imagefile = $body['imagebf_image'] ?? '';
             if ($imagefile != '') {
-                $image = $this->thumbnail('files/' . $imagefile, '', 'filtered-image img-responsive');
+                $class = 'filtered-image img-responsive';
+                $image = RemoteImageCache::isRemote($imagefile)
+                    ? self::img($this->services->get(RemoteImageCache::class)->localUrl($imagefile, 300, 225), '', $class)
+                    : $this->thumbnail('files/' . $imagefile, '', $class);
             } else {
                 preg_match_all("/\[\[(http.*\.(?i)(jpg|png|gif|bmp)) .*\]\]/U", $content, $image);
                 if (isset($image[1][0])) {
@@ -128,8 +132,13 @@ class PageSummary
             $thumbnail = $fileName;
         }
 
+        return self::img($thumbnail, $description, $class);
+    }
+
+    private static function img(string $address, string $description, string $class): string
+    {
         return '<img loading="lazy" class="' . htmlspecialchars($class, ENT_COMPAT, YW_CHARSET) . '"'
-            . ' src="' . htmlspecialchars($thumbnail, ENT_COMPAT, YW_CHARSET) . '"'
+            . ' src="' . htmlspecialchars($address, ENT_COMPAT, YW_CHARSET) . '"'
             . ' alt="' . htmlspecialchars($description, ENT_COMPAT, YW_CHARSET) . '" />';
     }
 }

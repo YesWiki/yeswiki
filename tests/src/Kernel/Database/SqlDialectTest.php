@@ -90,8 +90,8 @@ class SqlDialectTest extends TestCase
         $d = new PostgreSqlDialect();
         $this->assertSame('"user"', $d->quoteIdentifier('user'));
         $this->assertSame('', $d->collateClause(), 'pgsql uses ILIKE rather than COLLATE');
-        $this->assertSame('~', $d->regexpOperator());
-        $this->assertSame('!~', $d->regexpOperator(true));
+        $this->assertSame('~*', $d->regexpOperator());
+        $this->assertSame('!~*', $d->regexpOperator(true));
 
         $this->assertStringContainsString("#>> ARRAY['title']", $d->jsonExtract('body', '$.title'));
     }

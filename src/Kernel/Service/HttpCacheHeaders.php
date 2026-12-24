@@ -35,9 +35,12 @@ class HttpCacheHeaders
         }
     }
 
-    /** Public for an anonymous page view when a TTL is configured; private and unstored for somebody's own response, or while an extension's session is open. */
+    /** What a browser must ask about each time stays as it is; public for an anonymous page view when a TTL is configured; private and unstored for somebody's own response, or while an extension's session is open. */
     public function decide(Request $request, Response $response): void
     {
+        if ($response->getEtag() !== null && $response->headers->hasCacheControlDirective('private') && $response->headers->hasCacheControlDirective('no-cache')) {
+            return;
+        }
         if ($this->personal?->isMarked() || $request->cookies->has(self::SIGNED_IN_COOKIE) || session_status() === PHP_SESSION_ACTIVE) {
             $response->setPrivate();
             $response->headers->addCacheControlDirective('no-store');

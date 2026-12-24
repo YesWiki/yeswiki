@@ -48,7 +48,7 @@ class RecentlycommentedAction extends YesWikiAction implements RegisteredAction
         if ($pages = $this->getService(CommentService::class)->getRecentlyCommented($max)) {
             if ($this->getService(PerformableArguments::class)->get('max')) {
                 foreach ($pages as $page) {
-                    echo '(',$page['comment_time'],') <a href="',$this->getService(UrlFormatter::class)->href('', $page['tag'], 'show_comments=1'),'#',$page['comment_tag'],'">',$page['tag'],'</a> . . . . ' . _t('LAST_COMMENT') . ' ' . _t('BY') . ' ',$this->getService(MarkdownFormatterService::class)->format($page['comment_user']),"<br />\n";
+                    echo '(',$page['comment_time'],') <a href="',$this->getService(UrlFormatter::class)->href('', $page['tag'], 'show_comments=1'),'#',htmlspecialchars((string)$page['comment_tag'], ENT_QUOTES, YW_CHARSET),'">',htmlspecialchars((string)$page['tag'], ENT_QUOTES, YW_CHARSET),'</a> . . . . ' . _t('LAST_COMMENT') . ' ' . _t('BY') . ' ',$this->getService(MarkdownFormatterService::class)->format($page['comment_user']),"<br />\n";
                 }
             } else {
                 $curday = '';
@@ -62,7 +62,7 @@ class RecentlycommentedAction extends YesWikiAction implements RegisteredAction
                         $curday = $day;
                     }
 
-                    echo '&nbsp;&nbsp;&nbsp;(',$time,') <a href="',$this->getService(UrlFormatter::class)->href('', $page['tag'], 'show_comments=1'),'#',$page['comment_tag'],'">',$page['tag'],'</a> . . . . ' . _t('LAST_COMMENT') . ' ' . _t('BY') . ' ',$this->getService(MarkdownFormatterService::class)->format($page['comment_user']),"<br />\n";
+                    echo '&nbsp;&nbsp;&nbsp;(',$time,') <a href="',$this->getService(UrlFormatter::class)->href('', $page['tag'], 'show_comments=1'),'#',htmlspecialchars((string)$page['comment_tag'], ENT_QUOTES, YW_CHARSET),'">',htmlspecialchars((string)$page['tag'], ENT_QUOTES, YW_CHARSET),'</a> . . . . ' . _t('LAST_COMMENT') . ' ' . _t('BY') . ' ',$this->getService(MarkdownFormatterService::class)->format($page['comment_user']),"<br />\n";
                 }
             }
         } else {

@@ -331,6 +331,7 @@ class EntryManager
             ) ?? throw new \Exception(_t('BAZ_SEMANTIC_OBJECT_REFUSED'));
         }
 
+        $this->refuseUnreachableTag($data['tag'] ?? null);
         $this->refuseTagOfAnExistingPage($data['tag'] ?? null);
 
         $form = $this->container->get(FormManager::class)->getOne($data['form_id']);
@@ -415,6 +416,14 @@ class EntryManager
         }
     }
 
+    /** The tag names the page and the entry's uploaded files, so one with a slash or markup in it is refused. */
+    private function refuseUnreachableTag(mixed $tag): void
+    {
+        if ($tag !== null && $tag !== '' && !PageManager::isReachableTag($tag)) {
+            throw new \InvalidArgumentException(_t('INCORRECT_PAGENAME') . ' ' . _t('PAGE_TAG_ALLOWED_CHARACTERS'));
+        }
+    }
+
     /** Creating Content never writes over a page that is already there, whoever asks. */
     private function refuseTagOfAnExistingPage(?string $tag): void
     {
@@ -427,7 +436,8 @@ class EntryManager
      * Update an entry with the provided data.
      *
      * @param bool                 $semantic
-     * @param bool                 $replace  If true, all the data will be provided (no merge with the previous data)
+     * @param bool                 $replace   If true, all the data will be provided (no merge with the previous data)
+     * @param bool                 $sendsMail If false, nobody gets a mail about it
      * @param string               $tag
      * @param array<string, mixed> $data
      *
@@ -435,7 +445,7 @@ class EntryManager
      *
      * @throws \Exception
      */
-    public function update($tag, $data, $semantic = false, $replace = false)
+    public function update($tag, $data, $semantic = false, $replace = false, bool $sendsMail = true)
     {
         if ($this->hibernationService->isWikiHibernated()) {
             throw new \Exception(_t('WIKI_IN_HIBERNATION'));
@@ -479,9 +489,10 @@ class EntryManager
         $formProperties->applyEntryAcls($form, $data);
         $formProperties->applyEntryMetadatas($form, $data);
 
-        $this->sendMailToNotifiedEmails($sendmail, $data, false, $previousData);
-
-        if ($this->params->get('BAZ_ENVOI_MAIL_ADMIN')) {
+        if ($sendsMail) {
+            $this->sendMailToNotifiedEmails($sendmail, $data, false, $previousData);
+        }
+        if ($sendsMail && $this->params->get('BAZ_ENVOI_MAIL_ADMIN')) {
             $this->notifier()->notifyAdmins($data, false);
         }
 

@@ -299,18 +299,8 @@ class ImageField extends FileField
     {
         $width = (int)($this->imageWidth ?: $this->thumbnailWidth);
         $height = (int)($this->imageHeight ?: $this->thumbnailHeight);
-        $base = $this->getService(UrlFormatter::class)->getBaseUrl();
-        if (!str_starts_with($url, $base)) {
-            return $this->getService(RemoteImageCache::class)->localUrl($url, $width ?: null, $height ?: null);
-        }
-        if (empty($width) || empty($height) || !preg_match('#api/files/[^/?&]+/download#', $url)) {
-            return $url;
-        }
 
-        return $url . (str_contains($url, '?') ? '&' : '?') . http_build_query([
-            'width' => $width,
-            'height' => $height,
-        ]);
+        return $this->getService(RemoteImageCache::class)->localUrl($url, $width ?: null, $height ?: null);
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace YesWiki\Content\Service;
 
 use Psr\Container\ContainerInterface;
+use YesWiki\Content\Entity\PageBody;
 use YesWiki\Content\Entity\PageType;
 use YesWiki\Identity\Service\AuthenticationService;
 use YesWiki\Kernel\Service\DbService;
@@ -87,7 +88,11 @@ class Trash
         foreach (array_reverse($record['comments']) as $comment) {
             $this->pages->deleteOrphaned($comment);
         }
+        $file = $record['type'] === PageType::FILE
+            ? $this->db->loadSingle("SELECT body FROM {$this->db->prefixTable('pages')} WHERE tag = ? ORDER BY id DESC LIMIT 1", [$tag])
+            : null;
         $this->pages->deleteOrphaned($tag);
+        $this->container->get(FileManager::class)->deleteBytes((string)(PageBody::decode($file['body'] ?? null)['stored_filename'] ?? ''));
 
         return true;
     }

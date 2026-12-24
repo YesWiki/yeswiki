@@ -7,6 +7,7 @@ use YesWiki\Content\Entity\Item;
 use YesWiki\Content\Entity\SuppliesItems;
 use YesWiki\Content\Field\LinkField;
 use YesWiki\Content\Service\EntryManager;
+use YesWiki\Content\Service\EntryUploads;
 use YesWiki\Content\Service\FeedLoader;
 use YesWiki\Content\Service\FileManager;
 use YesWiki\Core\YesWikiAction;
@@ -540,7 +541,8 @@ class SyndicationAction extends YesWikiAction implements RegisteredAction, Provi
             $data = json_decode(urldecode($mapping), true);
             if (!empty($data)) {
                 $entryManager = $this->getService(EntryManager::class);
-                $entryManager->create($data['form_id'], $data, false, $data['bf_url']);
+                $created = $entryManager->create($data['form_id'], $data, false, $data['bf_url']);
+                $this->getService(EntryUploads::class)->becomeFiles(empty($created['tag']) ? [] : [(string)$created['tag']], true);
                 Flash::success(_t('SYNDICATION_ENTRY_SAVED', ['title' => htmlspecialchars((string)($data['bf_titre'] ?? ''), ENT_QUOTES, 'UTF-8', false)]));
                 $this->getService(Redirector::class)->redirect($this->getService(UrlFormatter::class)->href());
             }

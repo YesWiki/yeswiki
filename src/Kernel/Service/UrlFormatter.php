@@ -114,14 +114,14 @@ class UrlFormatter
         return $query;
     }
 
-    /** Just `PageName[/method]`, defaulting to the current page (historic MiniHref()). */
+    /** Just `PageName[/method]`, defaulting to the current page and safe to print in an HTML attribute (historic MiniHref()). */
     public function miniHref(mixed $method = null, mixed $tag = null): string
     {
         if (!$tag = trim((string)$tag)) {
             $tag = $this->pageContext->getTag();
         }
 
-        return $tag . ($method ? '/' . $method : '');
+        return strtr($tag . ($method ? '/' . $method : ''), ['"' => '%22', "'" => '%27', '<' => '%3C', '>' => '%3E']);
     }
 
     /**

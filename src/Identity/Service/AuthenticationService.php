@@ -301,7 +301,7 @@ class AuthenticationService extends YesWikiController implements ActorSource, Ca
     }
 
     /** Whether the place the account belongs to, local or a provider, is switched on and installed: every way of staying signed in asks. */
-    private function placeIsOn(User $user): bool
+    public function placeIsOn(User $user): bool
     {
         $registry = $this->container->get(ProviderRegistry::class);
 

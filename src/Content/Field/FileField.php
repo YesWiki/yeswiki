@@ -109,15 +109,25 @@ class FileField extends BazarField
             }
         }
 
+        if ($isUrl && !empty($entry) && $this->getRequest()->query->get('delete_file') === $value) {
+            if (!$this->deletionLinkIsSigned()) {
+                $alertMessage = $this->unsignedDeletionAlert();
+            } elseif ($this->isAllowedToDeleteFile($entry, (string)$value)) {
+                $this->updateEntryAfterFileDelete($entry);
+
+                return $this->render('@core/inputs/file.twig', ['maxSize' => $this->maxSize, 'isUrl' => false]);
+            }
+        }
+
         if ($isUrl) {
-            return $this->render('@core/inputs/file.twig', [
+            return ($alertMessage ?? '') . $this->render('@core/inputs/file.twig', [
                 'value' => $value,
                 'maxSize' => $this->maxSize,
                 'isUrl' => true,
                 'shortFileName' => $this->fileNameInUrl((string)$value),
                 'fileUrl' => $value,
-                'deleteUrl' => '',
-                'isAllowedToDeleteFile' => false,
+                'deleteUrl' => empty($entry['tag']) ? '' : $this->signedDeletionUrl($this->getService(UrlFormatter::class)->href('edit', $entry['tag'], ['delete_file' => $value], false)),
+                'isAllowedToDeleteFile' => !empty($entry['tag']) && $this->isAllowedToDeleteFile($entry, (string)$value),
             ]);
         }
 
@@ -263,7 +273,10 @@ class FileField extends BazarField
     private function fileNameInUrl(string $url): string
     {
         if (preg_match('#api/files/([^/?&]+)/download#', $url, $file) === 1) {
-            return rawurldecode($file[1]);
+            $tag = rawurldecode($file[1]);
+            $own = str_starts_with($url, $this->getService(UrlFormatter::class)->getBaseUrl());
+
+            return (string)(($own ? $this->getService(FileManager::class)->getOne($tag)['original_filename'] ?? null : null) ?: $tag);
         }
         $path = parse_url($url, PHP_URL_PATH);
 

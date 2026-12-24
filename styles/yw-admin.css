@@ -697,6 +697,10 @@
   flex: 3 1 200px;
 }
 
+.yw-menu-row__visibility {
+  flex: 0 1 11rem;
+}
+
 .yw-menu-rows--translating .yw-menu-row--child {
   margin-left: var(--yw-space-lg-x);
 }
