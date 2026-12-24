@@ -56,6 +56,7 @@ simplexml
 tokenizer
 xml
 xmlreader
+xmlwriter
 zip
 ```
 

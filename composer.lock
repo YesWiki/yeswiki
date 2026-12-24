@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "3e65b55c8e5ea357a9c8de58661b1194",
+    "content-hash": "840c32c897820e15d208d906447d53cb",
     "packages": [
         {
             "name": "altcha-org/altcha",
@@ -10383,6 +10383,7 @@
         "ext-tokenizer": "*",
         "ext-xml": "*",
         "ext-xmlreader": "*",
+        "ext-xmlwriter": "*",
         "ext-zip": "^1.0"
     },
     "platform-dev": {},

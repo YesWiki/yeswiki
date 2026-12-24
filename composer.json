@@ -36,6 +36,7 @@
     "ext-tokenizer": "*",
     "ext-xml": "*",
     "ext-xmlreader": "*",
+    "ext-xmlwriter": "*",
     "ext-zip": "^1.0",
     "altcha-org/altcha": "^2.2",
     "apereo/phpcas": "^1.6.2",

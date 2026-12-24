@@ -205,7 +205,7 @@ jobs:
         if: steps.covered.outputs.run == 'true'
         with:
           php-version: '8.4'
-          extensions: ctype, curl, dom, fileinfo, filter, gd, iconv, mbstring, openssl, pdo, pdo_mysql, pdo_pgsql, pdo_sqlite, session, simplexml, tokenizer, xml, xmlreader, zip, ldap
+          extensions: ctype, curl, dom, fileinfo, filter, gd, iconv, mbstring, openssl, pdo, pdo_mysql, pdo_pgsql, pdo_sqlite, session, simplexml, tokenizer, xml, xmlreader, xmlwriter, zip, ldap
           tools: composer:v2
 
       - uses: actions/cache@v5

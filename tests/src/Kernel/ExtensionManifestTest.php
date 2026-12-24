@@ -194,6 +194,22 @@ class ExtensionManifestTest extends TestCase
         );
     }
 
+    /** Composer refuses to start without the extensions a library requires, so the manifest names those too. */
+    public function testEveryExtensionALibraryRequiresIsDeclared(): void
+    {
+        $lock = json_decode((string)file_get_contents(self::ROOT . '/composer.lock'), true);
+        $undeclared = [];
+        foreach ($lock['packages'] as $package) {
+            foreach (array_keys($package['require'] ?? []) as $required) {
+                if (str_starts_with((string)$required, 'ext-') && !in_array($required, ['ext-date', 'ext-spl'], true) && !isset($this->manifest()['require'][$required])) {
+                    $undeclared[$required] = $package['name'];
+                }
+            }
+        }
+
+        $this->assertSame([], $undeclared, 'the static binary is compiled from composer.json and would not start');
+    }
+
     /** The other direction, for the ones reflection cannot see on a PHP that has not loaded them. */
     public function testTheOptionalExtensionsStayDeclared(): void
     {
