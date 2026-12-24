@@ -5,6 +5,8 @@ namespace YesWiki\Test\WebDav;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Sabre\DAV\Exception\BadRequest;
 use Sabre\DAV\Exception\Forbidden;
+use Sabre\DAV\Exception\NotFound;
+use Sabre\DAV\INode;
 use YesWiki\Content\Service\FileManager;
 use YesWiki\Content\Service\FormManager;
 use YesWiki\Content\Service\ListManager;
@@ -16,6 +18,8 @@ use YesWiki\Kernel\Service\TripleStore;
 use YesWiki\Test\Core\YesWikiTestCase;
 use YesWiki\WebDav\Entity\ContentFile;
 use YesWiki\WebDav\Entity\FilesFolder;
+use YesWiki\WebDav\Entity\FormsFolder;
+use YesWiki\WebDav\Entity\Vault;
 use YesWiki\WebDav\Service\AttachedFiles;
 use YesWiki\WebDav\Service\ContentFiles;
 use YesWiki\WebDav\Service\EntryForms;
@@ -306,7 +310,7 @@ class ContentFilesTest extends YesWikiTestCase
     public function testAnApplicationIsToldTheFieldsOfTheFormsItsPersonMayAddTo(): void
     {
         $described = fn (): array => array_column($this->getWiki()->services->get(EntryForms::class)->all(), null, 'folder');
-        $form = $described()[$this->folder];
+        $form = $described()[ContentFiles::FORMS . '/' . $this->folder];
         $fields = array_column($form['fields'], null, 'name');
 
         $this->assertSame(['bf_titre', 'bf_description', true], [$form['title'], $form['body'], $form['complete']]);
@@ -323,7 +327,25 @@ class ContentFilesTest extends YesWikiTestCase
         $forms->update(['create_access' => '@admins'] + $forms->getOne(self::FORM_ID));
         $this->files->startNewRequest();
         self::actAs(self::WRITER);
-        $this->assertArrayNotHasKey($this->folder, $described());
+        $this->assertArrayNotHasKey(ContentFiles::FORMS . '/' . $this->folder, $described());
+    }
+
+    public function testTheFormsAreFoldersInsideFormsAndAnEntryLinksItsFilesFromThere(): void
+    {
+        $vault = new Vault($this->files, $this->getWiki()->services->get(AttachedFiles::class));
+        $forms = new FormsFolder($this->files);
+        $names = static fn (array $nodes): array => array_map(static fn (INode $node): string => $node->getName(), $nodes);
+        $this->sent('ma photo DavTest.gif');
+        $this->files->create($this->folder, 'LienDavTest.md', "---\nbf_titre: LienDavTest\n---\n![[ma photo DavTest.gif]]");
+        self::actAs(self::OTHER);
+
+        $this->assertSame([ContentFiles::PAGES, ContentFiles::FORMS, AttachedFiles::FOLDER], $names($vault->getChildren()));
+        $this->assertInstanceOf(FormsFolder::class, $vault->getChild(ContentFiles::FORMS));
+        $this->assertContains($this->folder, $names($forms->getChildren()));
+        $this->assertNotContains(ContentFiles::PAGES, $names($forms->getChildren()));
+        $this->assertStringContainsString('](../../files/ma%20photo%20DavTest.gif)', $forms->getChild($this->folder)->getChild('LienDavTest.md')->get());
+        $this->expectException(NotFound::class);
+        $vault->getChild($this->folder);
     }
 
     private function sent(string $name, string $bytes = 'GIF89a'): string

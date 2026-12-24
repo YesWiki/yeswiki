@@ -187,13 +187,13 @@ class AttachedFiles implements EventSubscriberInterface
         $this->names->startNewRequest();
     }
 
-    /** Points a text at the files' copies in this folder rather than at their addresses. */
-    public function linksForFiles(string $text): string
+    /** Points a text at the files' copies in this folder rather than at their addresses, from a file that many folders deep. */
+    public function linksForFiles(string $text, int $depth = 1): string
     {
-        return (string)preg_replace_callback('~' . FileNames::CODE . '\]\((' . $this->addresses() . ')\)~su', function (array $match): string {
+        return (string)preg_replace_callback('~' . FileNames::CODE . '\]\((' . $this->addresses() . ')\)~su', function (array $match) use ($depth): string {
             $name = $this->nameAt($match[1]);
 
-            return $name === null ? $match[0] : '](../' . self::FOLDER . '/' . FileNames::inLink($name) . ')';
+            return $name === null ? $match[0] : '](' . str_repeat('../', $depth) . self::FOLDER . '/' . FileNames::inLink($name) . ')';
         }, $text);
     }
 

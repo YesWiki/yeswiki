@@ -37,6 +37,7 @@ use YesWiki\WebDav\Entity\ContentFile;
 class ContentFiles implements CachesTheDatabase
 {
     public const PAGES = 'pages';
+    public const FORMS = 'forms';
     private const GROUPED_SECONDS = 600;
 
     /** @var array<string, array<string, array<string, mixed>>> what folders() answered, by reader */
@@ -79,7 +80,7 @@ class ContentFiles implements CachesTheDatabase
         $folders = [self::PAGES => $this->forms->getByContentType(PageType::PAGE) ?? ['prepared' => []]];
         foreach ($this->forms->getAll() as $form) {
             $tag = (string)($form['tag'] ?? '');
-            if (!in_array($tag, ['', AttachedFiles::FOLDER], true) && !ContentTypeSchema::isBuiltIn($form[ContentTypeSchema::CONTENT_TYPE] ?? null) && $this->acls->hasAccess('read', $tag)) {
+            if ($tag !== '' && !ContentTypeSchema::isBuiltIn($form[ContentTypeSchema::CONTENT_TYPE] ?? null) && $this->acls->hasAccess('read', $tag)) {
                 $folders += [$tag => $form];
             }
         }
@@ -138,7 +139,7 @@ class ContentFiles implements CachesTheDatabase
             }
         }
 
-        return $this->frontmatter->join($properties + (array)($this->names->notes($file->tag)['extra'] ?? []), $this->bodyText($form, $bodyField, $entry));
+        return $this->frontmatter->join($properties + (array)($this->names->notes($file->tag)['extra'] ?? []), $this->bodyText($file->folder, $form, $bodyField, $entry));
     }
 
     /** Saves a file over what the wiki holds; its etag. */
@@ -317,11 +318,11 @@ class ContentFiles implements CachesTheDatabase
      * @param array<string, mixed> $form
      * @param array<string, mixed> $entry
      */
-    private function bodyText(array $form, ?string $bodyField, array $entry): string
+    private function bodyText(string $folder, array $form, ?string $bodyField, array $entry): string
     {
         $field = $this->fieldsOf($form)[$bodyField ?? ''] ?? null;
 
-        return $bodyField === null || ($field !== null && !$field->canRead($entry)) ? '' : $this->attached->linksForFiles($this->names->linksForFiles((string)($entry[$bodyField] ?? '')));
+        return $bodyField === null || ($field !== null && !$field->canRead($entry)) ? '' : $this->attached->linksForFiles($this->names->linksForFiles((string)($entry[$bodyField] ?? '')), $folder === self::PAGES ? 1 : 2);
     }
 
     /**
@@ -375,7 +376,7 @@ class ContentFiles implements CachesTheDatabase
             if (trim($body) !== '') {
                 throw new BadRequest(_t('WEBDAV_FORM_WITHOUT_TEXT'));
             }
-        } elseif (($body !== $this->bodyText($form, $bodyField, $entry) || $missing !== []) && (!isset($fields[$bodyField]) || $fields[$bodyField]->canEdit($entry))) {
+        } elseif (($body !== $this->bodyText($folder, $form, $bodyField, $entry) || $missing !== []) && (!isset($fields[$bodyField]) || $fields[$bodyField]->canEdit($entry))) {
             [$linked, $missing] = $this->attached->linksForWiki($body);
             $linked = $this->names->linksForWiki($linked);
             if ($linked !== ($entry[$bodyField] ?? null)) {

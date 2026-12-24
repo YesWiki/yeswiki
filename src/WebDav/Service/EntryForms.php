@@ -66,7 +66,7 @@ class EntryForms
         }
 
         return [
-            'folder' => $folder,
+            'folder' => ContentFiles::FORMS . '/' . $folder,
             'label' => self::text($form['label'] ?? '') ?: $folder,
             'title' => $this->formProperties->titleFieldName($form),
             'body' => $this->files->bodyField($folder, $form),

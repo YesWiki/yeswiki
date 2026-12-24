@@ -16,6 +16,8 @@ use YesWiki\WebDav\Entity\HeldSapi;
 use YesWiki\WebDav\Entity\Vault;
 use YesWiki\WebDav\Service\AttachedFiles;
 use YesWiki\WebDav\Service\ContentFiles;
+use YesWiki\WebDav\Service\ListFiles;
+use YesWiki\WebDav\Service\TemplateFiles;
 
 /** The wiki as a WebDAV folder of Markdown files and of the files they show, opened with an app password only: cookies count for nothing here. */
 class DavApiController extends YesWikiController
@@ -42,7 +44,7 @@ class DavApiController extends YesWikiController
         if ((int)$request->headers->get('Content-Length') > 0 && $request->getContent() === '') {
             return new Response(_t('WEBDAV_BODY_LOST'), Response::HTTP_UNSUPPORTED_MEDIA_TYPE, ['Content-Type' => 'text/plain; charset=utf-8']);
         }
-        $server = new Server(new Vault($this->getService(ContentFiles::class), $this->getService(AttachedFiles::class)), new HeldSapi());
+        $server = new Server(new Vault($this->getService(ContentFiles::class), $this->getService(AttachedFiles::class), [$this->getService(ListFiles::class), $this->getService(TemplateFiles::class)]), new HeldSapi());
         $server->setBaseUri($baseUri);
         $server->enablePropfindDepthInfinity = true;
         $server->httpRequest = new DavRequest($request->getMethod(), $request->getRequestUri(), $request->headers->all(), $request->getContent());

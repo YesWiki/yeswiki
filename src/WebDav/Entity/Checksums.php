@@ -17,7 +17,7 @@ final class Checksums extends ServerPlugin
     {
         $server->xml->namespaceMap[self::NAMESPACE] = 'oc';
         $server->on('propFind', function (PropFind $propFind, INode $node): void {
-            if ($node instanceof ContentFile || $node instanceof StoredFile) {
+            if ($node instanceof ContentFile || $node instanceof StoredFile || $node instanceof BuiltFile) {
                 $propFind->handle('{' . self::NAMESPACE . '}checksums', function () use ($node): XmlFragment {
                     ['sha1' => $sha1, 'md5' => $md5] = $node->checksums();
 
