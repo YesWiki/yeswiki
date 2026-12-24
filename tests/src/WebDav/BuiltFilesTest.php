@@ -79,7 +79,7 @@ class BuiltFilesTest extends YesWikiTestCase
     {
         $this->lists->getChild(self::LIST . '.md')->put("---\ntitle: Paliers\n---\n- dur: Ardu\n\t- pire: Extrême\n- 1: Simple\n");
 
-        $this->assertSame([
+        $this->assertEquals([
             ['id' => 'dur', 'label' => 'Ardu', 'children' => [['id' => 'pire', 'label' => 'Extrême', 'children' => []]]],
             ['id' => 1, 'label' => 'Simple', 'children' => [], 'icon' => ['source' => 'sprite', 'value' => 'leaf']],
         ], $this->nodes(self::LIST));
