@@ -180,16 +180,16 @@ class TagRename
     }
 
     /**
-     * Rewrites what names the former tag in the revisions whose id is in ]$after, $upTo]; the tags of the current ones it changed.
+     * Rewrites what names the former tag in the revisions whose id is in ]$after, $upTo], to the last one when null; the tags of the current ones it changed.
      *
      * @return list<string>
      */
-    public function rewriteRevisions(string $tag, string $newTag, int $after, int $upTo): array
+    public function rewriteRevisions(string $tag, string $newTag, int $after, ?int $upTo): array
     {
         $pages = $this->db->prefixTable('pages');
         $rows = $this->db->loadAll(
-            "SELECT id, tag, body, latest, {$this->db->quoteIdentifier('type')} AS kind FROM {$pages} WHERE id > ? AND id <= ? AND " . $this->db->strpos($this->db->jsonAsText('body'), '?') . ' > 0',
-            [$after, $upTo, $tag]
+            "SELECT id, tag, body, latest, {$this->db->quoteIdentifier('type')} AS kind FROM {$pages} WHERE id > ?" . ($upTo === null ? '' : ' AND id <= ?') . ' AND ' . $this->db->strpos($this->db->jsonAsText('body'), '?') . ' > 0',
+            $upTo === null ? [$after, $tag] : [$after, $upTo, $tag]
         );
         $changed = [];
         foreach ($rows as $row) {

@@ -25,7 +25,7 @@ final class RewriteRenamedTagHandler
     public function __invoke(RewriteRenamedTag $step): void
     {
         $upTo = $this->rename->revisionAfter($step->after, self::SPAN);
-        $changed = $this->rename->rewriteRevisions($step->tag, $step->newTag, $step->after, $upTo ?? PHP_INT_MAX);
+        $changed = $this->rename->rewriteRevisions($step->tag, $step->newTag, $step->after, $upTo);
         $this->search->enqueue($changed);
         foreach ($changed as $tag) {
             $this->files->note($tag, ['sent' => null]);
