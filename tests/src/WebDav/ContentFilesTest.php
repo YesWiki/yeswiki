@@ -7,10 +7,13 @@ use Sabre\DAV\Exception\BadRequest;
 use Sabre\DAV\Exception\Forbidden;
 use Sabre\DAV\Exception\NotFound;
 use Sabre\DAV\INode;
+use YesWiki\Content\Message\RewriteRenamedTag;
+use YesWiki\Content\Message\RewriteRenamedTagHandler;
 use YesWiki\Content\Service\FileManager;
 use YesWiki\Content\Service\FormManager;
 use YesWiki\Content\Service\ListManager;
 use YesWiki\Content\Service\PageManager;
+use YesWiki\Content\Service\TagRename;
 use YesWiki\Content\Service\Trash;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\UserManager;
@@ -80,12 +83,13 @@ class ContentFilesTest extends YesWikiTestCase
     {
         $services = $this->getWiki()->services;
         self::actAs(self::adminName());
-        $tags = array_column($this->pagesLike('%DavTest%'), 'tag');
+        $tags = [...array_column($this->pagesLike('%DavTest%'), 'tag'), ...array_keys($services->get(TagRename::class)->aliases())];
         foreach (array_unique($tags) as $tag) {
             $services->get(FileManager::class)->delete($tag);
             $this->pages->deleteOrphaned($tag);
             $services->get(AclService::class)->delete($tag);
             $services->get(TripleStore::class)->delete($tag, FileNames::PROPERTY, null, '', '');
+            $services->get(TripleStore::class)->delete($tag, TagRename::ALIAS_PROPERTY, null, '', '');
         }
         $services->get(FormManager::class)->delete(self::FORM_ID);
         $services->get(ListManager::class)->delete(self::CHOICES);
@@ -95,6 +99,8 @@ class ContentFilesTest extends YesWikiTestCase
                 $services->get(UserManager::class)->delete($user);
             }
         }
+        $queue = $services->get(\YesWiki\Kernel\Service\DbService::class);
+        $queue->query("DELETE FROM {$queue->prefixTable('queue')} WHERE message_type = ?", [RewriteRenamedTag::class]);
         self::actAs(null);
         parent::tearDown();
     }
@@ -140,13 +146,42 @@ class ContentFilesTest extends YesWikiTestCase
         $this->assertContains('Réunion du 5 DavTest.md', array_map(static fn (ContentFile $file): string => $file->getName(), $this->files->all('pages')));
     }
 
-    public function testRenamingAPageKeepsItsTag(): void
+    public function testItsOwnerRenamingAPageChangesItsTagAndTheFormerOneLeadsThere(): void
     {
         $this->files->create('pages', 'AvantDavTest.md', 'x');
+        $this->files->create('pages', 'LienDavTest.md', '[avant](AvantDavTest)');
         $this->file('pages', 'AvantDavTest.md')->setName('Après DavTest.md');
+        $this->files->startNewRequest();
 
-        $this->assertSame('AvantDavTest', $this->file('pages', 'Après DavTest.md')->tag);
-        $this->assertNull($this->pages->typeOf('Après-DavTest'));
+        $this->assertSame('Après-DavTest', $this->file('pages', 'Après DavTest.md')->tag);
+        $this->assertNull($this->pages->typeOf('AvantDavTest'));
+        $this->assertSame('Après-DavTest', $this->getWiki()->services->get(TagRename::class)->target('AvantDavTest'));
+        $this->getWiki()->services->get(RewriteRenamedTagHandler::class)(new RewriteRenamedTag('AvantDavTest', 'Après-DavTest'));
+        $this->files->startNewRequest();
+        $this->assertSame('[avant](Après%20DavTest)', $this->file('pages', 'LienDavTest.md')->get());
+        try {
+            $this->files->create('pages', 'AvantDavTest.md', 'somebody else');
+            $this->fail('a new file took the former tag');
+        } catch (BadRequest) {
+        }
+    }
+
+    public function testSomebodyWhoOnlyWritesCannotRenameAndAnEntryCarriesItsNewTag(): void
+    {
+        $this->files->create('pages', 'FixeDavTest.md', 'x');
+        $this->files->create($this->folder, 'Atelier DavTest.md', "---\nbf_ville: Lyon\n---\nVenez.\n");
+        self::actAs(self::OTHER);
+        try {
+            $this->file('pages', 'FixeDavTest.md')->setName('Autre DavTest.md');
+            $this->fail('somebody else renamed the page');
+        } catch (Forbidden) {
+        }
+        $this->assertSame('page', $this->pages->typeOf('FixeDavTest'));
+
+        self::actAs(self::WRITER);
+        $this->file($this->folder, 'Atelier DavTest.md')->setName('Stage DavTest.md');
+        $this->files->startNewRequest();
+        $this->assertSame(['Stage-DavTest', 'Lyon'], [$this->stored('Stage-DavTest')['tag'], $this->stored('Stage-DavTest')['bf_ville']]);
     }
 
     public function testAConflictCopyLeavesThePageItsAddress(): void

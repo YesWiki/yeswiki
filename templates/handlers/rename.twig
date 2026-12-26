@@ -1,0 +1,23 @@
+<h2>{{ _t('RENAME_TITLE', { tag: tag }) }}</h2>
+{% if error %}
+  <div class="yw-alert yw-alert--warning">{{ error }}</div>
+{% endif %}
+{% if allowed %}
+  <form method="post" action="{{ url({ handler: 'rename' }) }}">
+    <div class="yw-form-group">
+      <label for="newTag" class="yw-form-label">{{ _t('RENAME_NEW_TAG') }}</label>
+      <div class="input-group">
+        <span class="input-group-addon">{{ baseUrl }}</span>
+        <input required type="text" class="yw-input" id="newTag" name="newTag" pattern="[\p{L}\-_.0-9]+" title="{{ _t('PAGE_TAG_ALLOWED_CHARACTERS') }}" value="{{ newTag }}" />
+      </div>
+      <span class="help-block">{{ days > 0 ? _t('RENAME_HELP_DAYS', { days: days }) : _t('RENAME_HELP_FOREVER') }}</span>
+    </div>
+    {% if days > 0 %}
+      <div class="yw-form-group">
+        <label><input type="checkbox" name="permanent" value="1" /> {{ _t('RENAME_PERMANENT') }}</label>
+      </div>
+    {% endif %}
+    <button type="submit" class="yw-btn yw-btn--primary">{{ _t('RENAME_SUBMIT') }}</button>
+    <a class="yw-btn" href="{{ url({}) }}">{{ _t('DELETEPAGE_CANCEL') }}</a>
+  </form>
+{% endif %}

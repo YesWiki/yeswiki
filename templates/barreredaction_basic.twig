@@ -36,6 +36,14 @@
                         <span>{{ (isUserFavorite) ? _t("FAVORITES_REMOVE") : _t('FAVORITES_ADD') }}</span>
                     </a>
                 {% endif %}
+                {% if linkrename is defined %}
+                    <a href="{{ linkrename }}"
+                       title="{{ _t("TEMPLATE_RENAME_PAGE") ~ ' ' ~ page }}"
+                       class="yw-btn yw-btn--sm link-rename">
+                        {{ icon('pencil') }}
+                        <span>{{ _t("TEMPLATE_RENAME") }}</span>
+                    </a>
+                {% endif %}
                 {% if linkdeletepage is defined %}
                     <a href="{{ linkdeletepage }}"
                        title="{{ _t("TEMPLATE_DELETE_PAGE") ~ ' ' ~ page }}"

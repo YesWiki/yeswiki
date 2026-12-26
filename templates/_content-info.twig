@@ -45,6 +45,14 @@
         <span>{{ _t("TEMPLATE_DUPLICATE") }}</span>
       </a>
     {% endif %}
+    {% if linkrename is defined %}
+      <a class="link-rename"
+        href="{{ linkrename }}"
+        title="{{ _t("TEMPLATE_RENAME_PAGE") ~ ' ' ~ page }}">
+        {{ icon('pencil') }}
+        <span>{{ _t("TEMPLATE_RENAME") }}</span>
+      </a>
+    {% endif %}
     {% if linkdeletepage is defined %}
       <a class="link-deletepage yw-page-info__danger modalbox"
         href="{{ linkdeletepage }}"

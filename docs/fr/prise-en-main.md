@@ -201,6 +201,26 @@ caractères spéciaux. Pour les rendre lisible, le mieux est d'utiliser des tire
 lien vers la page, on l'écrit `[texte du lien](NomDeLaPage)`.
 :::
 
+### Renommer une page ou une fiche
+
+Le propriétaire d'une page ou d'une fiche, et les administrateurs, peuvent changer son adresse :
+bouton **Renommer** en bas de page, ou `/rename` ajouté à la fin de l'adresse.
+
+- L'historique suit la page.
+- L'ancienne adresse redirige vers la nouvelle pendant 30 jours. Cochez **Garder l'ancienne adresse
+  sans limite de durée** pour qu'elle reste.
+- Le wiki corrige ensuite ses propres liens en arrière-plan. L'ancienne adresse n'est retirée
+  qu'une fois ce travail fini.
+- Tant que l'ancienne adresse redirige, personne d'autre ne peut la prendre pour une nouvelle page.
+  La page renommée peut la reprendre.
+- Les admins retrouvent les anciennes adresses dans l'administration, sous Contenus puis Anciennes adresses.
+  Ils peuvent y libérer une adresse, la garder sans limite ou la remettre sur la durée habituelle.
+  Une adresse se libère une fois que le wiki a fini de réécrire les liens qui la nommaient.
+- La page d'accueil ne se renomme pas : choisissez d'abord une autre page d'accueil.
+
+La durée se règle avec `TAG_ALIAS_DAYS` dans `private/.env`. `0` garde toutes les anciennes
+adresses.
+
 ## 4. Revenir à la version précédente d'une page
 
 Dans YesWiki chaque modification d'une page est sauvegardée dans un

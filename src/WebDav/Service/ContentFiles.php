@@ -24,6 +24,7 @@ use YesWiki\Content\Service\FormManager;
 use YesWiki\Content\Service\FormPropertiesService;
 use YesWiki\Content\Service\PageManager;
 use YesWiki\Content\Service\PageOperationsService;
+use YesWiki\Content\Service\TagRename;
 use YesWiki\Content\Service\Trash;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\AuthenticationService;
@@ -62,6 +63,7 @@ class ContentFiles implements CachesTheDatabase
         private readonly FileNames $names,
         private readonly AttachedFiles $attached,
         private readonly ReadableRows $rows,
+        private readonly TagRename $renames,
     ) {
     }
 
@@ -190,6 +192,9 @@ class ContentFiles implements CachesTheDatabase
         if (!str_ends_with($fileName, FileNames::EXTENSION) || str_starts_with($fileName, '.') || $slug === '') {
             throw new Forbidden(_t('WEBDAV_MARKDOWN_ONLY'));
         }
+        if ($this->pages->isFormerTag($slug)) {
+            throw new BadRequest(_t('RENAME_FORMER_TAG', ['tag' => $slug]));
+        }
         $restored = $this->restoreFromTrash($folder, $slug);
         if ($restored !== null) {
             return $this->write($restored, $text);
@@ -216,7 +221,7 @@ class ContentFiles implements CachesTheDatabase
         return $this->afterSaving($folder, $tag, $text, null, false);
     }
 
-    /** Gives a file another name; the Content keeps its tag, so its address, links and history stay. */
+    /** Gives a file another name, and its Content the tag of that name: the former tag redirects and the history stays. Only for the owner and admins. */
     public function rename(ContentFile $file, string $fileName): void
     {
         $this->refuseWhileHibernated();
@@ -235,7 +240,18 @@ class ContentFiles implements CachesTheDatabase
 
             return;
         }
-        $this->names->note($file->tag, ['name' => $name === $file->tag ? null : $name]);
+        $tag = FileNames::slug($name);
+        if ($tag !== $file->tag) {
+            $refusal = $this->renames->refusal($file->tag, $tag);
+            if ($refusal !== null) {
+                throw new Forbidden($refusal);
+            }
+            $this->renames->rename($file->tag, $tag);
+            $this->names->startNewRequest();
+        } elseif (!$this->renames->mayRename($tag)) {
+            throw new Forbidden(_t('RENAME_NOT_ALLOWED'));
+        }
+        $this->names->note($tag, ['name' => $name === $tag ? null : $name]);
     }
 
     /** Whether a client sets the wiki's version aside before sending its own: that makes a copy, so the page people link to is the one that goes on. */

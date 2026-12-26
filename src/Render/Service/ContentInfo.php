@@ -8,6 +8,7 @@ use YesWiki\Content\Entity\PageType;
 use YesWiki\Content\Service\FavoritesManager;
 use YesWiki\Content\Service\PageManager;
 use YesWiki\Content\Service\Suggestions;
+use YesWiki\Content\Service\TagRename;
 use YesWiki\Identity\Service\AclService;
 use YesWiki\Identity\Service\AuthenticationService;
 use YesWiki\Kernel\Service\HibernationService;
@@ -71,6 +72,9 @@ class ContentInfo
         if ($changeable && ($acls->isOwner($page) || $acls->isAdmin())) {
             $links['linkacls'] = $urls->href('acls', $page);
             $links['linkdeletepage'] = $urls->href('deletepage', $page);
+            if (in_array($type, TagRename::RENAMEABLE, true)) {
+                $links['linkrename'] = $urls->href('rename', $page);
+            }
             $links['owner'] = match (true) {
                 $acls->isOwner($page) => _t('TEMPLATE_OWNER') . ' : ' . _t('TEMPLATE_YOU'),
                 $owner !== '' => _t('TEMPLATE_OWNER') . ' : ' . $owner,

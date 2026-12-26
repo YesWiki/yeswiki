@@ -56,7 +56,7 @@ class WikiNameGenerator
 
         if ($occurrence == 0) {
             return $name;
-        } elseif (!is_array($this->services->get(PageManager::class)->getOne($name))) {
+        } elseif (!is_array($this->services->get(PageManager::class)->getOne($name)) && !$this->services->get(PageManager::class)->isFormerTag($name)) {
             return $name;
         }
         $occurrence++;

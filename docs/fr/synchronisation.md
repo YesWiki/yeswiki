@@ -4,6 +4,14 @@ Vous pouvez écrire vos pages et vos fiches dans un éditeur Markdown, sur votre
 est un serveur WebDAV : un logiciel de synchronisation en copie le contenu dans un dossier, puis
 renvoie vos modifications.
 
+## Quel logiciel choisir
+
+- Si vous écrivez déjà dans [Obsidian](#avec-obsidian) ou [Joplin](#avec-joplin), installez leur
+  plugin YesWiki, qui affiche les pages comme sur le wiki.
+- Si vous cherchez un logiciel libre qui marche sans plugin, prenez [Plainva](#avec-plainva). C'est
+  l'éditeur libre que nous recommandons, essayé du premier échange jusqu'au conflit.
+- Si vous tenez à votre éditeur habituel, [rclone](#avec-rclone) tient le dossier à jour pour lui.
+
 ## Créer un mot de passe d'application
 
 Les plugins Obsidian et Joplin s'en chargent : passez directement à [Avec Obsidian](#avec-obsidian) ou
@@ -20,7 +28,9 @@ de votre compte est refusé ici. Si vous perdez l'ordinateur, retirez le mot de 
 ## Ce que contient le dossier
 
 - `pages/` contient les pages, un fichier `.md` chacune.
-- Chaque formulaire a son dossier, avec un fichier par fiche.
+- `forms/` contient un dossier par formulaire, avec un fichier par fiche.
+- `lists/` contient les listes, une ligne `- clé: libellé` par valeur.
+- `templates/` contient les gabarits modifiés depuis les écrans. Seule l'administration le voit.
 - `files/` contient les images et les documents joints aux pages.
 
 Vous ne voyez que ce que vous avez le droit de lire, et vous ne modifiez que ce que vous avez le
@@ -78,8 +88,10 @@ page. La page peut partir avant son image : le wiki fait le lien quand l'image a
 
 ## Ce qu'il faut savoir
 
-- Renommer un fichier par un vrai renommage garde l'adresse et l'historique de la page. Certains
-  logiciels suppriment le fichier et en créent un autre : cela crée une nouvelle page.
+- Renommer un fichier par un vrai renommage change l'adresse de la page et garde son historique.
+  L'ancienne adresse redirige vers la nouvelle, et le wiki corrige ses liens. Il faut être
+  propriétaire de la page ou administrer le wiki, sinon le renommage est refusé. Certains logiciels
+  suppriment le fichier et en créent un autre : cela crée une nouvelle page.
 - Supprimer un fichier met la page à la corbeille. Il faut en être propriétaire ou administrer le
   wiki.
 - `[[Une page]]` devient un lien du wiki.
@@ -114,6 +126,8 @@ changement. Le bouton **Synchroniser avec le wiki**, dans la barre de gauche, le
   des dossiers, avec « ma version » dans son nom.
 - Si vous supprimez une note, Obsidian demande s'il faut mettre la page à la corbeille du wiki.
 - Quand le wiki refuse un fichier, le plugin dit pourquoi.
+- Si vous renommez une note sans être propriétaire de sa page, la note reprend son nom, et les liens
+  des autres notes avec elle.
 
 Pour ajouter une fiche, lancez la commande **Nouvelle fiche** ou son bouton dans la barre de gauche.
 Choisissez le formulaire et remplissez ses champs : les obligatoires ont une étoile, et les listes
@@ -125,8 +139,13 @@ formulaire qui oblige à placer un point sur une carte ne se remplit que sur le 
 
 Les champs d'une fiche se corrigent ensuite dans le cadre **Propriétés** de la note.
 
-Les images collées vont dans `files/`. Si le wiki est dans un dossier à part, déplacez-les dans le
-dossier `files` de celui-ci : ailleurs, elles ne sont pas envoyées.
+Pendant l'écriture, en aperçu en direct, les actions et les encadrés sont dessinés sur place. Une
+section peint son fond derrière son texte, qui reste modifiable. Les colonnes, les accordéons et les
+onglets sont dessinés en bloc, et un clic dedans ramène à leur texte. La ligne où se trouve le
+curseur reste telle qu'elle est écrite.
+
+Une image collée ou déposée dans une note du wiki va dans le dossier `files` de ce wiki, même quand
+le coffre range ses pièces jointes ailleurs. Dans vos autres notes, rien ne change.
 
 À l'échange suivant, `photo.png` devient `photo.webp` dans le coffre, et vos notes suivent. L'original
 va dans la corbeille de votre ordinateur. Une image déjà sur le wiki garde son format.
@@ -155,6 +174,33 @@ le wiki ne pourrait pas la lire. Supprimer une image dans Joplin ne la supprime 
 
 Le bouton **Synchroniser** de Joplin ne concerne pas le wiki. Écrivez dans l'éditeur Markdown plutôt
 que dans l'éditeur de texte riche.
+
+## Avec Plainva
+
+[Plainva](https://plainva.com) est libre. Il échange lui-même le dossier avec le wiki, sans plugin.
+Nous l'avons essayé en version 0.9.4.
+
+1. Créez un mot de passe d'application, voir plus haut.
+2. Dans Plainva, choisissez **Ouvrir un vault**, puis **Vault en ligne** et **WebDAV / CalDAV**.
+3. Entrez l'adresse qui finit par `/api/dav/`, votre nom et le mot de passe d'application.
+4. Gardez la racine comme dossier dans le cloud, puis choisissez un dossier vide de votre ordinateur.
+
+Plainva copie le wiki, puis échange les changements seul, toutes les quinze secondes.
+
+- Renommez et supprimez depuis Plainva. Un renommage fait là change l'adresse de la page et garde
+  son historique. Fait depuis le gestionnaire de fichiers, il crée une nouvelle page et met
+  l'ancienne à la corbeille.
+- Si une page a changé des deux côtés, la note prend la version du wiki. La vôtre reste à côté, en
+  rouge dans la liste, sans partir sur le wiki. Plainva propose ensuite de les fusionner.
+- Les champs d'une fiche se corrigent dans le cadre **Propriétés**. Plainva ne réécrit que les lignes
+  que vous changez.
+- `{{action}}` et `{.classe}` s'affichent comme du texte. Plainva n'y touche pas quand vous écrivez
+  autour.
+- Le texte long d'une fiche saisie sur le wiki montre ses balises HTML.
+- L'icône ou la couleur donnée à une note est gardée dans le fichier, sous la clé `plainva`, sans
+  effet sur le wiki.
+- Les bases de données de Plainva, en fichiers `.base`, restent sur votre ordinateur. Le wiki les
+  refuse, et Plainva ne le signale pas.
 
 ## Avec VSCodium
 
@@ -205,7 +251,19 @@ rclone bisync wiki: ~/MonWiki --compare size,checksum --conflict-resolve none --
 Si une page a changé des deux côtés, elle garde la version du wiki. Les deux versions sont à côté,
 en `.conflict1.md` et `.conflict2.md` : reportez ce qui manque, puis supprimez-les.
 
+## Les logiciels que nous déconseillons
+
+- **Noteriv** 4.7.0 perd l'adresse et l'historique d'une page renommée : il la supprime et en crée
+  une autre. Quand une page a changé des deux côtés, votre version remplace celle du wiki, et l'autre
+  devient une nouvelle page du wiki.
+- **Push & Pull** 26.12.0, pour VSCodium, se bloque au premier conflit et ne sait pas repartir.
+  Lancez plutôt la commande rclone ci-dessus.
+- **Le client Nextcloud** ne parle qu'à un serveur Nextcloud.
+
 ## Pour l'hébergement
+
+- Plainva demande la liste complète du wiki toutes les quinze secondes, pour chaque personne
+  connectée.
 
 - L'adresse `/api/dav/` doit arriver à `index.php`, avec les méthodes `PROPFIND`, `PUT`, `MOVE`,
   `COPY` et `DELETE`.

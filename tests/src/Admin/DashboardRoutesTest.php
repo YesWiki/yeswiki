@@ -172,7 +172,7 @@ class DashboardRoutesTest extends YesWikiTestCase
 
             $this->assertSame([
                 'dashboard/activity', 'admin/content', 'dashboard/forms', 'dashboard/lists', 'admin/files', 'admin/keywords',
-                'dashboard/sources', 'dashboard/index', 'dashboard/exports', 'admin/translations', 'dashboard/trash',
+                'dashboard/sources', 'dashboard/index', 'dashboard/exports', 'admin/translations', 'dashboard/trash', 'admin/aliases',
                 'admin/users', 'admin/groups', 'admin/sign-in', 'dashboard/suggestions', 'admin/reactions', 'admin/spam',
                 'admin/layout', 'admin/menus', 'admin/preset', 'admin/custom-css', 'admin/custom-templates', 'admin/components',
                 'admin/config', 'admin/updates', 'admin/backups', 'admin/webhooks', 'admin/rights',

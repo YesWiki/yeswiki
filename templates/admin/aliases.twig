@@ -1,0 +1,51 @@
+{% extends "@core/dashboard/layout.twig" %}
+
+{% block dashboard_content %}
+  {{ include('@core/admin/_head.twig', { title: _t('DASHBOARD_ADMIN_ALIASES'), intro: days > 0 ? _t('ALIASES_INTRO', {days: days}) : _t('ALIASES_INTRO_KEPT') }) }}
+
+  <section class="yw-dashboard__card">
+    {% if aliases is empty %}
+      <p class="yw-empty">{{ _t('ALIASES_NOTHING') }}</p>
+    {% else %}
+      <div class="yw-table-scroll">
+        <table class="yw-table yw-trash">
+          <thead>
+            <tr>
+              <th>{{ _t('ALIASES_COLUMN_FORMER') }}</th>
+              <th>{{ _t('ALIASES_COLUMN_TO') }}</th>
+              <th>{{ _t('ALIASES_COLUMN_SINCE') }}</th>
+              <th>{{ _t('ALIASES_COLUMN_UNTIL') }}</th>
+              <th><span class="sr-only">{{ _t('TRASH_COLUMN_ACTIONS') }}</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for tag, alias in aliases %}
+              <tr>
+                <td><strong>{{ tag }}</strong></td>
+                <td><a href="{{ url({ tag: alias.to }) }}">{{ alias.to }}</a></td>
+                <td><time datetime="{{ alias.at|date('c') }}">{{ alias.at|localdate('short') }}</time></td>
+                <td>
+                  {% if alias.until %}<time datetime="{{ alias.until|date('c') }}">{{ alias.until|localdate('short') }}</time>{% else %}{{ _t('ALIASES_FOREVER') }}{% endif %}
+                  {% if not alias.rewritten %}<br><small class="yw-form-hint">{{ _t('ALIASES_REWRITING') }}</small>{% endif %}
+                </td>
+                <td class="yw-trash__actions">
+                  <form method="post" action="{{ url({ tag: 'admin/aliases' }) }}" hx-boost="false">
+                    <input type="hidden" name="csrf-token" value="{{ csrfToken({id: 'main', refresh: false}) }}">
+                    <input type="hidden" name="tag" value="{{ tag }}">
+                    {% if alias.until %}
+                      <button type="submit" name="do" value="keep" class="yw-btn yw-btn--sm">{{ _t('ALIASES_KEEP') }}</button>
+                    {% elseif days > 0 %}
+                      <button type="submit" name="do" value="limit" class="yw-btn yw-btn--sm">{{ _t('ALIASES_LIMIT', {days: days}) }}</button>
+                    {% endif %}
+                    <button type="submit" name="do" value="free" class="yw-btn yw-btn--sm"{% if not alias.rewritten %} disabled{% endif %}
+                            data-yw-confirm="{{ _t('ALIASES_FREE_CONFIRM', {tag: tag}) }}" data-yw-confirm-destructive>{{ _t('ALIASES_FREE') }}</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}

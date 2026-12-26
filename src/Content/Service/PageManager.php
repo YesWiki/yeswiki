@@ -30,6 +30,8 @@ class PageManager implements CachesTheDatabase
 {
     public const TRASH_PROPERTY = 'http://outils-reseaux.org/_vocabulary/trash';
 
+    public const ALIAS_PROPERTY = 'http://outils-reseaux.org/_vocabulary/tagAlias';
+
     protected AclService $aclService;
     protected AuthenticationService $authenticationService;
     protected DbService $dbService;
@@ -206,7 +208,13 @@ class PageManager implements CachesTheDatabase
     /** The two reasons a tag cannot be used: something already has it, or nobody may ever have it. */
     private function tagIsUnavailable(string $tag): bool
     {
-        return ReservedTags::isReserved($tag) || $this->tagExists($tag);
+        return ReservedTags::isReserved($tag) || $this->tagExists($tag) || $this->isFormerTag($tag);
+    }
+
+    /** Whether renamed Content left that tag behind, which redirects to it and is kept for nobody else (webdav 22). */
+    public function isFormerTag(string $tag): bool
+    {
+        return $tag !== '' && $this->tripleStore->getOne($tag, self::ALIAS_PROPERTY, '', '') !== null;
     }
 
     /**
@@ -733,6 +741,9 @@ class PageManager implements CachesTheDatabase
         }
         if ($this->isTrashed((string)$tag)) {
             throw new TrashedTagException(_t('TRASH_SAVE_REFUSED', ['tag' => $tag]));
+        }
+        if ($this->isFormerTag((string)$tag) && !$this->tagExists((string)$tag)) {
+            throw new ReservedTagException(_t('RENAME_FORMER_TAG', ['tag' => $tag]));
         }
         $reviewer = $this->authenticationService->getLoggedUserName();
         $user = $suggestion['author'] ?? $reviewer;

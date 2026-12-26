@@ -17,6 +17,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBag;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Controller\ArgumentResolver;
@@ -35,6 +36,7 @@ use YesWiki\Admin\Service\ApiService;
 use YesWiki\Admin\Service\DoryphoreArrival;
 use YesWiki\Content\Controller\LegacyPageController;
 use YesWiki\Content\Service\PageManager;
+use YesWiki\Content\Service\TagRename;
 use YesWiki\Identity\Action\LoginAction;
 use YesWiki\Identity\Security\SignedCsrfTokenManager;
 use YesWiki\Identity\Service\AuthenticationService;
@@ -55,6 +57,7 @@ use YesWiki\Kernel\Service\EventDispatcher;
 use YesWiki\Kernel\Service\ExtensionRegistry;
 use YesWiki\Kernel\Service\Flash;
 use YesWiki\Kernel\Service\FlashMessages;
+use YesWiki\Kernel\Service\FlashMessageService;
 use YesWiki\Kernel\Service\HttpCacheHeaders;
 use YesWiki\Kernel\Service\IncidentExplanation;
 use YesWiki\Kernel\Service\Journal;
@@ -376,6 +379,12 @@ class YesWikiRuntime
 
         if (ReservedTags::isReserved($tag)) {
             $this->runSpecialPages();
+        } elseif (($renamed = $this->service(TagRename::class)->target($tag)) !== null) {
+            $urls = $this->service(UrlFormatter::class);
+            if ($this->service(AuthenticationService::class)->getLoggedUser()) {
+                $this->service(FlashMessageService::class)->setMessage(_t('RENAME_REDIRECTED', ['tag' => $tag, 'newTag' => $renamed]));
+            }
+            (new RedirectResponse($urls->href(trim($method), $renamed, $urls->currentQuery(), false), Response::HTTP_MOVED_PERMANENTLY, ['Cache-Control' => 'no-cache, private']))->send();
         } else {
             $request = $this->service(CurrentRequest::class)->get();
             $request->attributes->set('_controller', LegacyPageController::class);
