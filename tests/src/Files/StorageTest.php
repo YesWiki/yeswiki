@@ -45,7 +45,7 @@ class StorageTest extends TestCase
             'backups are protected' => ['private/backups/content.sql', Storage::PROTECTED_TIER],
             'digests are protected' => ['private/digests/2026-08.json', Storage::PROTECTED_TIER],
             'the database is runtime' => ['private/yeswiki.db', Storage::RUNTIME_TIER],
-            'the search index is runtime' => ['private/search-indexes/pages/index', Storage::RUNTIME_TIER],
+            'what the wiki rebuilds is runtime' => ['private/runtime/fulltextsearch/contents/loupe.db', Storage::RUNTIME_TIER],
             'the compiled container is runtime' => ['cache/container/prod/X.php', Storage::RUNTIME_TIER],
             'compiled twig is runtime' => ['cache/templates/ab/cd.php', Storage::RUNTIME_TIER],
             'a lock is runtime' => ['cache/anything.lock', Storage::RUNTIME_TIER],

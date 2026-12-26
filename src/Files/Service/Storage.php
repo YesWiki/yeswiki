@@ -27,6 +27,8 @@ class Storage
 
     public const RUNTIME_TIER = 'runtime';
 
+    public const RUNTIME_FOLDER = 'private/runtime';
+
     /**
      * Which tier a path belongs to.
      *
@@ -49,7 +51,7 @@ class Storage
         'custom/controllers/' => self::RUNTIME_TIER,
         'custom/services/' => self::RUNTIME_TIER,
         'private/yeswiki.db' => self::RUNTIME_TIER,
-        'private/search-indexes/' => self::RUNTIME_TIER,
+        self::RUNTIME_FOLDER . '/' => self::RUNTIME_TIER,
         'private/.env' => self::RUNTIME_TIER,
         'cache/container/' => self::RUNTIME_TIER,
         'cache/templates/' => self::RUNTIME_TIER,

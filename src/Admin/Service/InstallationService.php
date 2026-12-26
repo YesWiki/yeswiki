@@ -706,7 +706,7 @@ class InstallationService
             $database = [self::SQLITE_DATABASE_PATH, self::SQLITE_DATABASE_PATH . '-wal', self::SQLITE_DATABASE_PATH . '-shm'];
             for ($i = 0; $i < $zip->numFiles; $i++) {
                 $name = (string)$zip->getNameIndex($i);
-                if ($name === '' || str_starts_with($name, $skipPrefix) || ArchiveService::isLocalOnly($name) || in_array($name, $database, true) || str_contains($name, '..')) {
+                if ($name === '' || str_starts_with($name, $skipPrefix) || ArchiveService::isLocalOnly($name) || ArchiveService::isRuntime($name) || in_array($name, $database, true) || str_contains($name, '..')) {
                     continue;
                 }
                 if (str_ends_with($name, '/')) {

@@ -55,6 +55,7 @@ class ArchiveService
         '.git',
         'node_modules',
         'private/backups',
+        Storage::RUNTIME_FOLDER,
     ];
 
     public const DEFAULT_PARAMS_TO_ANONYMIZE = [
@@ -790,7 +791,7 @@ class ArchiveService
             if (isset($keep[$childRelativePath]) && ($this->localFiles->isLink($childPath) || !$this->localFiles->isDirectory($childPath))) {
                 continue;
             }
-            if ($this->spares($childRelativePath, $spared) || self::isLocalOnly($childRelativePath) || $this->isDatabaseFile($childRelativePath)) {
+            if ($this->spares($childRelativePath, $spared) || self::isLocalOnly($childRelativePath) || $this->isDatabaseFile($childRelativePath) || self::isRuntime($childRelativePath)) {
                 continue;
             }
             if ($this->localFiles->isDirectory($childPath) && !$this->localFiles->isLink($childPath)) {
@@ -974,6 +975,14 @@ class ArchiveService
         return $local;
     }
 
+    /** Whether a path is the runtime folder or inside it, which no backup carries and no restore touches. */
+    public static function isRuntime(string $name): bool
+    {
+        $name = rtrim(ltrim(str_replace('\\', '/', $name), './'), '/');
+
+        return $name === Storage::RUNTIME_FOLDER || str_starts_with($name, Storage::RUNTIME_FOLDER . '/');
+    }
+
     public static function isLocalOnly(string $name): bool
     {
         $name = ltrim(str_replace('\\', '/', $name), './');
@@ -987,7 +996,7 @@ class ArchiveService
         return false;
     }
 
-    /** Extract the wiki's files from the zip, skipping private/backups, the local-only files and the SQLite database. */
+    /** Extract the wiki's files from the zip, skipping private/backups, the runtime folder, the local-only files and the SQLite database. */
     protected function restoreFilesFromZip(\ZipArchive $zip): void
     {
         $wikiRoot = YESWIKI_INSTANCE_DIR;
@@ -998,7 +1007,7 @@ class ArchiveService
             if ($name === false) {
                 continue;
             }
-            if (strpos($name, $skipPrefix) === 0 || self::isLocalOnly($name) || $this->isDatabaseFile($name) || strpos($name, '..') !== false) {
+            if (strpos($name, $skipPrefix) === 0 || self::isLocalOnly($name) || $this->isDatabaseFile($name) || self::isRuntime($name) || strpos($name, '..') !== false) {
                 continue;
             }
             if (str_ends_with($name, '/')) {
@@ -1289,7 +1298,7 @@ class ArchiveService
                         $relativeName = (empty($baseDirName) ? '' : "$baseDirName/") . $file;
                         if (empty($baseDirName) && preg_match('/^(yeswiki|wakka)\.config\.php/', $file) === 1 || $relativeName === 'private/.env') {
                             continue;
-                        } elseif ($this->isDatabaseFile($relativeName)) {
+                        } elseif ($this->isDatabaseFile($relativeName) || self::isRuntime($relativeName)) {
                             continue;
                         } elseif ($this->localFiles->isFile($localName)) {
                             $zip->addFile($localName, $relativeName);

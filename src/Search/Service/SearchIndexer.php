@@ -2,6 +2,8 @@
 
 namespace YesWiki\Search\Service;
 
+use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\Attribute\AutowireIterator;
 use Symfony\Component\Messenger\MessageBusInterface;
 use YesWiki\Content\Entity\ContentTypeSchema;
 use YesWiki\Content\Entity\PageBody;
@@ -10,6 +12,7 @@ use YesWiki\Kernel\Database\SqlParameters;
 use YesWiki\Kernel\Service\DbService;
 use YesWiki\Kernel\Service\Queue\QueueStatistics;
 use YesWiki\Search\Entity\IndexedContent;
+use YesWiki\Search\Entity\IndexesContent;
 use YesWiki\Search\Message\ReindexContent;
 
 /**
@@ -26,40 +29,61 @@ class SearchIndexer
     private SearchableTextExtractor $extractor;
     private MessageBusInterface $bus;
     private QueueStatistics $queue;
+    /** @var iterable<IndexesContent> */
+    private iterable $listeners;
+    private ?LoggerInterface $logger;
 
+    /**
+     * @param iterable<IndexesContent> $listeners
+     */
     public function __construct(
         DbService $dbService,
         SearchIndexSchema $schema,
         SearchableTextExtractor $extractor,
         MessageBusInterface $bus,
         QueueStatistics $queue,
+        #[AutowireIterator('yeswiki.search_index_listener')]
+        iterable $listeners = [],
+        ?LoggerInterface $logger = null,
     ) {
         $this->dbService = $dbService;
         $this->schema = $schema;
         $this->extractor = $extractor;
         $this->bus = $bus;
         $this->queue = $queue;
+        $this->listeners = $listeners;
+        $this->logger = $logger;
     }
 
-    /** Bring one Content's index rows up to date. */
+    /** Bring one Content's index rows up to date, then tell the listeners (a listener that throws fails the indexing, so the queue retries it). */
     public function index(string $tag): void
     {
         if (!$this->schema->exists()) {
             return;
         }
 
-        $this->dbService->transactional(function () use ($tag): void {
-            $row = $this->dbService->loadSingle(
-                "SELECT tag, body, owner, {$this->dbService->quoteIdentifier('time')}, metadata, parent,"
-                . " {$this->dbService->quoteIdentifier('type')}"
-                . " FROM {$this->dbService->prefixTable('pages')}"
-                . " WHERE tag = ? AND latest = 'Y' LIMIT 1"
-                . $this->dbService->dialect()->lockRowsClause(),
-                [$tag]
-            );
-            $this->delete($tag);
-            $this->write($row ? $this->extractor->extractAll($row) : []);
+        $row = null;
+        $contents = [];
+        $this->dbService->transactional(function () use ($tag, &$row, &$contents): void {
+            $row = $this->selectLatest($tag, $this->dbService->dialect()->lockRowsClause());
+            $this->deleteRows($tag);
+            $contents = $row ? $this->extractor->extractAll($row) : [];
+            $this->write($contents);
         }, self::CONFLICT_ATTEMPTS);
+
+        foreach ($this->listeners as $listener) {
+            $listener->indexed($tag, $row ?: null, $contents);
+        }
+    }
+
+    /**
+     * The raw `pages` row index() reads: the latest revision, null when the Content is gone.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function latestRow(string $tag): ?array
+    {
+        return $this->selectLatest($tag, '') ?: null;
     }
 
     /** Remove a Content from the index entirely -- it was deleted. */
@@ -68,15 +92,15 @@ class SearchIndexer
         if (!$this->schema->exists()) {
             return;
         }
-        $this->dbService->query(
-            "DELETE FROM {$this->schema->table()} WHERE tag = ?",
-            [$tag]
-        );
+        $this->deleteRows($tag);
 
-        $this->dbService->query(
-            "DELETE FROM {$this->schema->keywordsTable()} WHERE tag = ?",
-            [$tag]
-        );
+        foreach ($this->listeners as $listener) {
+            try {
+                $listener->deleted($tag);
+            } catch (\Throwable $e) {
+                $this->logger?->error('Search index listener ' . $listener::class . " failed on deleting \"{$tag}\"", ['exception' => $e]);
+            }
+        }
     }
 
     /** Puts a Content's read ACL and owner in its rows at once, then queues the rest of its reindexing. */
@@ -116,6 +140,14 @@ class SearchIndexer
         );
 
         $this->enqueue([$newTag]);
+
+        foreach ($this->listeners as $listener) {
+            try {
+                $listener->renamed($oldTag, $newTag);
+            } catch (\Throwable $e) {
+                $this->logger?->error('Search index listener ' . $listener::class . " failed on renaming \"{$oldTag}\" to \"{$newTag}\"", ['exception' => $e]);
+            }
+        }
     }
 
     /**
@@ -223,6 +255,26 @@ class SearchIndexer
         $this->enqueue($tags);
 
         return count($tags);
+    }
+
+    /** @return array<string, mixed>|null */
+    private function selectLatest(string $tag, string $lock): ?array
+    {
+        return $this->dbService->loadSingle(
+            "SELECT tag, body, owner, {$this->dbService->quoteIdentifier('time')}, metadata, parent,"
+            . " {$this->dbService->quoteIdentifier('type')}"
+            . " FROM {$this->dbService->prefixTable('pages')}"
+            . " WHERE tag = ? AND latest = 'Y' LIMIT 1"
+            . $lock,
+            [$tag]
+        );
+    }
+
+    /** Drops the core rows of a Content without telling the listeners: reindexing is not a deletion. */
+    private function deleteRows(string $tag): void
+    {
+        $this->dbService->query("DELETE FROM {$this->schema->table()} WHERE tag = ?", [$tag]);
+        $this->dbService->query("DELETE FROM {$this->schema->keywordsTable()} WHERE tag = ?", [$tag]);
     }
 
     /**

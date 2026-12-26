@@ -8,6 +8,8 @@ Two things about the index are not obvious from that description, and both are l
 
 ## Why not the existing extension
 
+*Amended by ADR-0032, see the end of this record.*
+
 `yeswiki-extension-fulltextsearch` already solves this, well: 1531 lines, cleanly factored behind a single `SealFacade`, with PDF attachment indexing, a page-exclusion list, an htmx UI and a Playwright suite. Its index document — `tag`, `tag_searchable`, `title`, `fulltext` — is _the same model_ this ADR adopts. It was evaluated as the candidate implementation and rejected on one point: **where the index lives.**
 
 It is built on SEAL (`cmsig/seal`), which ships adapters for Elasticsearch, OpenSearch, Meilisearch, Algolia, Loupe, Solr, RediSearch and Typesense — **none relational**. There is no MySQL, PostgreSQL or Doctrine DBAL adapter, and Loupe is not a SQLite-flavoured adapter that could be repointed: Loupe _is_ an engine whose storage format is SQLite, requiring `ext-pdo_sqlite >= 3.35`, FTS5, `toflar/state-set-index` for typo tolerance, `wamania/php-stemmer` and `ext-intl`. So a MySQL wiki would run a second, unrelated storage engine as a file under `private/`, outside its own backups, needing an extension PHP builds don't all have. Typesense, the only other supported driver, is a separate server — unavailable on the shared hosting most YesWikis run on.
@@ -119,3 +121,5 @@ Acceptance requires evidence the existing suite structurally cannot produce: alo
   `ReindexingGoesThroughTheQueue` had no queue to send to, so their reindexing was lost.
   `ReindexingGoesThroughTheQueue` queues every Content once, which covers both. `search_queue` was
   dropped without carrying its rows over.
+
+*Amended by ADR-0032.* A swappable search engine is now accepted, provided its contract requires the engine to filter access rights in its own query, so counts and pagination stay exact. The core index remains mandatory and always maintained, and serves as the fallback.
