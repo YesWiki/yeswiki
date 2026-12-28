@@ -38,6 +38,8 @@ use YesWiki\WebDav\Entity\ContentFile;
 class ContentFiles implements CachesTheDatabase
 {
     public const PAGES = 'pages';
+
+    public const TAGS = 'tags';
     public const FORMS = 'forms';
     private const GROUPED_SECONDS = 600;
 
@@ -137,7 +139,7 @@ class ContentFiles implements CachesTheDatabase
             }
             $property = $this->properties->toProperty($field, $entry[$name] ?? null);
             if ($file->folder !== self::PAGES || !in_array($property, ['', []], true)) {
-                $properties[$name] = $property;
+                $properties[self::propertyOf($file->folder, $name)] = $property;
             }
         }
 
@@ -341,6 +343,12 @@ class ContentFiles implements CachesTheDatabase
         return $bodyField === null || ($field !== null && !$field->canRead($entry)) ? '' : $this->attached->linksForFiles($this->names->linksForFiles((string)($entry[$bodyField] ?? '')), $folder === self::PAGES ? 1 : 2);
     }
 
+    /** The name a field takes among a note's properties: a page's keywords are the `tags` Obsidian and others read. */
+    private static function propertyOf(string $folder, string $field): string
+    {
+        return $folder === self::PAGES && $field === PageBody::KEYWORDS ? self::TAGS : $field;
+    }
+
     /**
      * What a file changes in the Content it stands for: only what differs from the file the wiki would serve, so a value no property can hold stays as it was.
      *
@@ -361,6 +369,9 @@ class ContentFiles implements CachesTheDatabase
         $entry = $file === null ? [] : ['tag' => $file->tag] + $file->body;
         $bodyField = $this->bodyField($folder, $form);
         $fields = $this->fieldsOf($form);
+        if (isset($properties[self::TAGS]) && self::propertyOf($folder, PageBody::KEYWORDS) === self::TAGS) {
+            $properties = [PageBody::KEYWORDS => array_map(static fn (mixed $tag): mixed => is_string($tag) ? ltrim($tag, '#') : $tag, (array)$properties[self::TAGS])] + array_diff_key($properties, [self::TAGS => 0]);
+        }
         $changes = $problems = $awaited = [];
         $missing = $bodyField === null || $file === null ? [] : $this->names->missing($file->tag);
         foreach (array_intersect_key($fields, $properties) as $name => $field) {

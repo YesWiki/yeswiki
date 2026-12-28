@@ -210,6 +210,43 @@ class ContentFilesTest extends YesWikiTestCase
         $this->assertSame("[ici](La%20cible%20DavTest) `[[code]]`\n", $this->file('pages', 'SourceDavTest.md')->get());
     }
 
+    public function testALinkToAHeadingKeepsItsAnchorAndALinkToABlockLosesIt(): void
+    {
+        $this->files->create('pages', 'La cible DavTest.md', 'x');
+        $this->files->create('pages', 'SourceDavTest.md', implode(' ', [
+            '[[La cible DavTest#Écrire, c’est déjà publier|a]]',
+            '[[La cible DavTest#^bloc12]]',
+            '[[#Mon titre]]',
+            '[[#^bloc12]]',
+            '[b](La%20cible%20DavTest.md#Mon%20titre)',
+            '[c](La-cible-DavTest#toc-mon-titre)',
+        ]));
+
+        $this->assertSame(implode(' ', [
+            '[a](La-cible-DavTest#toc-écrire-cest-déjà-publier)',
+            '[La cible DavTest](La-cible-DavTest)',
+            '[Mon titre](#toc-mon-titre)',
+            '[[#^bloc12]]',
+            '[b](La-cible-DavTest#toc-mon-titre)',
+            '[c](La-cible-DavTest#toc-mon-titre)',
+        ]), $this->stored('SourceDavTest')['content']);
+    }
+
+    public function testAPagesKeywordsAreTheTagsOfItsNote(): void
+    {
+        $this->files->create('pages', 'SourceDavTest.md', "---\ntags:\n  - jardin\n  - \"#projet/2026\"\naliases:\n  - autre nom\n---\nTexte\n");
+        $this->assertSame(['jardin', 'projet/2026'], $this->stored('SourceDavTest')['keywords']);
+
+        self::actAs(self::OTHER);
+        $this->assertSame("---\ntags:\n  - jardin\n  - projet/2026\naliases:\n  - \"autre nom\"\n---\nTexte\n", $this->file('pages', 'SourceDavTest.md')->get());
+
+        self::actAs(self::adminName());
+        $this->files->write($this->file('pages', 'SourceDavTest.md'), "---\nkeywords: potager\n---\nTexte\n");
+        $this->assertSame(['potager'], $this->stored('SourceDavTest')['keywords']);
+        $this->files->write($this->file('pages', 'SourceDavTest.md'), "---\ntags: []\n---\nTexte\n");
+        $this->assertSame([], $this->stored('SourceDavTest')['keywords'] ?? []);
+    }
+
     public function testSavesInARowMakeOneRevisionPerPerson(): void
     {
         $this->files->create('pages', 'SuiteDavTest.md', 'un');

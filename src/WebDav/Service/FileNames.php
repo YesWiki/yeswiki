@@ -2,6 +2,7 @@
 
 namespace YesWiki\WebDav\Service;
 
+use League\CommonMark\Normalizer\SlugNormalizer;
 use Symfony\Component\String\UnicodeString;
 use YesWiki\Content\Service\FileManager;
 use YesWiki\Content\Service\PageManager;
@@ -138,23 +139,36 @@ class FileNames implements CachesTheDatabase
         }, $text);
     }
 
-    /** Turns `[[Name|text]]` and links to files into the wiki's own `[text](Tag)`. */
+    /** Turns `[[Name#Heading|text]]` and links to files into the wiki's own `[text](Tag#toc-heading)`. */
     public function linksForWiki(string $text): string
     {
-        $text = (string)preg_replace_callback('/' . self::CODE . '(?<!!)\[\[([^\]\n|#\\\\]+)(?:#[^\]\n|\\\\]*)?(?:\\\\?\|([^\]\n]+))?\]\]/su', function (array $match): string {
+        $text = (string)preg_replace_callback('/' . self::CODE . '(?<!!)\[\[([^\]\n|#\\\\]*)(?:#([^\]\n|\\\\]*))?(?:\\\\?\|([^\]\n]+))?\]\]/su', function (array $match): string {
             $name = basename(trim($match[1]), self::EXTENSION);
-            $tag = $this->isFile($name) ? '' : $this->tagOf($name);
+            $heading = trim($match[2] ?? '');
+            $tag = $name === '' || $this->isFile($name) ? '' : $this->tagOf($name);
+            if ($tag === '' && ($name !== '' || $heading === '' || $heading[0] === '^')) {
+                return $match[0];
+            }
 
-            return $tag === '' ? $match[0] : '[' . trim($match[2] ?? $name) . "]({$tag})";
+            return '[' . trim($match[3] ?? ($name === '' ? $heading : $name)) . "]({$tag}" . self::anchorOf($heading) . ')';
         }, $text);
 
         return (string)preg_replace_callback('/' . self::CODE . '\]\(([^)\s:#?]+)(#[^)\s]*)?\)/su', function (array $match): string {
             $target = rawurldecode($match[1]);
             $name = str_ends_with($target, self::EXTENSION) ? basename($target, self::EXTENSION) : $target;
             $tag = !$this->isFile(basename($name)) && ($name !== $target || !PageManager::isReachableTag($name) && !str_contains($name, '/')) ? $this->tagOf($name) : '';
+            $anchor = $match[2] ?? '';
 
-            return $tag === '' ? $match[0] : "]({$tag}" . ($match[2] ?? '') . ')';
+            return $tag === '' ? $match[0] : "]({$tag}" . ($name === $target ? $anchor : self::anchorOf(rawurldecode(substr($anchor, 1)))) . ')';
         }, $text);
+    }
+
+    /** The anchor the wiki gives that heading, '' for none and for a block of Obsidian's. */
+    private static function anchorOf(string $heading): string
+    {
+        $slug = $heading === '' || $heading[0] === '^' ? '' : (new SlugNormalizer())->normalize($heading);
+
+        return $slug === '' ? '' : "#toc-{$slug}";
     }
 
     /** @return array<array-key, array<string, mixed>> the notes of every Content, by tag */

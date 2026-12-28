@@ -58,6 +58,21 @@ Venez avec vos épluchures.
 - Une propriété que le formulaire ne connaît pas est gardée dans le fichier, sans apparaître sur
   la fiche.
 
+Une page s'écrit de la même façon. Ses mots clés sont la propriété `tags`, celle que lisent Obsidian
+et d'autres éditeurs :
+
+```markdown
+---
+tags:
+  - jardin
+  - projet/2026
+---
+Le texte de la page.
+```
+
+- `keywords` est accepté aussi. Pour retirer tous les mots clés, gardez `tags: []`.
+- Un `#mot` écrit dans le texte reste du texte : il ne devient pas un mot clé du wiki.
+
 ### Les champs image et fichier
 
 Le champ contient le nom d'un fichier du dossier `files/` : `imagebf_image: "[[photo.png]]"`. Déposez
@@ -138,6 +153,34 @@ Pour un champ image ou fichier, choisissez un fichier de votre ordinateur : il p
 formulaire qui oblige à placer un point sur une carte ne se remplit que sur le wiki.
 
 Les champs d'une fiche se corrigent ensuite dans le cadre **Propriétés** de la note.
+
+Ce qui est propre à Obsidian marche avec le wiki :
+
+- **Les liens.** `[[Page]]`, `[[Page|texte]]` et `[[Page#Titre]]` mènent à la page sur le wiki, et le
+  dernier à son titre. Un lien vers un bloc, `[[Page#^bloc]]`, mène à la page.
+- **Une page qui n'existe pas encore.** Cliquez sur son lien dans une note du wiki : la note est créée
+  dans `pages/` de ce wiki et part à l'échange suivant.
+- **Les tags.** Ceux du cadre **Propriétés** sont les mots clés de la page, dans les deux sens.
+- **Les propriétés.** Date, nombre, liste et case à cocher s'écrivent comme Obsidian les propose.
+- **Les notes quotidiennes** deviennent des pages si leur dossier est `pages/`.
+- **Les modèles.** Rangez-les hors des dossiers du wiki, dans `modeles/` par exemple. Le dossier
+  `templates/` est celui des gabarits du wiki, et un `{{date}}` laissé dans une page y serait lu comme
+  une action.
+- **Un modèle par formulaire.** Le plugin en écrit un dans `YesWiki/`, sous votre dossier de modèles,
+  ou sous `modeles/` si vous n'en aviez pas. Créez une note dans le dossier du formulaire, insérez le
+  modèle : tous les champs apparaissent dans **Propriétés**, vides. Sur une fiche existante, il
+  ajoute les champs qui manquent sans toucher aux autres.
+- **Un tableau par formulaire.** Dans le dossier de chaque formulaire, un fichier Bases liste ses
+  fiches, une colonne par champ. Triez, filtrez et corrigez les valeurs depuis le tableau.
+- **Les fichiers Canvas et Bases** restent dans le coffre : le wiki ne sait pas les afficher, et le
+  plugin ne les envoie pas.
+
+Le modèle ne remplace pas **Nouvelle fiche** : il ne propose pas les choix d'une liste, ne marque pas
+les champs obligatoires et n'envoie pas de fichier. Une fiche incomplète reste dans le coffre, et le
+plugin dit quels champs manquent.
+
+Si vous modifiez ou supprimez un modèle ou un tableau, le plugin n'y touche plus. Quand un formulaire
+change sur le wiki, il met à jour ceux que vous avez laissés tels quels.
 
 Pendant l'écriture, en aperçu en direct, les actions et les encadrés sont dessinés sur place. Une
 section peint son fond derrière son texte, qui reste modifiable. Les colonnes, les accordéons et les

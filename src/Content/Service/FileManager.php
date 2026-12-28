@@ -216,12 +216,9 @@ class FileManager
 
         $originalFilename = $uploadedFile->getClientOriginalName();
         $ext = strtolower($uploadedFile->getClientOriginalExtension());
-        if (self::hasExecutableExtension($originalFilename)) {
-            throw new \InvalidArgumentException(_t('ERROR_NOT_AUTHORIZED_EXTENSION'));
-        }
         $authorizedExtensions = $this->container->get(RuntimeConfig::class)['authorized-extensions'] ?? [];
-        if (!empty($authorizedExtensions) && !array_key_exists($ext, $authorizedExtensions)) {
-            throw new \InvalidArgumentException(_t('ERROR_NOT_AUTHORIZED_EXTENSION'));
+        if (self::hasExecutableExtension($originalFilename) || !empty($authorizedExtensions) && !array_key_exists($ext, $authorizedExtensions)) {
+            throw new \InvalidArgumentException(_t('ERROR_NOT_AUTHORIZED_EXTENSION') . implode(', ', array_keys($authorizedExtensions)));
         }
 
         $maxFileSize = $this->container->get(RuntimeConfig::class)['attach_config']['max_file_size']
